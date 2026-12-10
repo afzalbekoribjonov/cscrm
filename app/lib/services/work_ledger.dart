@@ -136,6 +136,15 @@ class LedgerBatch {
     );
   }
 
+  /// Qayta yuvish JARIMASI ("Ishxonam qoidalari", 2026-12-10): yuvgan
+  /// xodimga [day] (bugun) ga. Faqat yangi qoidalar bilan yoziladi —
+  /// jarima summasi ham faqat shu qoidalar joylangach belgilanadi.
+  void fine(String day, String employeeId, String name, double amount) {
+    if (amount <= 0) return;
+    _name(day, employeeId, name);
+    _addExt(day, employeeId, 'rewashFine', amount);
+  }
+
   /// Topshirish (oxirgi yoki bo'lib): xizmatlar summasi va ulush.
   void deliver(String day, String employeeId, String name,
       {required double sum, required double pay}) {
@@ -238,6 +247,7 @@ class WarningDraft {
     required this.byId,
     required this.byName,
     this.deduction = 0,
+    this.fine = 0,
   });
 
   final String employeeId;
@@ -248,6 +258,9 @@ class WarningDraft {
   final String byId;
   final String byName;
   final double deduction;
+
+  /// Qayta yuvish jarimasi (ishbayi ushlanmasidan tashqari).
+  final double fine;
 
   /// Baza qoidalaridagi uzunlik chegaralari — uzun sabab yozilsa ham
   /// ogohlantirish rad etilmasin (qisqartiriladi).
@@ -263,6 +276,7 @@ class WarningDraft {
         'byId': _clip(byId, 128),
         'byName': _clip(byName.isEmpty ? 'Xodim' : byName, 120),
         if (deduction > 0) 'deduction': deduction,
+        if (fine > 0) 'fine': fine,
       };
 }
 

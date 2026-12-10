@@ -181,6 +181,24 @@
             "warehouseEnabled": {
               ".validate": "newData.isBoolean()"
             },
+            "prepaymentEnabled": {
+              ".validate": "newData.isBoolean()"
+            },
+            "handLimitEnabled": {
+              ".validate": "newData.isBoolean()"
+            },
+            "handLimit": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000000"
+            },
+            "showPiecePay": {
+              ".validate": "newData.isBoolean()"
+            },
+            "rewashFineEnabled": {
+              ".validate": "newData.isBoolean()"
+            },
+            "rewashFine": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000000"
+            },
             "$other": {
               ".validate": false
             }
@@ -413,6 +431,9 @@
               "pickupPay": {
                 ".validate": "newData.isNumber()"
               },
+              "rewashFine": {
+                ".validate": "newData.isNumber()"
+              },
               "wp": {
                 "$productId": {
                   "$unit": {
@@ -553,6 +574,9 @@
                 ".validate": "newData.isNumber()"
               },
               "pickupPay": {
+                ".validate": "newData.isNumber()"
+              },
+              "rewashFine": {
                 ".validate": "newData.isNumber()"
               },
               "wp": {
@@ -718,13 +742,15 @@
           }
         },
         "cash_balance": {
-          ".read": "auth != null && auth.token.tenantId === $tenantId && auth.token.role === 'owner'",
+          ".read": "auth != null && auth.token.tenantId === $tenantId && auth.token.role === 'owner' || (auth != null && auth.token.tenantId === $tenantId && auth.token.role !== 'owner' && root.child('tenants').child($tenantId).child('employees').child(auth.token.employeeId).exists() && root.child('tenants').child($tenantId).child('employees').child(auth.token.employeeId).child('active').val() !== false && root.child('tenants').child($tenantId).child('employees').child(auth.token.employeeId).child('permissions').child('kassa').val() === true)",
           "kassa": {
             ".write": "auth != null && auth.token.tenantId === $tenantId && auth.token.role === 'owner' && root.child('tenants').child($tenantId).child('license').child('suspended').val() !== true",
             "naqd": {
+              ".write": "root.child('tenants').child($tenantId).child('license').child('suspended').val() !== true && (auth != null && auth.token.tenantId === $tenantId && auth.token.role !== 'owner' && root.child('tenants').child($tenantId).child('employees').child(auth.token.employeeId).exists() && root.child('tenants').child($tenantId).child('employees').child(auth.token.employeeId).child('active').val() !== false && root.child('tenants').child($tenantId).child('employees').child(auth.token.employeeId).child('permissions').child('kassa').val() === true) && newData.isNumber() && ((data.exists() && newData.val() >= data.val()) || (!data.exists() && newData.val() >= 0))",
               ".validate": "newData.isNumber()"
             },
             "karta": {
+              ".write": "root.child('tenants').child($tenantId).child('license').child('suspended').val() !== true && (auth != null && auth.token.tenantId === $tenantId && auth.token.role !== 'owner' && root.child('tenants').child($tenantId).child('employees').child(auth.token.employeeId).exists() && root.child('tenants').child($tenantId).child('employees').child(auth.token.employeeId).child('active').val() !== false && root.child('tenants').child($tenantId).child('employees').child(auth.token.employeeId).child('permissions').child('kassa').val() === true) && newData.isNumber() && ((data.exists() && newData.val() >= data.val()) || (!data.exists() && newData.val() >= 0))",
               ".validate": "newData.isNumber()"
             },
             "$other": {
@@ -736,13 +762,16 @@
               ".read": "auth != null && auth.token.tenantId === $tenantId && auth.token.employeeId === $employeeId",
               ".write": "root.child('tenants').child($tenantId).child('license').child('suspended').val() !== true && (auth != null && auth.token.tenantId === $tenantId && auth.token.role === 'owner' || (auth != null && auth.token.tenantId === $tenantId && (auth.token.role === 'owner' || (root.child('tenants').child($tenantId).child('employees').child(auth.token.employeeId).exists() && root.child('tenants').child($tenantId).child('employees').child(auth.token.employeeId).child('active').val() !== false)) && auth.token.employeeId === $employeeId))",
               "naqd": {
+                ".write": "root.child('tenants').child($tenantId).child('license').child('suspended').val() !== true && (auth != null && auth.token.tenantId === $tenantId && auth.token.role !== 'owner' && root.child('tenants').child($tenantId).child('employees').child(auth.token.employeeId).exists() && root.child('tenants').child($tenantId).child('employees').child(auth.token.employeeId).child('active').val() !== false && root.child('tenants').child($tenantId).child('employees').child(auth.token.employeeId).child('permissions').child('kassa').val() === true) && newData.isNumber() && ((data.exists() && newData.val() <= data.val()) || (!data.exists() && newData.val() <= 0))",
                 ".validate": "newData.isNumber()"
               },
               "karta": {
+                ".write": "root.child('tenants').child($tenantId).child('license').child('suspended').val() !== true && (auth != null && auth.token.tenantId === $tenantId && auth.token.role !== 'owner' && root.child('tenants').child($tenantId).child('employees').child(auth.token.employeeId).exists() && root.child('tenants').child($tenantId).child('employees').child(auth.token.employeeId).child('active').val() !== false && root.child('tenants').child($tenantId).child('employees').child(auth.token.employeeId).child('permissions').child('kassa').val() === true) && newData.isNumber() && ((data.exists() && newData.val() <= data.val()) || (!data.exists() && newData.val() <= 0))",
                 ".validate": "newData.isNumber()"
               },
               "name": {
-                ".validate": "newData.isString() && newData.val().length <= 120"
+                ".validate": "newData.isString() && newData.val().length <= 120",
+                ".write": "root.child('tenants').child($tenantId).child('license').child('suspended').val() !== true && (auth != null && auth.token.tenantId === $tenantId && auth.token.role !== 'owner' && root.child('tenants').child($tenantId).child('employees').child(auth.token.employeeId).exists() && root.child('tenants').child($tenantId).child('employees').child(auth.token.employeeId).child('active').val() !== false && root.child('tenants').child($tenantId).child('employees').child(auth.token.employeeId).child('permissions').child('kassa').val() === true) && newData.isString()"
               },
               "$other": {
                 ".validate": false
@@ -754,13 +783,13 @@
           }
         },
         "cash_moves": {
-          ".read": "auth != null && auth.token.tenantId === $tenantId && auth.token.role === 'owner'",
+          ".read": "auth != null && auth.token.tenantId === $tenantId && auth.token.role === 'owner' || (auth != null && auth.token.tenantId === $tenantId && auth.token.role !== 'owner' && root.child('tenants').child($tenantId).child('employees').child(auth.token.employeeId).exists() && root.child('tenants').child($tenantId).child('employees').child(auth.token.employeeId).child('active').val() !== false && root.child('tenants').child($tenantId).child('employees').child(auth.token.employeeId).child('permissions').child('kassa').val() === true)",
           ".indexOn": [
             "at",
             "employeeId"
           ],
           "$moveId": {
-            ".write": "auth != null && auth.token.tenantId === $tenantId && (auth.token.role === 'owner' || (root.child('tenants').child($tenantId).child('employees').child(auth.token.employeeId).exists() && root.child('tenants').child($tenantId).child('employees').child(auth.token.employeeId).child('active').val() !== false)) && root.child('tenants').child($tenantId).child('license').child('suspended').val() !== true && !data.exists() && (auth != null && auth.token.tenantId === $tenantId && auth.token.role === 'owner' || (newData.child('employeeId').val() === auth.token.employeeId && (newData.child('kind').val() === 'collect' || ((newData.child('kind').val() === 'expense' || newData.child('kind').val() === 'expense_back') && newData.child('source').val() === 'hand'))))",
+            ".write": "auth != null && auth.token.tenantId === $tenantId && (auth.token.role === 'owner' || (root.child('tenants').child($tenantId).child('employees').child(auth.token.employeeId).exists() && root.child('tenants').child($tenantId).child('employees').child(auth.token.employeeId).child('active').val() !== false)) && root.child('tenants').child($tenantId).child('license').child('suspended').val() !== true && !data.exists() && (auth != null && auth.token.tenantId === $tenantId && auth.token.role === 'owner' || (newData.child('employeeId').val() === auth.token.employeeId && (newData.child('kind').val() === 'collect' || ((newData.child('kind').val() === 'expense' || newData.child('kind').val() === 'expense_back') && newData.child('source').val() === 'hand' && root.child('tenants').child($tenantId).child('employees').child(auth.token.employeeId).child('permissions').child('hand_expense').val() === true))) || ((auth != null && auth.token.tenantId === $tenantId && auth.token.role !== 'owner' && root.child('tenants').child($tenantId).child('employees').child(auth.token.employeeId).exists() && root.child('tenants').child($tenantId).child('employees').child(auth.token.employeeId).child('active').val() !== false && root.child('tenants').child($tenantId).child('employees').child(auth.token.employeeId).child('permissions').child('kassa').val() === true) && newData.child('kind').val() === 'accept'))",
             ".validate": "newData.hasChildren(['at', 'kind', 'amount', 'method', 'byId', 'byName'])",
             "at": {
               ".validate": "newData.isNumber()"
@@ -883,6 +912,9 @@
               },
               "deduction": {
                 ".validate": "newData.isNumber() && newData.val() >= 0"
+              },
+              "fine": {
+                ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000000"
               },
               "seenAt": {
                 ".write": "auth != null && auth.token.tenantId === $tenantId && (auth.token.role === 'owner' || (root.child('tenants').child($tenantId).child('employees').child(auth.token.employeeId).exists() && root.child('tenants').child($tenantId).child('employees').child(auth.token.employeeId).child('active').val() !== false)) && root.child('tenants').child($tenantId).child('license').child('suspended').val() !== true && auth.token.employeeId === $employeeId && data.parent().exists()",

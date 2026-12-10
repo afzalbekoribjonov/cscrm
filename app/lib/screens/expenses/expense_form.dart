@@ -32,6 +32,7 @@ Future<bool?> showExpenseForm(
   ExpenseService? service,
   Stream<List<ExpenseCategory>>? categories,
   ExpenseSource? initialSource,
+  bool handAllowed = true,
 }) =>
     showAppSheet<bool>(
       context,
@@ -42,6 +43,7 @@ Future<bool?> showExpenseForm(
         service: service,
         categories: categories,
         initialSource: initialSource,
+        handAllowed: handAllowed,
       ),
     );
 
@@ -54,6 +56,7 @@ class ExpenseFormSheet extends StatefulWidget {
     this.expense,
     this.categories,
     this.initialSource,
+    this.handAllowed = true,
   });
 
   final String userId;
@@ -65,6 +68,10 @@ class ExpenseFormSheet extends StatefulWidget {
   /// Faqat sinov/rasm uchun — bazasiz turkumlar.
   final Stream<List<ExpenseCategory>>? categories;
   final ExpenseSource? initialSource;
+
+  /// Xodim qo'lidagi pulidan chiqim qila oladi ("O'z pulidan chiqim"
+  /// vakolati, 2026-12-10). Bo'lmasa — faqat shaxsiy pulidan.
+  final bool handAllowed;
 
   @override
   State<ExpenseFormSheet> createState() => _ExpenseFormSheetState();
@@ -89,9 +96,10 @@ class _ExpenseFormSheetState extends State<ExpenseFormSheet> {
   late final ExpenseService _service = widget.service ?? ExpenseService();
 
   var _method = PayMethod.naqd;
-  late var _hand = widget.initialSource == ExpenseSource.personal
-      ? _HandChoice.personal
-      : _HandChoice.naqd;
+  late var _hand =
+      widget.initialSource == ExpenseSource.personal || !widget.handAllowed
+          ? _HandChoice.personal
+          : _HandChoice.naqd;
 
   var _saving = false;
   var _showErrors = false;
@@ -113,7 +121,9 @@ class _ExpenseFormSheetState extends State<ExpenseFormSheet> {
   bool get _canEdit {
     final e = _before;
     if (e == null || _owner || !e.cash) return true;
-    return e.source == ExpenseSource.hand && e.employeeId == widget.userId;
+    return e.source == ExpenseSource.hand &&
+        e.employeeId == widget.userId &&
+        widget.handAllowed;
   }
 
   @override
@@ -449,6 +459,14 @@ class _ExpenseFormSheetState extends State<ExpenseFormSheet> {
           children: [
             Text('Pul qayerdan', style: theme.textTheme.titleSmall),
             const SizedBox(height: 8),
+            if (!widget.handAllowed)
+              // Vakolat yo'q — qo'ldagi pulga tegmaydi.
+              Text(
+                'Shaxsiy pulingizdan. Qo\'ldagi (mijozlardan olingan) '
+                'puldan chiqim uchun "O\'z pulidan chiqim" vakolati kerak.',
+                style: theme.textTheme.bodyMedium,
+              )
+            else ...[
             SegmentedButton<_HandChoice>(
               showSelectedIcon: false,
               segments: [
@@ -482,6 +500,7 @@ class _ExpenseFormSheetState extends State<ExpenseFormSheet> {
                     : null,
               ),
             ),
+            ],
           ],
         );
       },

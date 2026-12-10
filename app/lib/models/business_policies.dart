@@ -18,6 +18,12 @@ class BusinessPolicies {
     this.partialHandoverEnabled = true,
     this.warehouseEnabled = true,
     this.warehouseDays = 15,
+    this.prepaymentEnabled = false,
+    this.handLimitEnabled = false,
+    this.handLimit = 1000000,
+    this.showPiecePay = true,
+    this.rewashFineEnabled = false,
+    this.rewashFine = 20000,
   });
 
   static const defaults = BusinessPolicies();
@@ -58,8 +64,39 @@ class BusinessPolicies {
   /// Tayyor bo'lganidan necha kun o'tgach buyurtma omborxonaga o'tadi.
   final int warehouseDays;
 
+  /// Mijozdan oldindan to'lov olish (buyurtma yaratishda yoki olib
+  /// kelishda). Topshirishda faqat qolgani so'raladi.
+  final bool prepaymentEnabled;
+
+  /// Xodim qo'lidagi pul chegarasi yoqilgan.
+  final bool handLimitEnabled;
+
+  /// Qo'ldagi pul (naqd + karta) shu summadan OSHSA — boshqaruvchiga
+  /// ogohlantirish, xodimga "kassaga topshiring" eslatmasi.
+  final int handLimit;
+
+  /// Xodim "Faoliyatim"da ishbayi va maosh summalarini ko'radi.
+  /// O'chirilsa — faqat bajargan ishi (soni, hajmi) ko'rinadi.
+  final bool showPiecePay;
+
+  /// Qayta yuvishda yuvgan xodimga jarima yoziladi.
+  final bool rewashFineEnabled;
+
+  /// Qayta yuvish jarimasi summasi (ishbayi qaytarilishidan tashqari).
+  final int rewashFine;
+
   static const deadlineDaysRange = (min: 0, max: 30);
   static const warehouseDaysRange = (min: 3, max: 90);
+  static const handLimitRange = (min: 10000, max: 1000000000);
+  static const rewashFineRange = (min: 1000, max: 100000000);
+
+  /// Qo'ldagi pul chegaradan oshganmi (chegara o'chirilgan — hech qachon).
+  bool overHandLimit(double total) =>
+      handLimitEnabled && total > handLimit;
+
+  /// Qayta yuvishda yoziladigan jarima (o'chirilgan — 0).
+  double get rewashFineAmount =>
+      rewashFineEnabled ? rewashFine.toDouble() : 0;
 
   factory BusinessPolicies.fromMap(Map<dynamic, dynamic>? map) {
     if (map == null) return defaults;
@@ -93,9 +130,21 @@ class BusinessPolicies {
       warehouseEnabled: flag('warehouseEnabled', d.warehouseEnabled),
       warehouseDays:
           number('warehouseDays', d.warehouseDays, warehouseDaysRange),
+      prepaymentEnabled: flag('prepaymentEnabled', d.prepaymentEnabled),
+      handLimitEnabled: flag('handLimitEnabled', d.handLimitEnabled),
+      handLimit: number('handLimit', d.handLimit, handLimitRange),
+      showPiecePay: flag('showPiecePay', d.showPiecePay),
+      rewashFineEnabled: flag('rewashFineEnabled', d.rewashFineEnabled),
+      rewashFine: number('rewashFine', d.rewashFine, rewashFineRange),
     );
   }
 
+  /// Bazaga yoziladigan ko'rinish.
+  ///
+  /// 2026-12-10 da qo'shilgan kalitlar faqat STANDARTDAN farq qilsa
+  /// yoziladi: yangi baza qoidalari joylanmaguncha eski qoidalar noma'lum
+  /// kalitli BUTUN yozuvni rad etadi — shunda eski qoidalarni o'zgartirish
+  /// ham to'xtab qolardi.
   Map<String, Object> toMap() => {
         'deadlineDays': deadlineDays,
         'deadlineRequired': deadlineRequired,
@@ -108,6 +157,15 @@ class BusinessPolicies {
         'partialHandoverEnabled': partialHandoverEnabled,
         'warehouseEnabled': warehouseEnabled,
         'warehouseDays': warehouseDays,
+        if (prepaymentEnabled != defaults.prepaymentEnabled)
+          'prepaymentEnabled': prepaymentEnabled,
+        if (handLimitEnabled != defaults.handLimitEnabled)
+          'handLimitEnabled': handLimitEnabled,
+        if (handLimit != defaults.handLimit) 'handLimit': handLimit,
+        if (showPiecePay != defaults.showPiecePay) 'showPiecePay': showPiecePay,
+        if (rewashFineEnabled != defaults.rewashFineEnabled)
+          'rewashFineEnabled': rewashFineEnabled,
+        if (rewashFine != defaults.rewashFine) 'rewashFine': rewashFine,
       };
 
   BusinessPolicies copyWith({
@@ -122,6 +180,12 @@ class BusinessPolicies {
     bool? partialHandoverEnabled,
     bool? warehouseEnabled,
     int? warehouseDays,
+    bool? prepaymentEnabled,
+    bool? handLimitEnabled,
+    int? handLimit,
+    bool? showPiecePay,
+    bool? rewashFineEnabled,
+    int? rewashFine,
   }) =>
       BusinessPolicies(
         deadlineDays: deadlineDays ?? this.deadlineDays,
@@ -137,6 +201,12 @@ class BusinessPolicies {
             partialHandoverEnabled ?? this.partialHandoverEnabled,
         warehouseEnabled: warehouseEnabled ?? this.warehouseEnabled,
         warehouseDays: warehouseDays ?? this.warehouseDays,
+        prepaymentEnabled: prepaymentEnabled ?? this.prepaymentEnabled,
+        handLimitEnabled: handLimitEnabled ?? this.handLimitEnabled,
+        handLimit: handLimit ?? this.handLimit,
+        showPiecePay: showPiecePay ?? this.showPiecePay,
+        rewashFineEnabled: rewashFineEnabled ?? this.rewashFineEnabled,
+        rewashFine: rewashFine ?? this.rewashFine,
       );
 
   /// Tayyor bo'lgan payt [readyAt] bo'yicha buyurtma omborxonadami.

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart' hide Text;
 
 import '../../l10n/text.dart';
+import '../../services/policy_service.dart';
 import '../../services/warning_center.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_theme.dart';
@@ -197,11 +198,20 @@ class _WarningCard extends StatelessWidget {
               label: 'Qaytardi',
               value: w.byName,
             ),
-          if (w.deduction > 0)
+          // "Ishbayini xodimga ko'rsatish" o'chirilgan bo'lsa ushlangan
+          // ishbayi summasi ko'rinmaydi; jarima esa doim ko'rinadi.
+          if (w.deduction > 0 && PolicyCenter.instance.value.showPiecePay)
             _Line(
               icon: Icons.remove_circle_outline_rounded,
               label: 'Ishbayidan ushlandi',
               value: formatSom(w.deduction),
+              danger: true,
+            ),
+          if (w.fine > 0)
+            _Line(
+              icon: Icons.gavel_rounded,
+              label: 'Jarima yozildi',
+              value: formatSom(w.fine),
               danger: true,
             ),
         ],

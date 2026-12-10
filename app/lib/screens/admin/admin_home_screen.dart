@@ -14,6 +14,7 @@ import '../../ui/surfaces.dart';
 import '../../utils/order_sections.dart';
 import '../../utils/subscription_view.dart';
 import '../cash/kassa_screen.dart';
+import '../customers/customers_screen.dart';
 import '../home/app_menu.dart';
 import '../payroll/payroll_screen.dart';
 import '../payroll/payroll_settings_screen.dart';
@@ -149,6 +150,13 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                           currentUserName: user.name,
                           access: user.access,
                         )),
+                  ),
+                  _HubTile(
+                    icon: Icons.groups_2_rounded,
+                    tone: StageTone.info,
+                    label: 'Mijozlar',
+                    caption: 'Buyurtma, summa, qarz',
+                    onTap: () => _push((_) => CustomersScreen(user: user)),
                   ),
                   if (warehouseOn)
                     _HubTile(

@@ -42,6 +42,7 @@ import 'widgets/comment_bubble.dart';
 import 'widgets/edit_item_sheet.dart';
 import 'widgets/handover_sheet.dart';
 import 'widgets/order_info_sheet.dart';
+import 'widgets/prepayment_sheet.dart';
 import 'widgets/order_item_tile.dart';
 import 'widgets/order_sheets.dart';
 
@@ -331,6 +332,13 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
         if (deadline == null || !mounted) return;
       }
     }
+    // "Ishxonam qoidalari": olib kelishda oldindan to'lov.
+    var prepayment = Prepayment.none;
+    if (p.prepaymentEnabled) {
+      final result = await showPickupPrepaymentSheet(context, order: order);
+      if (result == null || !mounted) return;
+      prepayment = result;
+    }
     await _run(
       () => _service.advanceStatus(
         order: order,
@@ -338,8 +346,12 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
         byEmployeeId: _user.id,
         byName: _byName,
         deadline: deadline,
+        prepaid: prepayment.amount,
+        prepaidMethod: prepayment.isEmpty ? '' : prepayment.label,
       ),
-      done: 'Buyurtma sexga qabul qilindi',
+      done: prepayment.isEmpty
+          ? 'Buyurtma sexga qabul qilindi'
+          : 'Qabul qilindi · ${formatSom(prepayment.amount)} olindi',
     );
   }
 
@@ -407,9 +419,11 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   bool _canRoute(Order o) =>
       o.hasPickupLocation || o.address.trim().isNotEmpty;
 
-  /// Dastavchik biriktirish huquqi: boshqaruvchi va dispetcher.
+  /// Dastavchik biriktirish va almashtirish — ALOHIDA vakolat
+  /// ("Dastavchik biriktirish", 2026-12-10). Boshqaruvchida doim bor.
+  /// Dastavchikning o'zi "Men olaman" bilan olishi bunga kirmaydi.
   bool get _canAssign =>
-      _user.isManager || _user.access.has(WorkSection.yangi);
+      _user.isManager || _user.access.can(StaffPermission.assignCourier);
 
   /// Mijoz qo'ng'irog'i haqida xabar yuborish huquqi.
   bool get _canAlert =>
@@ -837,7 +851,11 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
               FilledButton.styleFrom(backgroundColor: StageTone.almost.fill),
           onPressed: () => _handOver(order),
           icon: const Icon(Icons.call_split_rounded),
-          label: const Text('Bo\'lib topshirish'),
+          // Uzun yozuv tugmaga sig'masa ikki qatorga bo'linib kesilardi.
+          label: const FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text('Bo\'lib topshirish', maxLines: 1),
+          ),
         ),
       );
     }
@@ -978,19 +996,34 @@ class _HeaderCard extends StatelessWidget {
                       ?.copyWith(color: context.colorTextSecondary),
                 ),
                 const Spacer(),
-                if (order.prepaidAmount > 0 && !order.status.isClosed) ...[
-                  Text(
-                    'oldindan ${formatSom(order.prepaidAmount)}',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: StageTone.success.ink(context),
-                      fontFeatures: AppFonts.tabular,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                ],
                 Text(
                   formatSom(order.totalPrice),
                   style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: AppFonts.tabular,
+                  ),
+                ),
+              ],
+            ),
+          ],
+          // Oldindan (yoki bo'lib topshirishda) olingan pul — alohida
+          // qatorda: narx hali ma'lum bo'lmasa ham ko'rinadi va tor
+          // ekranda "Jami" qatoriga siqilmaydi.
+          if (order.prepaidAmount > 0 && !order.status.isClosed) ...[
+            SizedBox(height: order.totalPrice > 0 ? 4 : 10),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Oldindan to\'lagan',
+                    style: theme.textTheme.bodyLarge
+                        ?.copyWith(color: context.colorTextSecondary),
+                  ),
+                ),
+                Text(
+                  formatSom(order.prepaidAmount),
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: StageTone.success.ink(context),
                     fontWeight: FontWeight.w700,
                     fontFeatures: AppFonts.tabular,
                   ),

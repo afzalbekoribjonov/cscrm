@@ -32,6 +32,8 @@ class PendingOrder {
     this.pickupLng,
     this.courierId = '',
     this.courierName = '',
+    this.prepaid = 0,
+    this.prepaidMethod = '',
   });
 
   /// Qurilmadagi vaqtinchalik kalit. Server raqami bilan hech qanday
@@ -69,6 +71,11 @@ class PendingOrder {
   final String courierId;
   final String courierName;
 
+  /// Yaratishda mijozdan olingan oldindan to'lov ("Ishxonam qoidalari")
+  /// va uning usuli ("Naqd pul" / "Karta").
+  final double prepaid;
+  final String prepaidMethod;
+
   PendingOrder withOrderId(int id) => PendingOrder(
         localId: localId,
         createdAt: createdAt,
@@ -86,6 +93,8 @@ class PendingOrder {
         pickupLng: pickupLng,
         courierId: courierId,
         courierName: courierName,
+        prepaid: prepaid,
+        prepaidMethod: prepaidMethod,
       );
 
   /// Umumiy summa — ro'yxatda ko'rsatish uchun.
@@ -107,6 +116,8 @@ class PendingOrder {
         if (pickupLng != null) 'pickupLng': pickupLng,
         if (courierId.isNotEmpty) 'courierId': courierId,
         if (courierName.isNotEmpty) 'courierName': courierName,
+        if (prepaid > 0) 'prepaid': prepaid,
+        if (prepaid > 0) 'prepaidMethod': prepaidMethod,
         'items': items
             .map((i) => {
                   'productId': i.productId,
@@ -136,6 +147,8 @@ class PendingOrder {
         pickupLng: (json['pickupLng'] as num?)?.toDouble(),
         courierId: json['courierId'] as String? ?? '',
         courierName: json['courierName'] as String? ?? '',
+        prepaid: (json['prepaid'] as num?)?.toDouble() ?? 0,
+        prepaidMethod: json['prepaidMethod'] as String? ?? '',
         items: ((json['items'] as List?) ?? const [])
             .cast<Map<String, Object?>>()
             .map((i) => NewOrderItemDraft(

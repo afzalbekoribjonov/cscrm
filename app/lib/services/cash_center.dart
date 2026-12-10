@@ -12,6 +12,10 @@ import 'tenant_scope.dart';
 ///  * Boshqaruvchida — butun `cash_balance` (kassa + hamma qo'llar):
 ///    tugun juda kichik (bir necha raqam).
 ///  * Xodimda — faqat O'Z qo'lidagi pul.
+///  * KASSIRDA (`kassa` vakolati, 2026-12-10) — o'z qo'li (yuqoridagidek)
+///    VA alohida tinglovchi bilan butun `cash_balance`. Kassaga ruxsat
+///    hali yo'q bo'lsa (yangi qoidalar joylanmagan) faqat [cashierReady]
+///    o'chadi — xodimning o'z hisobi ([ready]) bunga bog'liq emas.
 ///
 /// [ready] — 2026-12 baza qoidalari joylanganmi. Yangi tugunlar (kassa,
 /// oylik yig'indi, xizmatlar bo'yicha hisob) faqat shundan keyin
@@ -41,7 +45,12 @@ class CashCenter {
   /// Joriy foydalanuvchining o'z qo'lidagi pul.
   final myHand = ValueNotifier<HandBalance?>(null);
 
+  /// Kassir (xodim) kassani o'qiy oladi — 2026-12-10 qoidalari joylangan.
+  final cashierReady = ValueNotifier<bool>(false);
+
   StreamSubscription<Object?>? _sub;
+  StreamSubscription<Object?>? _kassaSub;
+  Timer? _kassaRetry;
   String? _key;
   Timer? _retry;
 
@@ -49,6 +58,14 @@ class CashCenter {
   /// Xodim chiqimi o'z qo'lidagi puldan yoki shaxsiy pulidan.
   bool get isOwner => _isOwner;
   var _isOwner = false;
+
+  /// Xodimga `kassa` vakolati berilgan.
+  bool get isCashier => _isCashier;
+  var _isCashier = false;
+
+  /// Kassani ko'ra oladi va pulni kassaga qabul qila oladi: ega yoki
+  /// (qoidalari joylangan) kassir.
+  bool get canManageCash => _isOwner || (_isCashier && cashierReady.value);
 
   /// Bu qurilma yangi qoidalarni BIRINCHI marta ko'rgan vaqt (ms).
   int? _readySince;
@@ -69,15 +86,28 @@ class CashCenter {
     return key.compareTo(firstMirrorMonth) < 0 ? firstMirrorMonth : key;
   }
 
-  Future<void> start({required String actorId, required bool isOwner}) async {
+  Future<void> start({
+    required String actorId,
+    required bool isOwner,
+    bool isCashier = false,
+  }) async {
     final scope = TenantScope.maybeCurrent;
     if (scope == null || actorId.isEmpty) return;
-    final key = '${scope.tenantId}/$actorId/$isOwner';
+    final cashier = isCashier && !isOwner;
+    final key = '${scope.tenantId}/$actorId/$isOwner/$cashier';
     if (_key == key && _sub != null) return;
     _retry?.cancel();
+    _kassaRetry?.cancel();
     await _sub?.cancel();
+    await _kassaSub?.cancel();
+    _kassaSub = null;
     _key = key;
     _isOwner = isOwner;
+    _isCashier = cashier;
+    if (!cashier) {
+      cashierReady.value = false;
+      if (!isOwner) balance.value = CashBalance.empty;
+    }
 
     final prefs = await SharedPreferences.getInstance();
     final prefKey = '$_kReady/${scope.tenantId}';
@@ -127,16 +157,43 @@ class CashCenter {
       }
     }
 
+    // Kassir: butun kassa ALOHIDA tinglanadi — rad etilsa (qoidalar hali
+    // eski) faqat kassa ko'rinmaydi, o'z hisobi ishlashda davom etadi.
+    void listenKassa() {
+      unawaited(_kassaSub?.cancel());
+      _kassaSub = scope.ref('cash_balance').onValue.listen((event) {
+        balance.value = CashBalance.fromMap(event.snapshot.value);
+        cashierReady.value = true;
+      }, onError: (Object error) {
+        if (error is FirebaseException && error.code == 'permission-denied') {
+          cashierReady.value = false;
+          balance.value = CashBalance.empty;
+          _kassaRetry?.cancel();
+          _kassaRetry = Timer(const Duration(minutes: 15), () {
+            if (_key == key) listenKassa();
+          });
+        }
+        debugPrint('Kassa (kassir) o\'qilmadi: $error');
+      });
+    }
+
     listen();
+    if (cashier) listenKassa();
   }
 
   Future<void> stop() async {
     _retry?.cancel();
     _retry = null;
+    _kassaRetry?.cancel();
+    _kassaRetry = null;
     await _sub?.cancel();
     _sub = null;
+    await _kassaSub?.cancel();
+    _kassaSub = null;
     _key = null;
     _isOwner = false;
+    _isCashier = false;
+    cashierReady.value = false;
     balance.value = CashBalance.empty;
     myHand.value = null;
     // `ready` atayin o'chirilmaydi: keyingi kirishda prefs'dan o'qiladi.
@@ -150,8 +207,13 @@ class CashCenter {
     HandBalance? hand,
     int? readySince,
     bool? owner,
+    bool? cashier,
   }) {
     if (owner != null) _isOwner = owner;
+    if (cashier != null) {
+      _isCashier = cashier;
+      cashierReady.value = cashier;
+    }
     if (readySince != null) _readySince = readySince;
     if (isReady != null) ready.value = isReady;
     if (cash != null) balance.value = cash;

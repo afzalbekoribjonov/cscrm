@@ -141,7 +141,8 @@ List<EmployeeWork> teamWork({
             w.card += amount;
           }
         }
-      case 'debt_settled':
+      case 'debt_settled' || 'prepayment':
+        // Qarz to'lovi va oldindan to'lov — olgan xodimning puli.
         final amount = h.amount ?? 0;
         if (amount > 0) {
           if (h.method == cashPaymentLabel) {

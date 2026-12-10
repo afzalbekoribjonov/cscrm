@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/foundation.dart';
 
+import '../models/business_policies.dart';
 import '../models/cash.dart';
 import '../models/item_status.dart';
 import '../models/measure_unit.dart';
@@ -19,6 +20,7 @@ import '../models/payroll.dart';
 import '../utils/money.dart';
 import '../utils/phone.dart';
 import 'cash_service.dart';
+import 'policy_service.dart';
 import 'tenant_scope.dart';
 import 'work_ledger.dart';
 
@@ -88,13 +90,22 @@ abstract interface class OrderWriter {
     double? pickupLng,
     String? courierId,
     String? courierName,
+    double prepaid,
+    String prepaidMethod,
   });
 }
 
 class OrderService implements OrderWriter {
-  OrderService({TenantScope? scope, WorkLedger? ledger})
-      : _scope = scope ?? TenantScope.current,
-        _ledgerOverride = ledger;
+  OrderService({
+    TenantScope? scope,
+    WorkLedger? ledger,
+    BusinessPolicies Function()? policies,
+  })  : _scope = scope ?? TenantScope.current,
+        _ledgerOverride = ledger,
+        _policies = policies ?? (() => PolicyCenter.instance.value);
+
+  /// "Ishxonam qoidalari" (qayta yuvish jarimasi va h.k.).
+  final BusinessPolicies Function() _policies;
 
   /// Barcha yo'llar shu doiradan o'tadi - `/tenants/{tenantId}/...`.
   final TenantScope _scope;
@@ -483,6 +494,8 @@ class OrderService implements OrderWriter {
     double? pickupLng,
     String? courierId,
     String? courierName,
+    double prepaid = 0,
+    String prepaidMethod = '',
   }) async {
 
     final itemsMap = <String, Object?>{};
@@ -568,6 +581,9 @@ class OrderService implements OrderWriter {
           'pickupLng': pickupLng,
         },
         'totalPrice': totalPrice,
+        // Oldindan to'lov ("Ishxonam qoidalari") — topshirishda faqat
+        // qolgani so'raladi.
+        if (prepaid > 0) 'prepaidAmount': prepaid,
         'lastActionAt': ServerValue.timestamp,
         'lastActionBy': createdBy,
         if (createCredit != null) 'createCredit': createCredit.toMap(),
@@ -594,7 +610,28 @@ class OrderService implements OrderWriter {
         'at': ServerValue.timestamp,
         'toStatus': initialStatus.key,
       }),
+      if (prepaid > 0)
+        'order_history/${_newHistoryKey()}': _prepaymentEntry(
+          orderId,
+          amount: prepaid,
+          method: prepaidMethod,
+          byEmployeeId: createdBy,
+          byName: createdByName,
+          // Navbatdagi buyurtmada — pul olingan (qurilmada yozilgan) payt.
+          at: createdAt,
+        ),
     }));
+
+    if (prepaid > 0) {
+      _cash.collect(
+        employeeId: createdBy,
+        employeeName: createdByName,
+        method: PayMethod.fromPaymentLabel(prepaidMethod),
+        amount: prepaid,
+        orderId: orderId,
+        note: 'Oldindan to\'lov',
+      );
+    }
 
     if (createCredit != null) {
       _ledger.commit(LedgerBatch()
@@ -615,6 +652,8 @@ class OrderService implements OrderWriter {
     required String byEmployeeId,
     required String byName,
     DateTime? deadline,
+    double prepaid = 0,
+    String prepaidMethod = '',
   }) async {
     final historyKey = _newHistoryKey();
 
@@ -651,8 +690,50 @@ class OrderService implements OrderWriter {
         'fromStatus': order.status.key,
         'toStatus': toStatus.key,
       }),
+      // Olib kelishda olingan oldindan to'lov — qabul qilish bilan BIRGA.
+      if (prepaid > 0) ...{
+        'orders/${order.id}/prepaidAmount': ServerValue.increment(prepaid),
+        'order_history/${_newHistoryKey()}': _prepaymentEntry(
+          order.id,
+          amount: prepaid,
+          method: prepaidMethod,
+          byEmployeeId: byEmployeeId,
+          byName: byName,
+        ),
+      },
     }));
+
+    if (prepaid > 0) {
+      _cash.collect(
+        employeeId: byEmployeeId,
+        employeeName: byName,
+        method: PayMethod.fromPaymentLabel(prepaidMethod),
+        amount: prepaid,
+        orderId: order.id,
+        note: 'Oldindan to\'lov',
+      );
+    }
   }
+
+  /// Oldindan to'lov tarix yozuvi. Tushum hisoboti uni O'Z KUNIDA
+  /// sanaydi (topshirishdagi summaga kirmaydi — qarang: markDelivered).
+  Map<String, Object?> _prepaymentEntry(
+    int orderId, {
+    required double amount,
+    required String method,
+    required String byEmployeeId,
+    required String byName,
+    int? at,
+  }) =>
+      _historyEntry(orderId, {
+        'type': 'prepayment',
+        'byEmployeeId': byEmployeeId,
+        'byName': byName,
+        'at': at ?? ServerValue.timestamp,
+        'amount': amount,
+        'method': method,
+        'note': 'Oldindan to\'lov: $method orqali ${formatSom(amount)}',
+      });
 
   /// Bitta mahsulotning sexdagi holatini o'zgartiradi. Shu o'zgarish
   /// natijasida buyurtmadagi BARCHA mahsulot "Tayyor" bo'lib qolsa,
@@ -823,7 +904,11 @@ class OrderService implements OrderWriter {
           }
         }
         final r = reversed;
-        if (r != null) batch.rewash(today, r, item: current);
+        if (r != null) {
+          batch.rewash(today, r, item: current);
+          // Qayta yuvish jarimasi — yuvgan xodimga (qoida yoqilgan bo'lsa).
+          batch.fine(today, r.by, r.name, _policies().rewashFineAmount);
+        }
         _ledger.commit(batch);
 
         if (toStatus == ItemStatus.qaytaYuvildi) {
@@ -854,6 +939,7 @@ class OrderService implements OrderWriter {
     required String byName,
   }) {
     if (!_ledger.enabled) return;
+    final fine = _policies().rewashFineAmount;
     WarningDraft draft(String id) => WarningDraft(
           employeeId: id,
           orderId: order.id,
@@ -863,6 +949,7 @@ class OrderService implements OrderWriter {
           byId: byEmployeeId,
           byName: byName,
           deduction: washed?.pay ?? 0,
+          fine: id == byEmployeeId ? 0 : fine,
         );
     if (washed != null) {
       _ledger.warn(draft(washed.by));
@@ -879,7 +966,13 @@ class OrderService implements OrderWriter {
           timeout: const Duration(seconds: 10),
         );
         final washer = lastWasherOf(_parseHistory(snap), item.key);
-        if (washer != null) _ledger.warn(draft(washer));
+        if (washer == null) return;
+        _ledger.warn(draft(washer));
+        // Kvitansiyasiz (eski) xizmat: jarima tarixdan topilgan xodimga.
+        if (fine > 0 && washer != byEmployeeId) {
+          _ledger.commit(
+              LedgerBatch()..fine(dayKey(DateTime.now()), washer, '', fine));
+        }
       } catch (e) {
         debugPrint('Yuvgan xodim topilmadi: $e');
       }

@@ -638,6 +638,7 @@ class WorkTally {
     w.dispatchPay = _num(raw['dispatchPay']);
     w.rewashN = _num(raw['rewashN']).round();
     w.rewashPay = _num(raw['rewashPay']);
+    w.rewashFine = _num(raw['rewashFine']);
     w.washBy.addAll(_parseProducts(raw['wp']));
     w.packBy.addAll(_parseProducts(raw['pp']));
     w.rewashBy.addAll(_parseProducts(raw['rp']));
@@ -677,6 +678,10 @@ class WorkTally {
   var rewashN = 0;
   var rewashPay = 0.0;
 
+  /// Qayta yuvish JARIMASI ("Ishxonam qoidalari", 2026-12-10) — ishbayi
+  /// ushlanmasidan tashqari. Maosh turidan qat'i nazar ayiriladi.
+  var rewashFine = 0.0;
+
   /// Xizmatlar bo'yicha: yuvildi, qadoqlandi, qayta yuvishga qaytdi.
   final ProductTallies washBy = {};
   final ProductTallies packBy = {};
@@ -712,6 +717,7 @@ class WorkTally {
     dispatchPay += o.dispatchPay;
     rewashN += o.rewashN;
     rewashPay += o.rewashPay;
+    rewashFine += o.rewashFine;
     _mergeProducts(washBy, o.washBy);
     _mergeProducts(packBy, o.packBy);
     _mergeProducts(rewashBy, o.rewashBy);
@@ -784,8 +790,12 @@ class MonthPayroll {
   /// Qat'iy + ishbayi (bonus va jarimasiz).
   double get earned => fixed + piece;
 
-  /// Jami hisoblangan: ishlab topgani + bonus + mukofot − jarima.
-  double get accrued => earned + bonus + reward - fine;
+  /// Qayta yuvish jarimalari (ish hisobidan, avtomatik yozilgan).
+  double get rewashFine => work.rewashFine;
+
+  /// Jami hisoblangan: ishlab topgani + bonus + mukofot − jarima −
+  /// qayta yuvish jarimasi.
+  double get accrued => earned + bonus + reward - fine - rewashFine;
 
   double get paid => payments.fold(0, (s, p) => s + p.amount);
   double get advances => payments

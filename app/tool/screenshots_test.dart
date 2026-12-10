@@ -38,6 +38,9 @@ import 'package:cscrm/models/staff_access.dart';
 import 'package:cscrm/models/work_section.dart';
 import 'package:cscrm/models/expense.dart';
 import 'package:cscrm/screens/activity/my_work_screen.dart';
+import 'package:cscrm/models/business_policies.dart';
+import 'package:cscrm/screens/customers/customers_screen.dart';
+import 'package:cscrm/screens/orders/widgets/prepayment_sheet.dart';
 import 'package:cscrm/screens/cash/kassa_screen.dart';
 import 'package:cscrm/screens/expenses/expense_form.dart';
 import 'package:cscrm/screens/home/manager_home_screen.dart';
@@ -111,7 +114,17 @@ final _courier = AppUser(
   name: 'Sardor Aliyev',
   access: StaffAccess.fromKeys(
     const ['yetgazma', 'ombor', 'yangi'],
-    permissionKeys: const ['view_phone', 'comment'],
+    permissionKeys: const ['view_phone', 'comment', 'hand_expense'],
+  ),
+);
+
+/// Kassir: "Kassa" vakolati bilan (2026-12-10).
+final _cashier = AppUser(
+  id: 'e4',
+  name: 'Dilnoza Karimova',
+  access: StaffAccess.fromKeys(
+    const ['yangi'],
+    permissionKeys: const ['kassa', 'view_phone'],
   ),
 );
 
@@ -465,6 +478,7 @@ void main() {
         reason: "Chetlarida dog' qolgan",
         byName: 'Malika Yusupova',
         deduction: 9000,
+        fine: 20000,
       ),
       WorkWarning(
         id: 'w0',
@@ -479,6 +493,69 @@ void main() {
     await shot('ogohlantirishlar', const WarningsScreen());
     await shot('yuvish-ogohlantirish', WashScreen(sections: sections, user: _washer));
     WarningCenter.instance.value = const [];
+
+    // --- Ishxonam qoidalari va vakolatlar (2026-12-10) ---
+    PolicyCenter.instance.value = BusinessPolicies.defaults.copyWith(
+      prepaymentEnabled: true,
+      handLimitEnabled: true,
+      handLimit: 1000000,
+      rewashFineEnabled: true,
+    );
+    await shot('qonuniyatlar-yangi', const PoliciesScreen(),
+        size: const Size(390, 2900));
+    await shot('mijozlar', CustomersScreen(
+      user: _manager,
+      source: SampleCustomerSource(),
+      now: sampleNow,
+    ), size: _tall);
+    await shot('mijozlar-tor', _BigText(CustomersScreen(
+      user: _manager,
+      source: SampleCustomerSource(),
+      now: sampleNow,
+    )), size: const Size(320, 1200));
+    await shot('asosiy-chegara', managerHome(), size: _taller);
+    await shot('buyurtma-oldindan', OrderDetailScreen(
+      orderId: 1281,
+      user: _courier,
+      section: WorkSection.yetgazma,
+      orderStream: Stream.value(samplePrepaidPickup),
+    ), size: _tall);
+    await shot('qabul-oldindan', _SheetHarness((c) => showPickupPrepaymentSheet(
+          c,
+          order: sampleOrders[0],
+        )), size: const Size(390, 900));
+    await shot('yangi-buyurtma-oldindan',
+        NewOrderScreen(user: _manager, sections: sections),
+        size: const Size(390, 2000));
+    CashCenter.instance.debugSet(owner: false, cashier: true);
+    await shot('kassa-kassir', KassaScreen(
+      user: _cashier,
+      moves: (_) => Stream.value(sampleCashMoves),
+      now: sampleNow,
+    ), size: _tall);
+    CashCenter.instance.debugSet(
+        cashier: false, hand: sampleCashBalance.hands['e3']);
+    await shot('faoliyatim-chegara', MyWorkScreen(
+      user: _courier,
+      sources: myWork,
+      now: sampleNow,
+    ), size: _tall);
+    PolicyCenter.instance.value =
+        PolicyCenter.instance.value.copyWith(showPiecePay: false);
+    await shot('faoliyatim-ishbayisiz', MyWorkScreen(
+      user: _washer,
+      sources: myWork,
+      now: sampleNow,
+    ), size: _tall);
+    await shot('chiqim-vakolatsiz', _SheetHarness((c) => showExpenseForm(
+          c,
+          userId: 'e2',
+          userName: 'Jasur Toshmatov',
+          categories: Stream.value(ExpenseCategory.defaults),
+          handAllowed: false,
+        )), size: const Size(390, 900));
+    PolicyCenter.instance.value = BusinessPolicies.defaults;
+    CashCenter.instance.debugSet(owner: true);
 
     for (final width in [320.0, 390.0]) {
       await shot('menyu-${width.toInt()}', Scaffold(

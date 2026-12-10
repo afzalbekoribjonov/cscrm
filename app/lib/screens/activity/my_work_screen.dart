@@ -7,10 +7,12 @@ import '../../models/app_user.dart';
 import '../../models/cash.dart';
 import '../../models/payroll.dart';
 import '../../models/product.dart';
+import '../../models/staff_permission.dart';
 import '../../models/work_section.dart';
 import '../../services/cash_center.dart';
 import '../../services/ledger_reader.dart';
 import '../../services/payroll_service.dart';
+import '../../services/policy_service.dart';
 import '../../services/product_service.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_theme.dart';
@@ -20,6 +22,7 @@ import '../../ui/surfaces.dart';
 import '../../utils/money.dart';
 import '../../utils/service_tally.dart';
 import '../../utils/uz_dates.dart';
+import '../../widgets/hand_limit_note.dart';
 import '../../widgets/notification_action.dart';
 import '../../widgets/service_lines.dart';
 import '../../widgets/warning_action.dart';
@@ -99,9 +102,15 @@ class _MyWorkScreenState extends State<MyWorkScreen> {
   String get _me => widget.user.id;
   DateTime get _now => widget.now ?? DateTime.now();
 
+  void _onPolicies() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void initState() {
     super.initState();
+    // "Ishbayini xodimga ko'rsatish" o'zgarsa ekran darhol yangilanadi.
+    PolicyCenter.instance.addListener(_onPolicies);
     _staffSub = _src.staff(_me).listen(
           (s) => setState(() {
             _staff = s;
@@ -129,6 +138,7 @@ class _MyWorkScreenState extends State<MyWorkScreen> {
 
   @override
   void dispose() {
+    PolicyCenter.instance.removeListener(_onPolicies);
     _workSub?.cancel();
     _monthSub?.cancel();
     _staffSub?.cancel();
@@ -168,6 +178,7 @@ class _MyWorkScreenState extends State<MyWorkScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final showPay = PolicyCenter.instance.value.showPiecePay;
     final theme = Theme.of(context);
     final access = widget.user.access;
     final work = _work;
@@ -231,17 +242,21 @@ class _MyWorkScreenState extends State<MyWorkScreen> {
                 child: Center(child: CircularProgressIndicator()),
               )
             else ...[
-              ..._workCards(work),
-              const SizedBox(height: 4),
-              _EarnedCard(
-                work: work,
-                kinds: _kinds,
-                configured: _staff != null || !_staffLoaded,
-                range: _range,
-                now: _now,
-              ),
+              ..._workCards(work, showPay: showPay),
+              // "Ishxonam qoidalari": ishbayi xodimga ko'rsatilmasa —
+              // faqat bajargan ishi, summalarsiz.
+              if (showPay) ...[
+                const SizedBox(height: 4),
+                _EarnedCard(
+                  work: work,
+                  kinds: _kinds,
+                  configured: _staff != null || !_staffLoaded,
+                  range: _range,
+                  now: _now,
+                ),
+              ],
             ],
-            if (_month != null && _self != null) ...[
+            if (showPay && _month != null && _self != null) ...[
               const SizedBox(height: 14),
               _MonthCard(
                 month: DateTime(_now.year, _now.month),
@@ -257,7 +272,7 @@ class _MyWorkScreenState extends State<MyWorkScreen> {
     );
   }
 
-  List<Widget> _workCards(WorkTally w) {
+  List<Widget> _workCards(WorkTally w, {required bool showPay}) {
     final access = widget.user.access;
     final cards = <Widget>[];
     void add(Widget card) {
@@ -271,6 +286,7 @@ class _MyWorkScreenState extends State<MyWorkScreen> {
         title: 'Buyurtma qabul qilish',
         icon: Icons.support_agent_rounded,
         tone: StageTone.info,
+        showPay: showPay,
         pay: w.dispatcherPay,
         lines: [
           _Line('Qabul qilgan buyurtmalarim', '${w.createN} ta'),
@@ -284,11 +300,16 @@ class _MyWorkScreenState extends State<MyWorkScreen> {
         title: 'Yuvish',
         icon: Icons.local_laundry_service_rounded,
         tone: StageTone.washing,
+        showPay: showPay,
         pay: w.washNet,
         lines: [
           _Line('Yuvdim', '${w.washN} ta'),
           if (w.rewashN > 0)
             _Line('Qayta yuvishga qaytdi', '${w.rewashN} ta',
+                tone: StageTone.danger),
+          // Jarima (qoida bo'yicha) — ishbayi yashirilsa ham ko'rinadi.
+          if (w.rewashFine > 0)
+            _Line('Qayta yuvish jarimasi', '−${formatSom(w.rewashFine)}',
                 tone: StageTone.danger),
         ],
         services: serviceRows(w.washBy, names: _names, value: piecePaySum),
@@ -300,6 +321,7 @@ class _MyWorkScreenState extends State<MyWorkScreen> {
         title: 'Qadoqlash',
         icon: Icons.inventory_2_rounded,
         tone: StageTone.packaging,
+        showPay: showPay,
         pay: w.packPay,
         lines: [_Line('Qadoqladim', '${w.packN} ta')],
         services: serviceRows(w.packBy, names: _names, value: piecePaySum),
@@ -311,6 +333,7 @@ class _MyWorkScreenState extends State<MyWorkScreen> {
         title: 'Yetkazish',
         icon: Icons.moped_rounded,
         tone: StageTone.pickup,
+        showPay: showPay,
         pay: w.courierPay,
         lines: [
           _Line('Topshirdim', '${w.deliverN} marta'),
@@ -490,9 +513,19 @@ class _MyHandCard extends StatelessWidget {
                         style: theme.textTheme.bodySmall,
                       ),
                     ),
-                  const SizedBox(height: 10),
+                  // "Ishxonam qoidalari": qo'ldagi pul chegarasi.
+                  if (PolicyCenter.instance.value.overHandLimit(m.total)) ...[
+                    const SizedBox(height: 10),
+                    HandLimitNote(
+                      limit: PolicyCenter.instance.value.handLimit,
+                      self: true,
+                    ),
+                  ],
                   // Yo'l xarajati (yoqilg'i va h.k.) — qo'ldagi naqd yoki
-                  // karta pulidan, yoki shaxsiy pulidan.
+                  // karta pulidan, yoki shaxsiy pulidan. Faqat "O'z pulidan
+                  // chiqim" vakolati bilan (2026-12-10).
+                  if (user.access.can(StaffPermission.handExpense)) ...[
+                  const SizedBox(height: 10),
                   OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
                         minimumSize: const Size.fromHeight(46)),
@@ -509,6 +542,7 @@ class _MyHandCard extends StatelessWidget {
                     icon: const Icon(Icons.remove_circle_outline_rounded),
                     label: const Text('Chiqim qilish'),
                   ),
+                  ],
                 ],
               ),
             );
@@ -567,6 +601,7 @@ class _WorkCard extends StatelessWidget {
     required this.tone,
     required this.pay,
     required this.lines,
+    this.showPay = true,
     this.services = const [],
     this.fallback = '',
   });
@@ -575,6 +610,9 @@ class _WorkCard extends StatelessWidget {
   final IconData icon;
   final StageTone tone;
   final double pay;
+
+  /// Ishbayi summalari ko'rsatiladimi ("Ishxonam qoidalari").
+  final bool showPay;
   final List<_Line> lines;
   final List<ServiceRow> services;
   final String fallback;
@@ -628,11 +666,12 @@ class _WorkCard extends StatelessWidget {
             ),
           if (services.isNotEmpty) ...[
             const SizedBox(height: 6),
-            ServiceLines(rows: services, dense: true),
+            ServiceLines(rows: services, dense: true, showSums: showPay),
           ] else if (fallback.isNotEmpty) ...[
             const SizedBox(height: 6),
             Text(fallback, style: theme.textTheme.bodyMedium),
           ],
+          if (showPay) ...[
           const Divider(height: 20),
           Row(
             children: [
@@ -653,6 +692,7 @@ class _WorkCard extends StatelessWidget {
               ),
             ],
           ),
+          ],
         ],
       ),
     );
@@ -678,7 +718,8 @@ class _EarnedCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final total = work.piecePay(kinds);
+    // Qayta yuvish jarimasi ham ayiriladi ("Ishxonam qoidalari").
+    final total = work.piecePay(kinds) - work.rewashFine;
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
       decoration: BoxDecoration(
@@ -750,7 +791,7 @@ class _MonthCard extends StatelessWidget {
     final theme = Theme.of(context);
     final fixed = staff?.fixedMonthly ?? 0;
     final piece = work.piecePay(kinds);
-    final accrued = fixed + piece + self.adjustments;
+    final accrued = fixed + piece + self.adjustments - work.rewashFine;
     final remaining = accrued - self.paid;
 
     Widget row(String label, double v, {StageTone? tone, bool strong = false}) =>
@@ -811,6 +852,9 @@ class _MonthCard extends StatelessWidget {
           if (self.reward > 0)
             row('Mukofot', self.reward, tone: StageTone.success),
           if (self.fine > 0) row('Jarima', -self.fine, tone: StageTone.danger),
+          if (work.rewashFine > 0)
+            row('Qayta yuvish jarimasi', -work.rewashFine,
+                tone: StageTone.danger),
           const Divider(height: 16),
           row('Hisoblangan', accrued, strong: true),
           if (self.advance > 0)

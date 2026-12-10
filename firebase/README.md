@@ -79,9 +79,15 @@ Yoki qo'lda: Firebase Console → Realtime Database → Rules — va
     cash_balance/              kassa + qo'ldagi pul (2026-12)
     cash_moves/{id}            kassa jurnali, faqat qo'shiladi (2026-12)
     alerts/{e}/{id}            "Mijoz qo'ng'iroq qildi" (2026-12)
+    warnings/{e}/{id}          qayta yuvish ogohlantirishi (+ jarima, 2026-12-10)
 ```
 
-Batafsil: `docs/ARXITEKTURA.md` ("Maosh" va "ERP yangilanishi" bo'limlari).
+Vakolatlar (`employees/{e}/permissions/{key}`) qoidalarda ham tekshiriladi
+(2026-12-10): `kassa` — kassir kassani ko'radi va pulni qabul qiladi;
+`hand_expense` — qo'ldagi puldan chiqim.
+
+Batafsil: `docs/ARXITEKTURA.md` ("Maosh", "ERP yangilanishi" va "Ishxonam
+qoidalari" bo'limlari).
 
 ## Xavfsizlik: nega custom token kerak
 

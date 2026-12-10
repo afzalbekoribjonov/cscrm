@@ -79,7 +79,10 @@ SalaryCost salaryCost({
     if (!active.contains(entry.key)) continue;
     final pay = entry.value;
     fixed += fixedShare(pay.fixedMonthly, from, to, today: today);
-    piece += tallies[entry.key]?.piecePay(pay.activePieces) ?? 0;
+    final t = tallies[entry.key];
+    if (t == null) continue;
+    // Qayta yuvish jarimasi maosh xarajatini kamaytiradi.
+    piece += t.piecePay(pay.activePieces) - t.rewashFine;
   }
   return SalaryCost(fixed: fixed, piece: piece);
 }

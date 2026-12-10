@@ -11,6 +11,7 @@ import '../../models/order_status.dart';
 import '../../models/payroll.dart';
 import '../../models/product.dart';
 import '../../services/cash_center.dart';
+import '../../services/policy_service.dart';
 import '../../services/staff_directory.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_theme.dart';
@@ -20,6 +21,7 @@ import '../../utils/money.dart';
 import '../../utils/order_sections.dart';
 import '../../utils/service_tally.dart';
 import '../../utils/wash_sort.dart';
+import '../../widgets/hand_limit_note.dart';
 import '../../widgets/notification_action.dart';
 import '../../widgets/order_table.dart';
 import '../../widgets/service_lines.dart';
@@ -1074,6 +1076,11 @@ class _CourierTile extends StatelessWidget {
             ],
           ),
         ),
+        // "Ishxonam qoidalari": qo'ldagi pul chegarasi.
+        if (PolicyCenter.instance.value.overHandLimit(total)) ...[
+          const SizedBox(height: 8),
+          HandLimitNote(limit: PolicyCenter.instance.value.handLimit),
+        ],
         if (positive) ...[
           const SizedBox(height: 10),
           FilledButton.icon(

@@ -18,6 +18,7 @@ class WorkWarning {
     required this.reason,
     required this.byName,
     this.deduction = 0,
+    this.fine = 0,
     this.seenAt,
   });
 
@@ -30,6 +31,7 @@ class WorkWarning {
         reason: map['reason'] as String? ?? '',
         byName: map['byName'] as String? ?? '',
         deduction: (map['deduction'] as num?)?.toDouble() ?? 0,
+        fine: (map['fine'] as num?)?.toDouble() ?? 0,
         seenAt: (map['seenAt'] as num?)?.toInt(),
       );
 
@@ -42,6 +44,9 @@ class WorkWarning {
 
   /// Ishbayidan ushlab qolingan summa.
   final double deduction;
+
+  /// Qayta yuvish jarimasi ("Ishxonam qoidalari").
+  final double fine;
 
   /// Xodim "Tanishdim" bosgan payt.
   final int? seenAt;

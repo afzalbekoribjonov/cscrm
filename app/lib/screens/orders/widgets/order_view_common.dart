@@ -107,6 +107,14 @@ HistoryVisual historyVisual(OrderHistoryEntry h) {
         StageTone.almost,
         h.note ?? 'Xizmatlarning bir qismi topshirildi',
       );
+    case 'prepayment':
+      return HistoryVisual(
+        Icons.savings_outlined,
+        StageTone.success,
+        h.note ??
+            'Oldindan to\'lov: ${formatSom(h.amount ?? 0)}'
+                '${(h.method ?? '').isNotEmpty ? ' (${h.method})' : ''}',
+      );
     case 'debt_settled':
       return HistoryVisual(
         Icons.payments_rounded,

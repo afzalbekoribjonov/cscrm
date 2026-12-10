@@ -975,6 +975,13 @@ class _AccountCard extends StatelessWidget {
             if (r.reward > 0) AmountLine(label: 'Mukofot', amount: r.reward),
             if (r.fine > 0)
               AmountLine(label: 'Jarima', amount: r.fine, negative: true),
+            if (r.rewashFine > 0)
+              AmountLine(
+                label: 'Qayta yuvish jarimasi',
+                caption: '${r.work.rewashN} ta qaytgan xizmat',
+                amount: r.rewashFine,
+                negative: true,
+              ),
             Divider(height: 18, color: context.colorBorder),
             AmountLine(label: 'Jami hisoblangan', amount: r.accrued, strong: true),
             if (r.advances > 0)

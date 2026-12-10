@@ -22,10 +22,14 @@ PendingOrder order({
   int? assigned,
   String courierId = '',
   String courierName = '',
+  double prepaid = 0,
+  String prepaidMethod = '',
 }) =>
     PendingOrder(
       courierId: courierId,
       courierName: courierName,
+      prepaid: prepaid,
+      prepaidMethod: prepaidMethod,
       localId: localId,
       createdAt: createdAt,
       customerName: 'Mijoz $localId',
@@ -61,6 +65,7 @@ class _FakeWriter implements OrderWriter {
   final allocated = <int>[];
   final written = <int>[];
   final couriers = <int, String?>{};
+  final prepaids = <int, (double, String)>{};
 
   @override
   Future<int> allocateOrderId() async {
@@ -92,10 +97,13 @@ class _FakeWriter implements OrderWriter {
     double? pickupLng,
     String? courierId,
     String? courierName,
+    double prepaid = 0,
+    String prepaidMethod = '',
   }) async {
     if (failWrite) throw StateError('yozuv yiqildi');
     written.add(orderId);
     couriers[orderId] = courierId;
+    prepaids[orderId] = (prepaid, prepaidMethod);
     existing = {...existing, orderId};
   }
 }
@@ -173,6 +181,24 @@ void main() {
     await settle(sync);
 
     expect(fake.couriers, {100: 'c7', 101: ''});
+  });
+
+  test("oldindan to'lov navbatda saqlanadi va yozuvga uzatiladi", () async {
+    final o = order(localId: 'p', prepaid: 50000, prepaidMethod: 'Karta');
+    final back = PendingOrder.fromJson(o.toJson());
+    expect(back.prepaid, 50000);
+    expect(back.prepaidMethod, 'Karta');
+    // To'lovsiz buyurtmada maydonlar umuman yozilmaydi.
+    expect(order(localId: 'q').toJson().containsKey('prepaid'), isFalse);
+    expect(PendingOrder.fromJson(order(localId: 'q').toJson()).prepaid, 0);
+    // Raqam olingach ham saqlanadi.
+    expect(o.withOrderId(7).prepaid, 50000);
+
+    final (sync, _, fake, connection) = await build();
+    await sync.enqueue(o);
+    await connection.set(true);
+    await settle(sync);
+    expect(fake.prepaids, {100: (50000.0, 'Karta')});
   });
 
   test("navbatdagi buyurtma dastavchigi bilan saqlanadi va o'qiladi", () {

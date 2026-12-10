@@ -565,3 +565,31 @@ hajm shu yozuvlarga tayanadi.
 
 Qoidalar va emulator sinovlari: `firebase/rules.mjs`,
 `firebase/test/rules.test.mjs`.
+
+## Ishxonam qoidalari va yangi vakolatlar (2026-12-10)
+
+Foydalanuvchi qarori: to'rt qoida (har birini ega "Ishxonam qoidalari"da
+yoqadi/o'chiradi) va to'rt vakolat (xodim kartasida beriladi).
+
+| Narsa | Qayerda | Izoh |
+|---|---|---|
+| Qoidalar kalitlari | `settings/policies/{prepaymentEnabled, handLimitEnabled, handLimit, showPiecePay, rewashFineEnabled, rewashFine}` | Standart qiymatda bazaga YOZILMAYDI — eski qoidalar noma'lum kalitni rad etgani uchun yangi ilova qoidalar joylanmaguncha ham saqlay oladi |
+| Oldindan to'lov | `orders/{id}/prepaidAmount` + `order_history` turi `prepayment` | Yaratishda yoki "Qabul qilindi"da olinadi (summa + naqd/karta). Bo'lib topshirishdagi bilan BITTA maydon: topshirishda faqat qolgani so'raladi. Tushum o'z kunida sanaladi (ilova va kabinet), pul olgan xodim qo'liga (`collect`) tushadi |
+| Qo'ldagi pul chegarasi | faqat ilova | Naqd + karta chegaradan oshsa: Asosiy va Kassa sahifasida ogohlantirish, xodimning "Faoliyatim"ida "kassaga topshiring" |
+| Ishbayini ko'rsatish | faqat ilova | O'chirilsa "Faoliyatim"da faqat bajarilgan ish (soni, hajmi); summalar, ishbayi va oylik kartasi yashiriladi |
+| Qayta yuvish jarimasi | `work_days/{kun}/{e}/rewashFine`, `work_months/{oy}/{e}/rewashFine`, `warnings/{e}/{id}/fine` | Ishbayi qaytarilishidan TASHQARI yuvgan xodimga yoziladi; oylik hisobdan (`MonthPayroll.accrued`) va maosh xarajatidan ayiriladi |
+| Kassa vakolati (`kassa`) | `employees/{e}/permissions/kassa` | Kassir kassani va jurnalni o'qiydi, xodimlar qo'lidagi pulni qabul qiladi (`accept`). Qoidada: kassa faqat OSHADI, boshqa xodim qo'lidagi pul faqat KAMAYADI, tugunni o'chirib bo'lmaydi. Kirim, chiqim, maosh — faqat ega |
+| Dastavchik biriktirish (`assign_courier`) | `orders/{id}/{courierId,courierName}` | Biriktirish va almashtirish faqat shu vakolat bilan. Dastavchikning "Men olaman"i o'zgarmagan |
+| O'z pulidan chiqim (`hand_expense`) | `cash_moves` (`expense`/`expense_back`, `source: hand`) | Vakolatsiz xodim faqat shaxsiy pulidan chiqim yozadi. Qoidada ham tekshiriladi |
+| Mijozlar bazasi (`customers`) | alohida tugun YO'Q | Ro'yxat ekran ochilganda tanlangan davrdagi buyurtmalar + qarzdorlardan hisoblanadi (bir marta o'qish, 10 daqiqa xotirada). Mijoz kaliti — telefonning oxirgi 9 raqami |
+
+### Tartib
+
+1. Yangi APK barcha telefonlarga o'rnatiladi.
+2. Ega dispetcherlarga "Dastavchik biriktirish", dastavchiklarga "O'z
+   pulidan chiqim", kassirga "Kassa" vakolatini beradi.
+3. Shundan keyin `firebase/database.rules.deploy.json` joylanadi.
+
+Qoidalar joylanmaguncha yangi qoidalar saqlanmaydi (standartdagilari
+saqlanadi), jarima va kassir imkoniyati ishlamaydi — ilova avvalgidek
+ishlayveradi.

@@ -15,6 +15,8 @@ import '../admin/admin_home_screen.dart';
 import '../admin/debtors_screen.dart';
 import '../admin/expenses_screen.dart';
 import '../admin/income_activity_screen.dart';
+import '../cash/kassa_screen.dart';
+import '../customers/customers_screen.dart';
 import '../settings/settings_screen.dart';
 import '../warehouse/warehouse_screen.dart';
 
@@ -51,9 +53,25 @@ Future<void> openAppMenu(BuildContext context, AppUser user) {
         badge: inWarehouse,
         onTap: () => openWarehouse(context, user),
       ),
+    if (access.can(StaffPermission.customers))
+      MenuAction(
+        icon: Icons.groups_2_outlined,
+        label: 'Mijozlar',
+        subtitle: 'Buyurtmalar soni, summasi, qarzi',
+        tone: StageTone.info,
+        onTap: () => push((_) => CustomersScreen(user: user)),
+      ),
   ];
 
   final finance = <MenuAction>[
+    if (access.can(StaffPermission.kassa))
+      MenuAction(
+        icon: Icons.point_of_sale_rounded,
+        label: 'Kassa',
+        subtitle: 'Qoldiq va xodimlardan pulni qabul qilish',
+        tone: StageTone.success,
+        onTap: () => push((_) => KassaScreen(user: user)),
+      ),
     if (access.can(StaffPermission.reports))
       MenuAction(
         icon: Icons.insights_rounded,
@@ -75,6 +93,7 @@ Future<void> openAppMenu(BuildContext context, AppUser user) {
         onTap: () => push((_) => ExpensesScreen(
               currentUserId: user.id,
               currentUserName: user.name,
+              handAllowed: access.can(StaffPermission.handExpense),
             )),
       ),
     if (access.can(StaffPermission.debtors))

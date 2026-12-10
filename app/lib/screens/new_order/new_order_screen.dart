@@ -5,9 +5,11 @@ import 'package:flutter/material.dart' hide Text;
 import '../../l10n/text.dart';
 import '../../models/app_user.dart';
 import '../../models/calculation_method.dart';
+import '../../models/cash.dart';
 import '../../models/order.dart';
 import '../../models/order_status.dart';
 import '../../models/pending_order.dart';
+import '../../models/staff_permission.dart';
 import '../../services/order_service.dart';
 import '../../services/order_sync_service.dart';
 import '../../services/pending_order_store.dart';
@@ -22,7 +24,9 @@ import '../../utils/order_sections.dart';
 import '../../utils/phone.dart';
 import '../../utils/phone_input.dart';
 import '../../utils/uz_dates.dart';
+import '../../utils/money.dart';
 import '../../widgets/courier_picker.dart';
+import '../orders/widgets/prepayment_sheet.dart';
 import 'cart_line.dart';
 import 'product_picker_sheet.dart';
 
@@ -49,6 +53,10 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
   final _nameCtrl = TextEditingController();
   final _addressCtrl = TextEditingController();
   final _commentCtrl = TextEditingController();
+
+  /// Oldindan to'lov ("Ishxonam qoidalari" yoqilgan bo'lsa).
+  final _prepaidCtrl = TextEditingController();
+  var _prepaidMethod = PayMethod.naqd;
   final _phoneFocus = FocusNode();
 
   DeliveryType _deliveryType = DeliveryType.olibKelish;
@@ -87,6 +95,7 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
     _nameCtrl.dispose();
     _addressCtrl.dispose();
     _commentCtrl.dispose();
+    _prepaidCtrl.dispose();
     _phoneFocus.dispose();
     super.dispose();
   }
@@ -210,6 +219,9 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
       return;
     }
     setState(() => _submitting = true);
+    final prepayment = PolicyCenter.instance.value.prepaymentEnabled
+        ? Prepayment(parseMoney(_prepaidCtrl.text), _prepaidMethod)
+        : Prepayment.none;
     try {
       // Buyurtma HAR DOIM avval qurilmadagi navbatga tushadi: internet
       // bo'lmasa ham yo'qolmaydi, raqam esa aloqa tiklangach olinadi.
@@ -231,6 +243,8 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
             _deliveryType == DeliveryType.olibKelish ? _courier.id : '',
         courierName:
             _deliveryType == DeliveryType.olibKelish ? _courier.name : '',
+        prepaid: prepayment.amount,
+        prepaidMethod: prepayment.isEmpty ? '' : prepayment.label,
       ));
       if (!mounted) return;
       showResult(context, 'Buyurtma qabul qilindi');
@@ -391,7 +405,11 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                     : 'Buyurtma darhol sexga — "Yuvish" bo\'limiga tushadi.',
                 style: theme.textTheme.bodySmall,
               ),
-              if (_deliveryType == DeliveryType.olibKelish) ...[
+              // Dastavchikni faqat "Dastavchik biriktirish" vakolati bor
+              // xodim tanlaydi; boshqalarda buyurtma hamma dastavchikka
+              // ko'rinadi va ulardan biri "Men olaman" bilan oladi.
+              if (_deliveryType == DeliveryType.olibKelish &&
+                  widget.user.access.can(StaffPermission.assignCourier)) ...[
                 const SizedBox(height: 12),
                 _CourierField(
                   choice: _courier,
@@ -443,6 +461,25 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                   ),
             ],
           ),
+          if (PolicyCenter.instance.value.prepaymentEnabled) ...[
+            const SizedBox(height: 16),
+            _Section(
+              title: 'Oldindan to\'lov',
+              children: [
+                Text(
+                  'Mijoz hozir pul bergan bo\'lsa kiriting (ixtiyoriy). '
+                  'Topshirishda faqat qolgani so\'raladi.',
+                  style: theme.textTheme.bodySmall,
+                ),
+                const SizedBox(height: 10),
+                PrepaymentFields(
+                  controller: _prepaidCtrl,
+                  method: _prepaidMethod,
+                  onMethod: (m) => setState(() => _prepaidMethod = m),
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: 16),
           TextField(
             controller: _commentCtrl,

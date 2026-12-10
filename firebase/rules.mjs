@@ -43,7 +43,35 @@ const UNIT_OR_NONE =
 /** O'z yozuvi: xodim tokenidagi `employeeId` shu kalitga teng. */
 const SELF = 'auth != null && auth.token.tenantId === $tenantId && auth.token.employeeId === $employeeId';
 
+/** Joriy xodimning qo'shimcha vakolati (`employees/{e}/permissions/{key}`). */
+const PERM = (key) => `${EMP}.child('permissions').child('${key}').val() === true`;
+
+/**
+ * KASSIR (2026-12-10): `kassa` vakolati berilgan FAOL xodim. Kassani
+ * (qoldiq va jurnal) ko'radi va xodimlar qo'lidagi pulni kassaga qabul
+ * qiladi. Boshqa kassa amallari (kirim, chiqim, maosh) — faqat EGA.
+ */
+const CASHIER =
+  "auth != null && auth.token.tenantId === $tenantId && auth.token.role !== 'owner' && " +
+  `${EMP}.exists() && ${EMP}.child('active').val() !== false && ${PERM('kassa')}`;
+
 const NUM = { '.validate': 'newData.isNumber()' };
+
+/**
+ * Kassir yozuvi (2026-12-10) — faqat PULNI QABUL QILISH yo'nalishida:
+ * kassa faqat OSHADI, boshqa xodim qo'lidagi pul faqat KAMAYADI. Kassani
+ * kamaytirish, o'chirish yoki qo'ldagi pulni oshirish — faqat EGA.
+ * Ruxsat faqat barg (naqd/karta) darajasida: yuqoriroqdan butun tugunni
+ * o'chirib yoki almashtirib bo'lmaydi.
+ */
+const CASHIER_KASSA_IN = {
+  '.write': `${NOT_SUSPENDED} && (${CASHIER}) && newData.isNumber() && ((data.exists() && newData.val() >= data.val()) || (!data.exists() && newData.val() >= 0))`,
+  '.validate': 'newData.isNumber()',
+};
+const CASHIER_HAND_OUT = {
+  '.write': `${NOT_SUSPENDED} && (${CASHIER}) && newData.isNumber() && ((data.exists() && newData.val() <= data.val()) || (!data.exists() && newData.val() <= 0))`,
+  '.validate': 'newData.isNumber()',
+};
 const str = (max) => ({ '.validate': `newData.isString() && newData.val().length <= ${max}` });
 const METHOD = { '.validate': "newData.val() === 'naqd' || newData.val() === 'karta'" };
 
@@ -69,7 +97,7 @@ const WORK_TALLY_FIELDS = {
   ...Object.fromEntries(
     ['washN', 'washPay', 'packN', 'packPay', 'deliverN', 'deliverSum', 'deliverPay',
       'createN', 'createPay', 'dispatchN', 'dispatchSum', 'dispatchPay', 'rewashN', 'rewashPay',
-      'pickupN', 'pickupSum', 'pickupPay']
+      'pickupN', 'pickupSum', 'pickupPay', 'rewashFine']
       .map((k) => [k, NUM]),
   ),
   wp: PRODUCT_TALLY,
@@ -225,6 +253,13 @@ export const rules = {
             rewashReasonRequired: { '.validate': 'newData.isBoolean()' },
             partialHandoverEnabled: { '.validate': 'newData.isBoolean()' },
             warehouseEnabled: { '.validate': 'newData.isBoolean()' },
+            '//': "2026-12-10: oldindan to'lov, qo'ldagi pul chegarasi, ishbayini xodimga ko'rsatish, qayta yuvish jarimasi.",
+            prepaymentEnabled: { '.validate': 'newData.isBoolean()' },
+            handLimitEnabled: { '.validate': 'newData.isBoolean()' },
+            handLimit: { '.validate': MONEY },
+            showPiecePay: { '.validate': 'newData.isBoolean()' },
+            rewashFineEnabled: { '.validate': 'newData.isBoolean()' },
+            rewashFine: { '.validate': MONEY },
             $other: { '.validate': false },
           },
           expense_categories: {
@@ -397,21 +432,21 @@ export const rules = {
         },
 
         cash_balance: {
-          '//': "Kassa va xodimlar qo'lidagi pul — JORIY qoldiq (`ServerValue.increment`). Har bir o'zgarish `cash_moves` dagi yozuv bilan BITTA update'da. Kassani faqat EGA o'zgartiradi; xodim o'z qo'lidagi pulni (olgan to'lovi, o'z pulidan chiqim) o'zgartiradi va faqat o'zinikini o'qiydi.",
-          '.read': OWNER,
+          '//': "Kassa va xodimlar qo'lidagi pul — JORIY qoldiq (`ServerValue.increment`). Har bir o'zgarish `cash_moves` dagi yozuv bilan BITTA update'da. Kassani EGA va KASSIR (pulni qabul qilganda) o'zgartiradi; xodim o'z qo'lidagi pulni (olgan to'lovi, o'z pulidan chiqim) o'zgartiradi va faqat o'zinikini o'qiydi.",
+          '.read': `${OWNER} || (${CASHIER})`,
           kassa: {
             '.write': `${OWNER} && ${NOT_SUSPENDED}`,
-            naqd: NUM,
-            karta: NUM,
+            naqd: CASHIER_KASSA_IN,
+            karta: CASHIER_KASSA_IN,
             $other: { '.validate': false },
           },
           hand: {
             $employeeId: {
               '.read': SELF,
               '.write': `${NOT_SUSPENDED} && (${OWNER} || (${MEMBER} && auth.token.employeeId === $employeeId))`,
-              naqd: NUM,
-              karta: NUM,
-              name: str(120),
+              naqd: CASHIER_HAND_OUT,
+              karta: CASHIER_HAND_OUT,
+              name: { ...str(120), '.write': `${NOT_SUSPENDED} && (${CASHIER}) && newData.isString()` },
               $other: { '.validate': false },
             },
           },
@@ -419,11 +454,11 @@ export const rules = {
         },
 
         cash_moves: {
-          '//': "Kassa jurnali — FAQAT QO'SHILADI. Xodim faqat O'Z nomidan va faqat ikki turdagi yozuv qo'sha oladi: olgan to'lovi (`collect`) va o'z qo'lidagi puldan chiqim (`expense`/`expense_back`, `source: hand`). Qolgani (qabul qilish, kirim, chiqim, maosh) — EGA.",
-          '.read': OWNER,
+          '//': "Kassa jurnali — FAQAT QO'SHILADI. Xodim faqat O'Z nomidan va faqat ikki turdagi yozuv qo'sha oladi: olgan to'lovi (`collect`) va o'z qo'lidagi puldan chiqim (`expense`/`expense_back`, `source: hand` — `hand_expense` vakolati bilan). KASSIR (`kassa` vakolati) jurnalni o'qiydi va pulni kassaga qabul qiladi (`accept`). Qolgani (kirim, chiqim, maosh) — EGA.",
+          '.read': `${OWNER} || (${CASHIER})`,
           '.indexOn': ['at', 'employeeId'],
           $moveId: {
-            '.write': `${MEMBER} && ${NOT_SUSPENDED} && !data.exists() && (${OWNER} || (newData.child('employeeId').val() === auth.token.employeeId && (newData.child('kind').val() === 'collect' || ((newData.child('kind').val() === 'expense' || newData.child('kind').val() === 'expense_back') && newData.child('source').val() === 'hand'))))`,
+            '.write': `${MEMBER} && ${NOT_SUSPENDED} && !data.exists() && (${OWNER} || (newData.child('employeeId').val() === auth.token.employeeId && (newData.child('kind').val() === 'collect' || ((newData.child('kind').val() === 'expense' || newData.child('kind').val() === 'expense_back') && newData.child('source').val() === 'hand' && ${PERM('hand_expense')}))) || ((${CASHIER}) && newData.child('kind').val() === 'accept'))`,
             '.validate': "newData.hasChildren(['at', 'kind', 'amount', 'method', 'byId', 'byName'])",
             at: NUM,
             kind: { '.validate': MOVE_KINDS.map((k) => `newData.val() === '${k}'`).join(' || ') },
@@ -485,6 +520,7 @@ export const rules = {
               byId: { '.validate': 'newData.isString() && newData.val().length <= 128' },
               byName: { '.validate': 'newData.isString() && newData.val().length <= 120' },
               deduction: { '.validate': 'newData.isNumber() && newData.val() >= 0' },
+              fine: { '.validate': MONEY },
               seenAt: {
                 '.write': `${MEMBER} && ${NOT_SUSPENDED} && auth.token.employeeId === $employeeId && data.parent().exists()`,
                 '.validate': 'newData.isNumber()',

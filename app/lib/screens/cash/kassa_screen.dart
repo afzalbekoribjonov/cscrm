@@ -7,6 +7,7 @@ import '../../models/app_user.dart';
 import '../../models/cash.dart';
 import '../../services/cash_center.dart';
 import '../../services/cash_service.dart';
+import '../../services/policy_service.dart';
 import '../../services/staff_directory.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_theme.dart';
@@ -110,11 +111,18 @@ class _KassaScreenState extends State<KassaScreen> {
   @override
   Widget build(BuildContext context) {
     final bottom = MediaQuery.paddingOf(context).bottom;
-    return ValueListenableBuilder<bool>(
-      valueListenable: CashCenter.instance.ready,
-      builder: (context, ready, _) => Scaffold(
+    final cash = CashCenter.instance;
+    // Ega — 2026-12 qoidalari bilan; kassir (`kassa` vakolati) — 2026-12-10
+    // qoidalari bilan (kassani o'qishga ruxsat). Qo'lda kirim/chiqim faqat
+    // EGADA — kassir pulni faqat qabul qiladi.
+    return ListenableBuilder(
+      listenable: Listenable.merge([cash.ready, cash.cashierReady]),
+      builder: (context, _) {
+        final owner = cash.isOwner;
+        final ready = owner ? cash.ready.value : cash.cashierReady.value;
+        return Scaffold(
         appBar: AppBar(title: const Text('Kassa')),
-        bottomNavigationBar: ready
+        bottomNavigationBar: ready && owner
             ? Container(
                 padding:
                     EdgeInsets.fromLTRB(Gap.page, 10, Gap.page, 12 + bottom),
@@ -205,7 +213,8 @@ class _KassaScreenState extends State<KassaScreen> {
                   ],
                 ],
               ),
-      ),
+        );
+      },
     );
   }
 }
@@ -393,7 +402,7 @@ class _HandsCard extends StatelessWidget {
                 _HandRow(
                   hand: hands[i],
                   name: hands[i].employeeId == user.id
-                      ? 'Siz (boshqaruvchi)'
+                      ? (user.isManager ? 'Siz (boshqaruvchi)' : 'Siz')
                       : StaffDirectory.instance
                               .byId(hands[i].employeeId)
                               ?.fullName ??
@@ -455,6 +464,20 @@ class _HandRow extends StatelessWidget {
             style: theme.textTheme.bodySmall
                 ?.copyWith(fontFeatures: AppFonts.tabular),
           ),
+          // "Ishxonam qoidalari": qo'ldagi pul chegarasi.
+          if (PolicyCenter.instance.value.overHandLimit(m.total)) ...[
+            const SizedBox(height: 6),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TonePill(
+                label: 'Chegaradan oshdi '
+                    '(${formatSom(PolicyCenter.instance.value.handLimit.toDouble())})',
+                tone: StageTone.danger,
+                icon: Icons.warning_amber_rounded,
+                dense: true,
+              ),
+            ),
+          ],
           if (m.total >= 1) ...[
             const SizedBox(height: 8),
             FilledButton.tonalIcon(

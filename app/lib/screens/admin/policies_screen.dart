@@ -9,6 +9,8 @@ import '../../theme/app_colors.dart';
 import '../../theme/app_theme.dart';
 import '../../ui/sheets.dart';
 import '../../ui/surfaces.dart';
+import '../../utils/money.dart';
+import '../payroll/payroll_widgets.dart' show MoneyField;
 import '../settings/widgets/settings_group.dart';
 
 /// "Ishxonam qoidalari" — biznes egasi belgilaydigan ish qoidalari.
@@ -174,6 +176,16 @@ class _PoliciesScreenState extends State<PoliciesScreen> {
                       enabled: enabled,
                       onChanged: (v) => _save(p.copyWith(addressRequired: v)),
                     ),
+                    _SwitchRow(
+                      icon: Icons.savings_outlined,
+                      tone: StageTone.success,
+                      label: 'Oldindan to\'lov',
+                      on: 'Yaratishda yoki olib kelishda olinadi',
+                      off: 'O\'chirilgan — to\'lov topshirishda olinadi',
+                      value: p.prepaymentEnabled,
+                      enabled: enabled,
+                      onChanged: (v) => _save(p.copyWith(prepaymentEnabled: v)),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 24),
@@ -268,6 +280,73 @@ class _PoliciesScreenState extends State<PoliciesScreen> {
                     ),
                   ],
                 ),
+                const SizedBox(height: 24),
+                SettingsGroup(
+                  title: 'Kassa',
+                  children: [
+                    _SwitchRow(
+                      icon: Icons.account_balance_wallet_outlined,
+                      tone: StageTone.warning,
+                      label: 'Qo\'ldagi pul chegarasi',
+                      on: 'Oshsa — sizga ogohlantirish, xodimga eslatma',
+                      off: 'O\'chirilgan — chegara yo\'q',
+                      value: p.handLimitEnabled,
+                      enabled: enabled,
+                      onChanged: (v) => _save(p.copyWith(handLimitEnabled: v)),
+                    ),
+                    if (p.handLimitEnabled)
+                      _AmountRow(
+                        icon: Icons.price_check_rounded,
+                        tone: StageTone.warning,
+                        label: 'Chegara summasi',
+                        describe: (v) =>
+                            'Naqd va karta birga ${formatSom(v.toDouble())} dan oshsa',
+                        value: p.handLimit,
+                        range: BusinessPolicies.handLimitRange,
+                        enabled: enabled,
+                        onChanged: (v) => _save(p.copyWith(handLimit: v)),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 24),
+                SettingsGroup(
+                  title: 'Maosh',
+                  children: [
+                    _SwitchRow(
+                      icon: Icons.visibility_outlined,
+                      tone: StageTone.brand,
+                      label: 'Ishbayini xodimga ko\'rsatish',
+                      on: 'Xodim "Faoliyatim"da ishbayi va maoshini ko\'radi',
+                      off: 'Xodim faqat bajargan ishini ko\'radi, summalarsiz',
+                      value: p.showPiecePay,
+                      enabled: enabled,
+                      onChanged: (v) => _save(p.copyWith(showPiecePay: v)),
+                    ),
+                    _SwitchRow(
+                      icon: Icons.gavel_rounded,
+                      tone: StageTone.rewash,
+                      label: 'Qayta yuvishda jarima',
+                      on: 'Ishbayi qaytarilishidan tashqari, yuvgan '
+                          'xodimga jarima yoziladi',
+                      off: 'O\'chirilgan — faqat ishbayi qaytariladi',
+                      value: p.rewashFineEnabled,
+                      enabled: enabled,
+                      onChanged: (v) => _save(p.copyWith(rewashFineEnabled: v)),
+                    ),
+                    if (p.rewashFineEnabled)
+                      _AmountRow(
+                        icon: Icons.money_off_rounded,
+                        tone: StageTone.rewash,
+                        label: 'Jarima summasi',
+                        describe: (v) =>
+                            'Har bir qayta yuvishda ${formatSom(v.toDouble())}',
+                        value: p.rewashFine,
+                        range: BusinessPolicies.rewashFineRange,
+                        enabled: enabled,
+                        onChanged: (v) => _save(p.copyWith(rewashFine: v)),
+                      ),
+                  ],
+                ),
               ],
             );
           },
@@ -307,6 +386,113 @@ class _SwitchRow extends StatelessWidget {
       value: value ? on : off,
       onTap: enabled ? () => onChanged(!value) : null,
       trailing: Switch(value: value, onChanged: enabled ? onChanged : null),
+    );
+  }
+}
+
+/// Summa (so\'m) — bosilganda kiritish oynasi ochiladi.
+class _AmountRow extends StatelessWidget {
+  const _AmountRow({
+    required this.icon,
+    required this.tone,
+    required this.label,
+    required this.describe,
+    required this.value,
+    required this.range,
+    required this.enabled,
+    required this.onChanged,
+  });
+
+  final IconData icon;
+  final StageTone tone;
+  final String label;
+  final String Function(int value) describe;
+  final int value;
+  final ({int min, int max}) range;
+  final bool enabled;
+  final ValueChanged<int> onChanged;
+
+  Future<void> _edit(BuildContext context) async {
+    final next = await showAppSheet<int>(
+      context,
+      (_) => _AmountSheet(title: label, value: value, range: range),
+    );
+    if (next != null && next != value) onChanged(next);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SettingsTile(
+      icon: icon,
+      tone: tone,
+      label: label,
+      value: describe(value),
+      onTap: enabled ? () => _edit(context) : null,
+      trailing: Icon(Icons.edit_outlined,
+          size: 20, color: context.colorTextSecondary),
+    );
+  }
+}
+
+class _AmountSheet extends StatefulWidget {
+  const _AmountSheet({
+    required this.title,
+    required this.value,
+    required this.range,
+  });
+
+  final String title;
+  final int value;
+  final ({int min, int max}) range;
+
+  @override
+  State<_AmountSheet> createState() => _AmountSheetState();
+}
+
+class _AmountSheetState extends State<_AmountSheet> {
+  late final _ctrl =
+      TextEditingController(text: formatMoney(widget.value.toDouble()));
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  int get _amount => parseMoney(_ctrl.text).round();
+
+  bool get _valid =>
+      _amount >= widget.range.min && _amount <= widget.range.max;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return SheetFrame(
+      title: widget.title,
+      actions: FilledButton(
+        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+        onPressed: _valid ? () => Navigator.of(context).pop(_amount) : null,
+        child: const Text('Saqlash'),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          MoneyField(
+            controller: _ctrl,
+            label: 'Summa',
+            autofocus: true,
+            onChanged: () => setState(() {}),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '${formatSom(widget.range.min.toDouble())} dan '
+            '${formatSom(widget.range.max.toDouble())} gacha',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: _valid ? null : StageTone.danger.ink(context),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

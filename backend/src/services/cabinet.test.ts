@@ -79,6 +79,20 @@ describe('incomeForRange — ilovadagi qoida bilan bir xil', () => {
     assert.deepEqual(r, { cash: 200_000, card: 100_000, other: 0, debtPayments: 0, total: 300_000 });
   });
 
+  it('oldindan to\'lov (yaratishda yoki olib kelishda) o\'z kunida sanaladi', () => {
+    const r = incomeForRange(
+      [{ id: '1', deliveredAt: tash(2026, 9, 6), paymentMethod: CARD_LABEL, paymentAmount: 250_000, deliveryPaidAmount: 200_000 }],
+      [
+        { type: 'prepayment', at: tash(2026, 9, 2), amount: 50_000, method: CASH_LABEL },
+        // Davrdan tashqarida olingan oldindan to'lov sanalmaydi.
+        { type: 'prepayment', at: tash(2026, 8, 25), amount: 30_000, method: CASH_LABEL },
+      ],
+      start,
+      end,
+    );
+    assert.deepEqual(r, { cash: 50_000, card: 200_000, other: 0, debtPayments: 0, total: 250_000 });
+  });
+
   it('keyin to\'langan qarz — to\'langan kunga va o\'z usuli bilan (jamlanma paymentAmount emas)', () => {
     const r = incomeForRange(
       [{ id: '1', deliveredAt: tash(2026, 8, 20), paymentMethod: CARD_LABEL, paymentAmount: 150_000, deliveryPaidAmount: 100_000 }],

@@ -34,6 +34,7 @@ class ExpensesScreen extends StatefulWidget {
     super.key,
     required this.currentUserId,
     required this.currentUserName,
+    this.handAllowed = true,
     @visibleForTesting this.expensesOf,
     @visibleForTesting this.categoriesOf,
     @visibleForTesting this.now,
@@ -41,6 +42,9 @@ class ExpensesScreen extends StatefulWidget {
 
   final String currentUserId;
   final String currentUserName;
+
+  /// Xodim qo'lidagi pulidan chiqim qila oladi ("O'z pulidan chiqim").
+  final bool handAllowed;
 
   /// Faqat sinov/rasm uchun — bazasiz namunaviy chiqimlar.
   final Stream<List<Expense>> Function(DateTime from, DateTime to)? expensesOf;
@@ -111,6 +115,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
       expense: expense,
       service: _service,
       categories: _categories,
+      handAllowed: widget.handAllowed,
     );
     if (saved == true && mounted) {
       showResult(context, expense == null ? 'Chiqim qo\'shildi' : 'Saqlandi');

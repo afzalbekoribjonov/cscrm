@@ -20,6 +20,7 @@ import 'package:cscrm/models/product.dart';
 import 'package:cscrm/models/work_section.dart';
 import 'package:cscrm/screens/activity/my_work_screen.dart';
 import 'package:cscrm/screens/admin/income_activity_screen.dart';
+import 'package:cscrm/screens/customers/customers_screen.dart';
 import 'package:cscrm/screens/dashboard/dashboard_sources.dart';
 import 'package:cscrm/screens/home/home_sources.dart';
 import 'package:cscrm/screens/payroll/payroll_sources.dart';
@@ -251,6 +252,7 @@ WorkTally _tally(
   double createPay = 0,
   int rewashN = 0,
   double rewashPay = 0,
+  double rewashFine = 0,
   Map<String, Object?> wp = const {},
   Map<String, Object?> pp = const {},
   int pickupN = 0,
@@ -276,6 +278,7 @@ WorkTally _tally(
       'createPay': createPay,
       'rewashN': rewashN,
       'rewashPay': rewashPay,
+      if (rewashFine > 0) 'rewashFine': rewashFine,
     });
 
 /// Joriy oyning bir necha kuni.
@@ -289,6 +292,7 @@ final sampleWorkDays = <String, Map<String, WorkTally>>{
             washPay: 186750 - i * 9000,
             rewashN: i == 0 ? 1 : 0,
             rewashPay: i == 0 ? 9000 : 0,
+            rewashFine: i == 0 ? 20000 : 0,
             wp: {
               'p1': {'m2': {'n': 12 - i, 'q': 124.5 - i * 7, 's': (124.5 - i * 7) * 12000, 'p': (124.5 - i * 7) * 1500}},
               'p4': {'metr': {'n': 3, 'q': 41, 's': 41 * 15000, 'p': 41 * 800}},
@@ -560,6 +564,52 @@ final sampleDebtors = <Order>[
   _debtor(1102, 'Rustam aka', 34, 420000, 120000),
   _debtor(1090, 'Zarina', 40, 96000, 46000),
 ];
+
+// ---------------------------------------------------------------------------
+// Ishxonam qoidalari va vakolatlar (2026-12-10).
+
+/// Olib kelishda oldindan to'lagan buyurtma.
+final samplePrepaidPickup = _order(
+    1281, 'Nodira opa', 'Beshariq, Ishonch ko\'chasi 12', OrderStatus.olibKelish,
+    [_item(1281, 1, 'Gilam', ItemStatus.navbatda)],
+    deadline: _ahead(3), createdAt: _ago(hours: 2), prepaid: 50000);
+
+/// Doimiy mijozning avvalgi (topshirilgan) buyurtmasi.
+Order _repeat(Order o, int id, int daysAgo, double total) => Order(
+      id: id,
+      customerName: o.customerName,
+      customerPhone: o.customerPhone,
+      address: o.address,
+      deadline: null,
+      deliveryType: o.deliveryType,
+      status: OrderStatus.yetgazildi,
+      createdBy: 'e1',
+      createdByName: 'Malika',
+      createdAt: _ago(days: daysAgo),
+      items: const [],
+      totalPrice: total,
+      comments: const [],
+      delivered: ActorStamp(
+          at: _ago(days: daysAgo - 1), employeeId: 'e3', name: 'Sardor'),
+      paymentMethod: 'Naqd pul',
+      paymentAmount: total,
+      deliveryPaidAmount: total,
+    );
+
+/// Mijozlar bazasi uchun.
+class SampleCustomerSource implements CustomerSource {
+  @override
+  Future<List<Order>> createdSince(DateTime from) async => [
+        ...sampleOrders,
+        _repeat(sampleOrders[1], 1190, 12, 186000),
+        _repeat(sampleOrders[1], 1105, 40, 240000),
+        _repeat(sampleOrders[2], 1150, 20, 310000),
+        _repeat(sampleDebtors[0], 1120, 30, 150000),
+      ];
+
+  @override
+  Future<List<Order>> debtors() async => sampleDebtors;
+}
 
 final sampleProducts = <Product>[
   const Product(id: 'p1', name: 'Gilam', method: CalculationMethod.m2, price: 12000, priceSmall: 0, priceLarge: 0, createdAt: 0),

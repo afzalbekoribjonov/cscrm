@@ -6,6 +6,7 @@ import '../../l10n/text.dart';
 import '../../models/app_user.dart';
 import '../../models/employee.dart';
 import '../../models/order.dart';
+import '../../models/staff_permission.dart';
 import '../../models/work_section.dart';
 import '../../services/alert_center.dart';
 import '../../services/auth_service.dart';
@@ -119,10 +120,7 @@ class _HomeShellState extends State<HomeShell> {
     }
     // Kassa va qo'ldagi pul (bitta kichik tugun), "mijoz qo'ng'iroq
     // qildi" xabarlari.
-    unawaited(CashCenter.instance.start(
-      actorId: widget.session.actorId,
-      isOwner: widget.session.isOwner,
-    ));
+    _startCash();
     AlertCenter.instance.start(widget.session.actorId);
     if (_isManager || _user.access.has(WorkSection.yangi)) {
       StaffDirectory.instance.ensure();
@@ -133,6 +131,17 @@ class _HomeShellState extends State<HomeShell> {
     // Vaqtga bog'liq ro'yxatlar (omborxonaga o'tish, muddat belgilari,
     // "bugun") vaqt o'tishi bilan o'zi yangilanadi.
     _ticker = Timer.periodic(const Duration(minutes: 10), (_) => _recompute());
+  }
+
+  /// Kassa: ega — butun kassa; xodim — o'z qo'li; kassir (`kassa`
+  /// vakolati) — o'z qo'li va butun kassa. Vakolat o'zgarsa qayta
+  /// chaqiriladi (o'zgarmagan bo'lsa hech narsa qilmaydi).
+  void _startCash() {
+    unawaited(CashCenter.instance.start(
+      actorId: widget.session.actorId,
+      isOwner: widget.session.isOwner,
+      isCashier: _user.access.can(StaffPermission.kassa),
+    ));
   }
 
   @override
@@ -224,6 +233,7 @@ class _HomeShellState extends State<HomeShell> {
                 _user.access.permissionKeys.join(',')) {
           setState(() => _user = _user.withAccess(access));
           _recompute();
+          _startCash();
           await SessionService().save(Session.employee(
             tenantId: widget.session.tenantId!,
             tenantName: widget.session.tenantName ?? '',

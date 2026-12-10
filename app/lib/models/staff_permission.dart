@@ -56,17 +56,41 @@ enum StaffPermission {
     'Buyurtma va xizmatlarga izoh yozish (o\'qish hammaga ochiq)',
     Icons.mode_comment_outlined,
   ),
+  assignCourier(
+    'assign_courier',
+    'Dastavchik biriktirish',
+    'Buyurtmaga dastavchik biriktirish va almashtirish',
+    Icons.assignment_ind_outlined,
+  ),
   expenses(
     'expenses',
     'Chiqimlar',
     'Chiqimlarni ko\'rish, qo\'shish, tahrirlash va o\'chirish',
     Icons.receipt_long_rounded,
   ),
+  handExpense(
+    'hand_expense',
+    'O\'z pulidan chiqim',
+    'Qo\'lidagi naqd yoki kartadagi puldan chiqim yozish (benzin va h.k.)',
+    Icons.local_gas_station_outlined,
+  ),
   debtors(
     'debtors',
     'Qarzdorlar',
     'Qarzdorlar ro\'yxatini ko\'rish va qarzni yopish',
     Icons.account_balance_wallet_outlined,
+  ),
+  kassa(
+    'kassa',
+    'Kassa',
+    'Kassani ko\'rish va xodimlardan pulni kassaga qabul qilish',
+    Icons.point_of_sale_rounded,
+  ),
+  customers(
+    'customers',
+    'Mijozlar bazasi',
+    'Mijozlar ro\'yxati: buyurtmalar soni, summasi, qarzi',
+    Icons.groups_2_outlined,
   ),
   manageItems(
     'manage_items',

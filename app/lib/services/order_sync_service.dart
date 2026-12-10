@@ -182,6 +182,8 @@ class OrderSyncService {
         pickupLng: order.pickupLng,
         courierId: order.courierId,
         courierName: order.courierName,
+        prepaid: order.prepaid,
+        prepaidMethod: order.prepaidMethod,
       );
       return true;
     } catch (e) {
