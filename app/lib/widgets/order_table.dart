@@ -19,7 +19,7 @@ import '../utils/phone.dart';
 import 'phone_link.dart';
 import 'stage_visuals.dart';
 
-/// Jadvaldagi ustunlar (№ va Mijoz doim bor va qotirilgan).
+/// Jadvaldagi ustunlar (№ va Mijoz doim bor va birinchi turadi).
 enum OrderColumn {
   address('Manzil', 176),
   services('Xizmatlar', 176),
@@ -91,10 +91,11 @@ class OrderRowTone {
 
 /// Buyurtmalar JADVALI: har bir buyurtma — bitta qator.
 ///
-/// № va Mijoz ustunlari chapda QOTIRILGAN, qolganlari (manzil, xizmatlar,
-/// telefon, holat, muddat, dastavchik) chapga-o'ngga suriladi. Ikkala
-/// qism bitta vertikal aylantirishda (bog'langan) — qatorlar doim bir
-/// chiziqda turadi.
+/// BUTUN jadval — № va Mijoz ustunlari ham — chapga-o'ngga birga suriladi
+/// (foydalanuvchi talabi, 2026-12-10). Ilgari № va Mijoz chapda
+/// qotirilgan edi: tor joyda raqam kichrayib, ism qisqarib, yarmi
+/// ko'rinmay qolardi. Endi № ustuni eng uzun raqamga moslanadi, ism esa
+/// keng ustunda ikki qatorgacha to'liq ko'rinadi.
 ///
 /// Qator balandligi QAT'IY (`itemExtent`): uzun ro'yxat ham silliq
 /// aylanadi, ekranda faqat ko'rinayotgan qatorlar chiziladi.
@@ -144,42 +145,20 @@ class OrderTable extends StatefulWidget {
 }
 
 class _OrderTableState extends State<OrderTable> {
-  // Chap (qotirilgan) va o'ng (suriladigan) qism — bitta aylantirish.
-  final _left = ScrollController();
-  final _right = ScrollController();
+  /// Butun jadval uchun BITTA gorizontal aylantirish: sarlavha va
+  /// qatorlar (№ va Mijoz ham) birga suriladi.
   final _horizontal = ScrollController();
-  final _shadow = ValueNotifier<bool>(false);
-  var _syncing = false;
 
-  static const _numberWidth = 58.0;
-  static const _nameWidth = 128.0;
+  static const _minNumberWidth = 64.0;
+  static const _nameWidth = 176.0;
 
-  @override
-  void initState() {
-    super.initState();
-    _left.addListener(() => _sync(_left, _right));
-    _right.addListener(() => _sync(_right, _left));
-    _horizontal.addListener(() {
-      final scrolled = _horizontal.hasClients && _horizontal.offset > 1;
-      if (_shadow.value != scrolled) _shadow.value = scrolled;
-    });
-  }
-
-  void _sync(ScrollController from, ScrollController to) {
-    if (_syncing || !from.hasClients || !to.hasClients) return;
-    final offset = from.offset;
-    if ((to.offset - offset).abs() < 0.5) return;
-    _syncing = true;
-    to.jumpTo(offset.clamp(0, to.position.maxScrollExtent));
-    _syncing = false;
-  }
+  /// Qo'ng'iroq belgisi (oxirgi 12 soatda mijoz qo'ng'iroq qilgan) uchun
+  /// joy — u chiqqanda ustun kengligi sakramasin.
+  static const _callIconSpace = 15.0;
 
   @override
   void dispose() {
-    _left.dispose();
-    _right.dispose();
     _horizontal.dispose();
-    _shadow.dispose();
     super.dispose();
   }
 
@@ -196,6 +175,29 @@ class _OrderTableState extends State<OrderTable> {
         section: widget.section,
       ),
     ));
+  }
+
+  /// № ustuni ro'yxatdagi ENG UZUN raqamga moslanadi — raqam hech qachon
+  /// kichraymaydi va qisqarmaydi.
+  double _numberWidth(TextStyle? style, double scale) {
+    var digits = 1;
+    for (final o in widget.orders) {
+      final n = '${o.id}'.length;
+      if (n > digits) digits = n;
+    }
+    // Jadval raqamlari bir xil kenglikda (tabular) — eng keng raqam bilan
+    // o'lchanadi.
+    final painter = TextPainter(
+      text: TextSpan(text: '8' * digits, style: style),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final measured = painter.width;
+    painter.dispose();
+    final width = 12 + measured + 4 + _callIconSpace + 6;
+    final min = _minNumberWidth * scale.clamp(1, 1.2);
+    return (width > min ? width : min).ceilToDouble();
   }
 
   @override
@@ -216,6 +218,7 @@ class _OrderTableState extends State<OrderTable> {
       );
     }
 
+    final theme = Theme.of(context);
     final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.5);
     final rowHeight = (52 * scale).roundToDouble();
     final headerHeight = (38 * scale).roundToDouble();
@@ -223,26 +226,32 @@ class _OrderTableState extends State<OrderTable> {
     final policies = PolicyCenter.instance.value;
     final now = DateTime.now();
     final canSeePhone = widget.user.access.can(StaffPermission.viewPhone);
+    final numberStyle = theme.textTheme.titleMedium?.copyWith(
+      fontWeight: FontWeight.w700,
+      fontFeatures: AppFonts.tabular,
+    );
 
     return Column(
       children: [
         if (header != null) header,
         Expanded(
           child: LayoutBuilder(builder: (context, constraints) {
-            final frozen = (_numberWidth + _nameWidth) * scale.clamp(1, 1.2);
-            final numberWidth = _numberWidth * scale.clamp(1, 1.2);
-            final nameWidth = frozen - numberWidth;
+            final numberWidth = _numberWidth(numberStyle, scale);
             var widths = [
+              _nameWidth * scale.clamp(1, 1.25),
               for (final c in widget.columns) c.width * scale.clamp(1, 1.25),
             ];
             final natural = widths.fold(0.0, (s, w) => s + w);
-            final available = constraints.maxWidth - frozen;
+            final available = constraints.maxWidth - numberWidth;
             // Keng ekranda (planshet) ustunlar ekranni to'ldiradi.
             if (natural < available) {
               final k = available / natural;
               widths = [for (final w in widths) w * k];
             }
-            final scrollWidth = widths.fold(0.0, (s, w) => s + w);
+            final nameWidth = widths.first;
+            final cellWidths = widths.sublist(1);
+            final tableWidth =
+                numberWidth + widths.fold(0.0, (s, w) => s + w);
 
             final rows = [
               for (final o in widget.orders)
@@ -257,56 +266,34 @@ class _OrderTableState extends State<OrderTable> {
                 ),
             ];
 
-            final left = Column(
-              children: [
-                _HeaderCells(
-                  height: headerHeight,
-                  cells: [
-                    ('№', numberWidth),
-                    ('Mijoz', nameWidth),
-                  ],
-                ),
-                Expanded(
-                  child: ListView.builder(
-                    controller: _left,
-                    padding: EdgeInsets.only(bottom: bottom),
-                    itemExtent: rowHeight,
-                    itemCount: rows.length,
-                    itemBuilder: (context, i) => _FrozenRow(
-                      data: rows[i],
-                      numberWidth: numberWidth,
-                      nameWidth: nameWidth,
-                      onTap: () => _open(rows[i].order),
-                    ),
-                  ),
-                ),
-              ],
-            );
-
-            final right = SingleChildScrollView(
+            return SingleChildScrollView(
               controller: _horizontal,
               scrollDirection: Axis.horizontal,
               child: SizedBox(
-                width: scrollWidth,
+                width: tableWidth,
                 child: Column(
                   children: [
                     _HeaderCells(
                       height: headerHeight,
                       cells: [
+                        ('№', numberWidth),
+                        ('Mijoz', nameWidth),
                         for (var i = 0; i < widget.columns.length; i++)
-                          (widget.columns[i].label, widths[i]),
+                          (widget.columns[i].label, cellWidths[i]),
                       ],
                     ),
                     Expanded(
                       child: ListView.builder(
-                        controller: _right,
                         padding: EdgeInsets.only(bottom: bottom),
                         itemExtent: rowHeight,
                         itemCount: rows.length,
-                        itemBuilder: (context, i) => _ScrollRow(
+                        itemBuilder: (context, i) => _TableRow(
                           data: rows[i],
+                          numberWidth: numberWidth,
+                          numberStyle: numberStyle,
+                          nameWidth: nameWidth,
                           columns: widget.columns,
-                          widths: widths,
+                          widths: cellWidths,
                           canSeePhone: canSeePhone,
                           onTap: () => _open(rows[i].order),
                         ),
@@ -315,55 +302,6 @@ class _OrderTableState extends State<OrderTable> {
                   ],
                 ),
               ),
-            );
-
-            // DIQQAT: ilgari chegara va soya qotirilgan qism ustiga "old
-            // qatlam" (foreground) bezagi bilan chizilardi va undagi fon
-            // rangi № hamda Mijoz ustunlarini butunlay yopib qo'yardi.
-            // Endi chegara — alohida 1 px chiziq, soya — o'ng qism chetidagi
-            // shaffof gradient (qatorlar ustiga tushmaydi).
-            final shadowColor = Colors.black
-                .withValues(alpha: context.isDarkTheme ? 0.4 : 0.10);
-            return Stack(
-              fit: StackFit.expand,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    SizedBox(width: frozen, child: left),
-                    ColoredBox(
-                      color: context.colorBorder,
-                      child: const SizedBox(width: 1),
-                    ),
-                    Expanded(child: right),
-                  ],
-                ),
-                Positioned(
-                  left: frozen + 1,
-                  top: 0,
-                  bottom: 0,
-                  width: 10,
-                  child: IgnorePointer(
-                    child: ValueListenableBuilder<bool>(
-                      valueListenable: _shadow,
-                      builder: (context, shadow, _) => AnimatedOpacity(
-                        opacity: shadow ? 1 : 0,
-                        duration: const Duration(milliseconds: 150),
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [
-                                shadowColor,
-                                shadowColor.withValues(alpha: 0),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
             );
           }),
         ),
@@ -563,17 +501,26 @@ class _RowShell extends StatelessWidget {
   }
 }
 
-class _FrozenRow extends StatelessWidget {
-  const _FrozenRow({
+/// Bitta qator: № | Mijoz | qolgan ustunlar — hammasi birga suriladi.
+class _TableRow extends StatelessWidget {
+  const _TableRow({
     required this.data,
     required this.numberWidth,
+    required this.numberStyle,
     required this.nameWidth,
+    required this.columns,
+    required this.widths,
+    required this.canSeePhone,
     required this.onTap,
   });
 
   final _RowData data;
   final double numberWidth;
+  final TextStyle? numberStyle;
   final double nameWidth;
+  final List<OrderColumn> columns;
+  final List<double> widths;
+  final bool canSeePhone;
   final VoidCallback onTap;
 
   @override
@@ -590,26 +537,23 @@ class _FrozenRow extends StatelessWidget {
       onTap: onTap,
       child: Row(
         children: [
-          if (stripe != null)
-            Container(width: 4, color: stripe),
+          if (stripe != null) Container(width: 4, color: stripe),
           SizedBox(
             width: numberWidth - (stripe == null ? 0 : 4),
             child: Padding(
-              padding: const EdgeInsets.only(left: 12, right: 4),
+              padding: const EdgeInsets.only(left: 12, right: 6),
               child: Row(
                 children: [
+                  // Kenglik eng uzun raqamga o'lchangan — Flexible faqat
+                  // ehtiyot uchun (raqam kichraytirilmaydi).
                   Flexible(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        '${data.order.id}',
-                        maxLines: 1,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          color: ink ?? context.colorPrimaryInk,
-                          fontWeight: FontWeight.w700,
-                          fontFeatures: AppFonts.tabular,
-                        ),
+                    child: Text(
+                      '${data.order.id}',
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.clip,
+                      style: numberStyle?.copyWith(
+                        color: ink ?? context.colorPrimaryInk,
                       ),
                     ),
                   ),
@@ -629,43 +573,16 @@ class _FrozenRow extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 12),
               child: Text(
                 data.name,
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: ink,
                   fontWeight: FontWeight.w600,
+                  height: 1.25,
                 ),
               ),
             ),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ScrollRow extends StatelessWidget {
-  const _ScrollRow({
-    required this.data,
-    required this.columns,
-    required this.widths,
-    required this.canSeePhone,
-    required this.onTap,
-  });
-
-  final _RowData data;
-  final List<OrderColumn> columns;
-  final List<double> widths;
-  final bool canSeePhone;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return _RowShell(
-      tone: data.tone,
-      onTap: onTap,
-      child: Row(
-        children: [
           for (var i = 0; i < columns.length; i++)
             SizedBox(
               width: widths[i],
