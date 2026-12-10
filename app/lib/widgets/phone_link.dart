@@ -101,3 +101,20 @@ class PhoneLink extends StatelessWidget {
     );
   }
 }
+
+/// Qurilmaning telefon ilovasini raqam terilgan holatda ochadi.
+Future<void> dialPhone(BuildContext context, String phone) async {
+  final digits = digitsOnly(phone);
+  if (digits.isEmpty) return;
+  final full = digits.length == 9 ? '998$digits' : digits;
+  final uri = Uri(scheme: 'tel', path: '+$full');
+  try {
+    final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!ok) throw Exception('launch failed');
+  } catch (_) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text("Telefon ilovasini ochib bo'lmadi")),
+    );
+  }
+}

@@ -11,7 +11,7 @@ import '../../ui/sheets.dart';
 import '../../ui/surfaces.dart';
 import '../settings/widgets/settings_group.dart';
 
-/// "Ilova qonuniyatlari" — biznes egasi belgilaydigan ish qoidalari.
+/// "Ishxonam qoidalari" — biznes egasi belgilaydigan ish qoidalari.
 ///
 /// Qaysi qadam MAJBURIY, qaysi biri IXTIYORIY; topshirish muddati;
 /// omborxona. O'zgarish saqlanishi bilan barcha xodimlarning telefonida
@@ -75,7 +75,7 @@ class _PoliciesScreenState extends State<PoliciesScreen> {
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Ilova qonuniyatlari'),
+        title: const Text('Ishxonam qoidalari'),
         bottom: _saving
             ? const PreferredSize(
                 preferredSize: Size.fromHeight(2),

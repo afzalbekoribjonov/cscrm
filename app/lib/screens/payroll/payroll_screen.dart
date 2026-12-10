@@ -9,7 +9,6 @@ import '../../models/payroll.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_theme.dart';
 import '../../ui/surfaces.dart';
-import '../../utils/date_utils.dart';
 import '../../utils/money.dart';
 import '../../utils/payroll_math.dart';
 import '../home/app_menu.dart';
@@ -53,8 +52,11 @@ class _PayrollScreenState extends State<PayrollScreen> {
   List<Employee>? _employees;
   Map<String, StaffPay>? _staff;
   PayrollRates? _rates;
-  Map<String, Map<String, WorkTally>>? _days;
+  Map<String, Map<String, MonthClose>> _closes = const {};
+  Map<String, WorkTally>? _work;
+  Map<String, WorkTally> _today = const {};
   List<PayrollPayment>? _payments;
+  List<PayrollAdjustment> _adjustments = const [];
   Object? _error;
 
   @override
@@ -63,7 +65,12 @@ class _PayrollScreenState extends State<PayrollScreen> {
     _subs
       ..add(_listen<List<Employee>>(_src.employees(), (v) => _employees = v))
       ..add(_listen<Map<String, StaffPay>>(_src.staff(), (v) => _staff = v))
-      ..add(_listen<PayrollRates>(_src.rates(), (v) => _rates = v));
+      ..add(_listen<PayrollRates>(_src.rates(), (v) => _rates = v))
+      // Yopilgan oylar — yangi qoidalar joylanmagan bo'lsa bo'sh qoladi.
+      ..add(_src.closes().listen(
+            (v) => setState(() => _closes = v),
+            onError: (Object _) {},
+          ));
     _listenMonth();
   }
 
@@ -90,14 +97,42 @@ class _PayrollScreenState extends State<PayrollScreen> {
       s.cancel();
     }
     _monthSubs.clear();
-    _days = null;
+    _work = null;
     _payments = null;
+    _adjustments = const [];
+    _today = const {};
+    final now = _now;
     _monthSubs
-      ..add(_listen<Map<String, Map<String, WorkTally>>>(
-          _src.workDays(startOfMonth(_month), endOfMonth(_month)),
-          (v) => _days = v))
+      ..add(_listen<Map<String, WorkTally>>(
+          _src.workMonth(_month), (v) => _work = v))
       ..add(_listen<List<PayrollPayment>>(
-          _src.payments(monthKey(_month)), (v) => _payments = v));
+          _src.payments(monthKey(_month)), (v) => _payments = v))
+      ..add(_src.adjustments(monthKey(_month)).listen(
+            (v) => setState(() => _adjustments = v),
+            onError: (Object _) {},
+          ));
+    if (_month.year == now.year && _month.month == now.month) {
+      _monthSubs.add(_src.workDays(now, now).listen(
+            (v) => setState(() => _today = v[dayKey(now)] ?? const {}),
+            onError: (Object _) {},
+          ));
+    }
+  }
+
+  /// Oylar kalendarida yashil: maoshi sozlangan FAOL xodimlarning
+  /// hammasi uchun yopilgan oylar.
+  Set<String> get _greenMonths {
+    final employees = _employees ?? const <Employee>[];
+    final staff = _staff ?? const <String, StaffPay>{};
+    final ids = {
+      for (final e in employees)
+        if (e.active && staff.containsKey(e.id)) e.id,
+    };
+    if (ids.isEmpty) return const {};
+    return {
+      for (final m in _closes.entries)
+        if (ids.every(m.value.containsKey)) m.key,
+    };
   }
 
   void _setMonth(DateTime m) {
@@ -140,29 +175,31 @@ class _PayrollScreenState extends State<PayrollScreen> {
     }
     final employees = _employees;
     final staff = _staff;
-    final days = _days;
+    final work = _work;
     final payments = _payments;
-    if (employees == null || staff == null || days == null || payments == null) {
+    if (employees == null || staff == null || work == null || payments == null) {
       return Scaffold(
         appBar: appBar,
         body: const Center(child: CircularProgressIndicator()),
       );
     }
 
-    final work = tallyByEmployee(days);
     final rows = monthPayroll(
       employees: employees,
       staff: staff,
       work: work,
       payments: payments,
+      adjustments: _adjustments,
+      closes: _closes[monthKey(_month)] ?? const {},
     );
+    final groups = payrollDepartments(rows, employees);
     final accrued = rows.fold<double>(0, (s, r) => s + r.accrued);
     final paid = rows.fold<double>(0, (s, r) => s + r.paid);
     final now = _now;
     final isCurrent = _month.year == now.year && _month.month == now.month;
     final today = isCurrent
         ? todayRanking(
-            today: days[dayKey(now)] ?? const {},
+            today: _today,
             employees: employees,
             staff: staff,
           )
@@ -175,7 +212,12 @@ class _PayrollScreenState extends State<PayrollScreen> {
       body: ListView(
         padding: EdgeInsets.fromLTRB(Gap.page, 4, Gap.page, 32 + bottom),
         children: [
-          MonthSwitcher(month: _month, onChanged: _setMonth, now: now),
+          MonthSwitcher(
+            month: _month,
+            onChanged: _setMonth,
+            now: now,
+            greenMonths: _greenMonths,
+          ),
           const SizedBox(height: 12),
           _SummaryCard(accrued: accrued, paid: paid, isCurrent: isCurrent),
           if (_rates != null && !_rates!.isConfigured) ...[
@@ -238,29 +280,38 @@ class _PayrollScreenState extends State<PayrollScreen> {
           ],
           const SizedBox(height: 22),
           SectionHeader(
-            title: 'Xodimlar',
+            title: "Bo'limlar va xodimlar",
             subtitle: unconfigured == 0
-                ? 'Oylik hisob · bosib batafsil ko\'ring'
+                ? "Oylik hisob · bosib batafsil ko'ring"
                 : '$unconfigured ta xodimning maoshi sozlanmagan',
           ),
           if (rows.isEmpty)
             AppCard(
-              child: Text('Hali xodim qo\'shilmagan.',
+              child: Text("Hali xodim qo'shilmagan.",
                   style: Theme.of(context).textTheme.bodyMedium),
             )
           else
-            AppCard(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Column(
-                children: [
-                  for (var i = 0; i < rows.length; i++) ...[
-                    if (i > 0)
-                      Divider(height: 1, indent: 66, color: context.colorBorder),
-                    _EmployeeRow(row: rows[i], onTap: () => _openEmployee(rows[i])),
+            for (final g in groups) ...[
+              _DepartmentHeader(group: g),
+              AppCard(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Column(
+                  children: [
+                    for (var i = 0; i < g.rows.length; i++) ...[
+                      if (i > 0)
+                        Divider(
+                            height: 1, indent: 66, color: context.colorBorder),
+                      _EmployeeRow(
+                        row: g.rows[i],
+                        roles: g.roles[g.rows[i].employeeId] ?? const [],
+                        onTap: () => _openEmployee(g.rows[i]),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
+              const SizedBox(height: 14),
+            ],
         ],
       ),
     );
@@ -401,10 +452,17 @@ class _SetupCard extends StatelessWidget {
 }
 
 class _EmployeeRow extends StatelessWidget {
-  const _EmployeeRow({required this.row, required this.onTap});
+  const _EmployeeRow({
+    required this.row,
+    required this.onTap,
+    this.roles = const [],
+  });
 
   final MonthPayroll row;
   final VoidCallback onTap;
+
+  /// Boshqa bo'limlardagi ishi ham bo'lsa — qisqa nomlar.
+  final List<String> roles;
 
   @override
   Widget build(BuildContext context) {
@@ -435,6 +493,16 @@ class _EmployeeRow extends StatelessWidget {
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       SalaryTypePill(pay: r.pay),
+                      if (r.closed)
+                        const TonePill(
+                          label: 'Oy yopilgan',
+                          tone: StageTone.success,
+                          icon: Icons.verified_rounded,
+                          dense: true,
+                        ),
+                      for (final role in roles)
+                        TonePill(
+                            label: role, tone: StageTone.neutral, dense: true),
                       if (r.configured && r.paid > 0)
                         Text(
                           'Qoldiq: ${formatSom(r.remaining)}',
@@ -556,6 +624,45 @@ class TodayWorkRow extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Bo'lim sarlavhasi: nomi, xodimlar soni va jami hisoblangan.
+class _DepartmentHeader extends StatelessWidget {
+  const _DepartmentHeader({required this.group});
+
+  final PayrollDepartment group;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final total = group.rows.fold<double>(
+        0, (a, r) => a + (r.configured ? r.accrued : r.work.allPiecePay));
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
+      child: Row(
+        children: [
+          IconTile(icon: group.icon, tone: group.tone, size: 30, radius: 9),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              '${group.title} · ${group.rows.length}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleMedium,
+            ),
+          ),
+          Text(
+            formatSom(total),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: StageTone.success.ink(context),
+              fontWeight: FontWeight.w700,
+              fontFeatures: AppFonts.tabular,
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -1,265 +1,345 @@
 import 'package:flutter/material.dart' hide Text;
-import 'package:flutter/services.dart';
 
 import '../../l10n/text.dart';
+import '../../l10n/transliterate.dart';
 import '../../models/product.dart';
 import '../../services/product_service.dart';
 import '../../theme/app_colors.dart';
+import '../../theme/app_theme.dart';
 import 'cart_line.dart';
 
 /// Xizmat(lar) tanlash oynasi. Ikki rejimda ishlaydi:
 ///
-///  * standart - soni bilan bir nechta xizmat to'plab, `List<CartLine>`
-///    qaytaradi (buyurtmaga qo'shish uchun);
-///  * [singleSelection] - soni so'ralmaydi, bitta xizmat tanlanishi bilan
+///  * standart — har bir xizmat yonida [−] N [+]: bir yo'la bir nechta
+///    xizmatni soni bilan belgilab, pastdagi bitta katta tugma bilan
+///    qo'shiladi (`List<CartLine>` qaytadi). Qatorning o'zi bosilsa ham
+///    soni bittaga oshadi — eng tez yo'l: "Gilam"ni uch marta bosish;
+///  * [singleSelection] — soni so'ralmaydi, bitta xizmat bosilishi bilan
 ///    `Product` qaytadi (mavjud xizmatning turini almashtirish uchun).
+///
+/// Ilgari: xizmat tanlash → soni maydoniga yozish → "Yana qo'shish" →
+/// ... → "Saqlash". Endi har bir xizmat uchun bitta bosish (foydalanuvchi
+/// talabi, 2026-12-09: "xizmat qo'shish oson bo'lsin").
 class ProductPickerSheet extends StatefulWidget {
-  const ProductPickerSheet({super.key, this.singleSelection = false});
+  const ProductPickerSheet({
+    super.key,
+    this.singleSelection = false,
+    @visibleForTesting this.products,
+  });
 
   final bool singleSelection;
+
+  /// Faqat sinov/rasm uchun — bazasiz xizmatlar.
+  final Stream<List<Product>>? products;
 
   @override
   State<ProductPickerSheet> createState() => _ProductPickerSheetState();
 }
 
 class _ProductPickerSheetState extends State<ProductPickerSheet> {
-  final _productService = ProductService();
-  // Bir marta yaratilib saqlanadi - build() ichida chaqirilsa, har bir
-  // setState() (masalan mahsulot sonini yozayotganda) yangi Stream obyekti
-  // hosil qilib, StreamBuilder'ni "waiting" holatiga qaytarib yuborardi va
-  // shu bilan foydalanuvchi hozir yozayotgan inputni (fokus bilan birga)
-  // yo'qotardi.
-  late final _productsStream = _productService.streamProducts();
-  final List<CartLine> _staged = [];
-  Product? _selected;
-  int _quantity = 1;
+  // Bir marta yaratiladi: build() ichida yaratilsa har setState yangi
+  // oqim ochib, ro'yxatni "yuklanmoqda" holatiga qaytarib yuborardi.
+  late final Stream<List<Product>> _productsStream =
+      widget.products ?? ProductService().streamProducts();
 
-  void _selectProduct(Product product) {
-    // Almashtirish rejimida soni so'ralmaydi - tanlangan zahoti qaytadi.
+  /// Xizmat ID → soni.
+  final _counts = <String, int>{};
+  final _search = TextEditingController();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  int get _total => _counts.values.fold(0, (a, b) => a + b);
+
+  void _tap(Product p) {
     if (widget.singleSelection) {
-      Navigator.of(context).pop<Product>(product);
+      Navigator.of(context).pop<Product>(p);
       return;
     }
+    _change(p, 1);
+  }
+
+  void _change(Product p, int delta) {
     setState(() {
-      _selected = product;
-      _quantity = 1;
+      final next = (_counts[p.id] ?? 0) + delta;
+      if (next <= 0) {
+        _counts.remove(p.id);
+      } else {
+        _counts[p.id] = next > 99 ? 99 : next;
+      }
     });
   }
 
-  void _stageCurrentSelection() {
-    final product = _selected;
-    if (product == null) return;
-    setState(() {
-      _staged.add(CartLine(product: product, quantity: _quantity));
-      _selected = null;
-      _quantity = 1;
-    });
-  }
-
-  void _onAddMore() {
-    if (_selected == null) return;
-    _stageCurrentSelection();
-  }
-
-  void _onSave() {
-    _stageCurrentSelection();
-    Navigator.of(context).pop<List<CartLine>>(_staged);
-  }
-
-  void _removeStaged(int index) {
-    setState(() => _staged.removeAt(index));
+  void _save(List<Product> products) {
+    final lines = [
+      for (final p in products)
+        if ((_counts[p.id] ?? 0) > 0)
+          CartLine(product: p, quantity: _counts[p.id]!),
+    ];
+    Navigator.of(context).pop<List<CartLine>>(lines);
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final canConfirm = _selected != null || _staged.isNotEmpty;
+    final media = MediaQuery.of(context);
+    return Padding(
+      // Qidiruv maydoni ochganda klaviatura tugmani yopib qo'ymasin.
+      padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: media.size.height * 0.88),
+        child: StreamBuilder<List<Product>>(
+          stream: _productsStream,
+          builder: (context, snapshot) {
+            final products = snapshot.data ?? const <Product>[];
+            final loading =
+                snapshot.connectionState == ConnectionState.waiting &&
+                    !snapshot.hasData;
+            final q = searchKey(_search.text);
+            final shown = q.isEmpty
+                ? products
+                : products.where((p) => searchKey(p.name).contains(q)).toList();
+            final total = _total;
 
-    return DraggableScrollableSheet(
-      initialChildSize: 0.75,
-      minChildSize: 0.4,
-      maxChildSize: 0.92,
-      expand: false,
-      builder: (context, scrollController) {
-        return Padding(
-          padding: EdgeInsets.fromLTRB(
-              20, 16, 20, 20 + MediaQuery.of(context).padding.bottom),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  margin: const EdgeInsets.only(bottom: 14),
-                  decoration: BoxDecoration(
-                    color: context.colorBorder,
-                    borderRadius: BorderRadius.circular(99),
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    margin: const EdgeInsets.only(top: 10, bottom: 12),
+                    decoration: BoxDecoration(
+                      color: context.colorBorder,
+                      borderRadius: BorderRadius.circular(99),
+                    ),
                   ),
                 ),
-              ),
-              Text(
-                widget.singleSelection
-                    ? 'Xizmat turini tanlang'
-                    : 'Xizmat qo\'shish',
-                style: theme.textTheme.titleLarge,
-              ),
-              const SizedBox(height: 14),
-              if (_staged.isNotEmpty) ...[
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: List.generate(_staged.length, (i) {
-                    final line = _staged[i];
-                    return Chip(
-                      label: Text('${line.product.name} ×${line.quantity}'),
-                      onDeleted: () => _removeStaged(i),
-                    );
-                  }),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(Gap.page, 0, Gap.page, 4),
+                  child: Text(
+                    widget.singleSelection
+                        ? 'Xizmat turini tanlang'
+                        : 'Xizmat qo\'shish',
+                    style: theme.textTheme.titleLarge,
+                  ),
                 ),
-                const SizedBox(height: 14),
-                const Divider(),
-                const SizedBox(height: 6),
-              ],
-              Expanded(
-                child: StreamBuilder<List<Product>>(
-                  stream: _productsStream,
-                  builder: (context, snapshot) {
-                    final products = snapshot.data ?? [];
-                    if (snapshot.connectionState == ConnectionState.waiting) {
-                      return const Center(child: CircularProgressIndicator());
-                    }
-                    if (products.isEmpty) {
-                      return Center(
-                        child: Text(
-                          'Xizmatlar hali qo\'shilmagan.\n'
-                          'Boshqaruvchi panelidan qo\'shing.',
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.bodyMedium,
-                        ),
-                      );
-                    }
-                    return ListView.builder(
-                      controller: scrollController,
-                      itemCount: products.length,
-                      itemBuilder: (context, index) {
-                        final product = products[index];
-                        final selected = _selected?.id == product.id;
-                        return Column(
-                          children: [
-                            RadioListTile<String>(
-                              contentPadding: EdgeInsets.zero,
-                              value: product.id,
-                              groupValue: _selected?.id,
-                              onChanged: (_) => _selectProduct(product),
-                              title: Text(product.name),
-                              subtitle: Text(product.priceLabel),
-                              secondary: Icon(product.method.icon,
-                                  color: AppColors.primary),
-                            ),
-                            if (selected && !widget.singleSelection)
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 10),
-                                child: _QuantityStepper(
-                                  quantity: _quantity,
-                                  onChanged: (q) =>
-                                      setState(() => _quantity = q),
-                                ),
+                if (!widget.singleSelection)
+                  Padding(
+                    padding:
+                        const EdgeInsets.fromLTRB(Gap.page, 0, Gap.page, 8),
+                    child: Text(
+                      'Xizmatni bosing — har bosishda soni bittaga oshadi',
+                      style: theme.textTheme.bodyMedium
+                          ?.copyWith(color: context.colorTextSecondary),
+                    ),
+                  ),
+                if (products.length > 7)
+                  Padding(
+                    padding:
+                        const EdgeInsets.fromLTRB(Gap.page, 4, Gap.page, 8),
+                    child: TextField(
+                      controller: _search,
+                      onChanged: (_) => setState(() {}),
+                      decoration: InputDecoration(
+                        isDense: true,
+                        hintText: t('Xizmatni qidirish'),
+                        prefixIcon: const Icon(Icons.search_rounded),
+                        suffixIcon: _search.text.isEmpty
+                            ? null
+                            : IconButton(
+                                tooltip: t('Tozalash'),
+                                onPressed: () => setState(_search.clear),
+                                icon: const Icon(Icons.close_rounded),
                               ),
-                          ],
-                        );
-                      },
-                    );
-                  },
-                ),
-              ),
-              // Almashtirish rejimida xizmat tanlangan zahoti oyna yopiladi,
-              // shu sabab pastki tugmalar kerak emas.
-              if (!widget.singleSelection) ...[
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: canConfirm ? _onAddMore : null,
-                        child: const Text('Yana qo\'shish'),
                       ),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: ElevatedButton(
-                        onPressed: canConfirm ? _onSave : null,
-                        child: const Text('Saqlash'),
-                      ),
-                    ),
-                  ],
+                  ),
+                Flexible(
+                  child: loading
+                      ? const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 48),
+                          child: Center(child: CircularProgressIndicator()),
+                        )
+                      : products.isEmpty
+                          ? Padding(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: Gap.page, vertical: 40),
+                              child: Text(
+                                'Xizmatlar hali qo\'shilmagan.\n'
+                                'Boshqaruvchi "Xizmatlar va narxlar" '
+                                'bo\'limida qo\'shadi.',
+                                textAlign: TextAlign.center,
+                                style: theme.textTheme.bodyLarge,
+                              ),
+                            )
+                          : ListView.separated(
+                              shrinkWrap: true,
+                              padding: const EdgeInsets.fromLTRB(
+                                  Gap.page, 4, Gap.page, 12),
+                              itemCount: shown.length,
+                              separatorBuilder: (_, __) =>
+                                  const SizedBox(height: 8),
+                              itemBuilder: (context, i) => _ProductRow(
+                                product: shown[i],
+                                count: _counts[shown[i].id] ?? 0,
+                                single: widget.singleSelection,
+                                onTap: () => _tap(shown[i]),
+                                onMinus: () => _change(shown[i], -1),
+                                onPlus: () => _change(shown[i], 1),
+                              ),
+                            ),
                 ),
+                if (!widget.singleSelection)
+                  Container(
+                    padding: EdgeInsets.fromLTRB(
+                        Gap.page, 10, Gap.page, 12 + media.padding.bottom),
+                    decoration: BoxDecoration(
+                      color: context.colorSurface,
+                      border:
+                          Border(top: BorderSide(color: context.colorBorder)),
+                    ),
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(54),
+                        textStyle: theme.textTheme.titleMedium,
+                      ),
+                      onPressed: total == 0 ? null : () => _save(products),
+                      icon: const Icon(Icons.add_task_rounded),
+                      label: Text(total == 0
+                          ? 'Xizmatni tanlang'
+                          : '$total ta xizmatni qo\'shish'),
+                    ),
+                  ),
               ],
-            ],
-          ),
-        );
-      },
+            );
+          },
+        ),
+      ),
     );
   }
 }
 
-class _QuantityStepper extends StatefulWidget {
-  const _QuantityStepper({required this.quantity, required this.onChanged});
+/// Bitta xizmat qatori: belgi, nomi va narxi, o'ngda [−] N [+].
+class _ProductRow extends StatelessWidget {
+  const _ProductRow({
+    required this.product,
+    required this.count,
+    required this.single,
+    required this.onTap,
+    required this.onMinus,
+    required this.onPlus,
+  });
 
-  final int quantity;
-  final ValueChanged<int> onChanged;
-
-  @override
-  State<_QuantityStepper> createState() => _QuantityStepperState();
-}
-
-class _QuantityStepperState extends State<_QuantityStepper> {
-  late final _ctrl = TextEditingController(text: '${widget.quantity}');
-
-  @override
-  void didUpdateWidget(covariant _QuantityStepper oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    final current = int.tryParse(_ctrl.text.trim());
-    if (widget.quantity != oldWidget.quantity && widget.quantity != current) {
-      _ctrl.text = '${widget.quantity}';
-    }
-  }
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  void _onChanged(String value) {
-    final n = int.tryParse(value.trim());
-    if (n != null && n > 0) widget.onChanged(n);
-  }
+  final Product product;
+  final int count;
+  final bool single;
+  final VoidCallback onTap;
+  final VoidCallback onMinus;
+  final VoidCallback onPlus;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 16, right: 16, bottom: 4),
-      child: Row(
-        children: [
-          Text('Soni:', style: Theme.of(context).textTheme.bodyMedium),
-          const SizedBox(width: 14),
-          SizedBox(
-            width: 90,
-            child: TextField(
-              controller: _ctrl,
-              keyboardType: TextInputType.number,
-              textAlign: TextAlign.center,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
-              decoration: const InputDecoration(
-                isDense: true,
-                contentPadding: EdgeInsets.symmetric(vertical: 10),
+    final theme = Theme.of(context);
+    final active = count > 0;
+    final primary = theme.colorScheme.primary;
+    return Material(
+      color: active ? context.colorPrimarySoft : context.colorSurface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Radii.md),
+        side: BorderSide(
+          color: active ? primary : context.colorBorder,
+          width: active ? 1.6 : 1,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+          child: Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: active ? primary : context.colorSurfaceMuted,
+                  borderRadius: BorderRadius.circular(Radii.sm),
+                ),
+                child: Icon(product.method.icon,
+                    color: active ? Colors.white : primary),
               ),
-              onChanged: _onChanged,
-            ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      product.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      product.priceLabel,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: context.colorTextSecondary,
+                        fontFeatures: AppFonts.tabular,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (single)
+                Icon(Icons.chevron_right_rounded,
+                    color: context.colorTextTertiary)
+              else if (!active)
+                IconButton.filledTonal(
+                  tooltip: t('Qo\'shish'),
+                  onPressed: onPlus,
+                  icon: const Icon(Icons.add_rounded),
+                )
+              else
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton.outlined(
+                      tooltip: t('Kamaytirish'),
+                      onPressed: onMinus,
+                      icon: Icon(
+                          count == 1
+                              ? Icons.delete_outline_rounded
+                              : Icons.remove_rounded,
+                          size: 20),
+                    ),
+                    SizedBox(
+                      width: 34,
+                      child: Text(
+                        '$count',
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          fontFeatures: AppFonts.tabular,
+                        ),
+                      ),
+                    ),
+                    IconButton.filled(
+                      tooltip: t('Qo\'shish'),
+                      onPressed: onPlus,
+                      icon: const Icon(Icons.add_rounded, size: 20),
+                    ),
+                  ],
+                ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

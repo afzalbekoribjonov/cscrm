@@ -45,7 +45,8 @@ void main() {
     });
 
     test('so\'m qo\'shiladi', () {
-      expect(visible(formatSom(132456)), '132_456 so\'m');
+      // "so'm" ham summadan ajralmaydi.
+      expect(visible(formatSom(132456)), '132_456_so\'m');
     });
   });
 

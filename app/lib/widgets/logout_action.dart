@@ -2,7 +2,9 @@ import 'package:flutter/material.dart' hide Text;
 
 import '../l10n/text.dart';
 import '../screens/auth/login_screen.dart';
+import '../services/alert_center.dart';
 import '../services/auth_service.dart';
+import '../services/cash_center.dart';
 import '../services/license_controller.dart';
 import '../services/message_center.dart';
 import '../services/payroll_center.dart';
@@ -10,6 +12,7 @@ import '../services/policy_service.dart';
 import '../services/warning_center.dart';
 import '../services/order_sync_service.dart';
 import '../services/session_service.dart';
+import '../services/staff_directory.dart';
 import '../ui/sheets.dart';
 
 /// Tizimdan chiqaradi — avval tasdiqlash so'raydi.
@@ -49,6 +52,9 @@ Future<void> confirmAndLogout(BuildContext context) async {
   await PolicyCenter.instance.stop();
   await PayrollCenter.instance.stop();
   await WarningCenter.instance.stop();
+  await CashCenter.instance.stop();
+  await AlertCenter.instance.stop();
+  await StaffDirectory.instance.stop();
   MessageCenter.instance.clear();
   // Yuborilmagan buyurtmalar navbati ham tozalanadi: ular shu
   // foydalanuvchining ishi, keyingisiga o'tib ketmasligi kerak.

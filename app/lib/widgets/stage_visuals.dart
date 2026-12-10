@@ -97,5 +97,8 @@ bool itemBelongsTo(OrderItem item, WorkSection? section, Order order) {
   if (diff < 0) return (label: '${-diff} kun o\'tdi', tone: StageTone.danger);
   if (diff == 0) return (label: 'Bugun', tone: StageTone.danger);
   if (diff == 1) return (label: 'Ertaga', tone: StageTone.warning);
-  return (label: '$diff kun', tone: StageTone.neutral);
+  return (
+    label: '$diff kun qoldi',
+    tone: diff <= 2 ? StageTone.warning : StageTone.neutral,
+  );
 }

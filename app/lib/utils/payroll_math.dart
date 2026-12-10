@@ -93,6 +93,8 @@ List<MonthPayroll> monthPayroll({
   required Map<String, StaffPay> staff,
   required Map<String, WorkTally> work,
   required List<PayrollPayment> payments,
+  List<PayrollAdjustment> adjustments = const [],
+  Map<String, MonthClose> closes = const {},
 }) {
   final byId = {for (final e in employees) e.id: e};
   final ids = <String>{
@@ -102,6 +104,8 @@ List<MonthPayroll> monthPayroll({
       if (byId.containsKey(e.key) && !e.value.isEmpty) e.key,
     for (final p in payments)
       if (byId.containsKey(p.employeeId)) p.employeeId,
+    for (final a in adjustments)
+      if (byId.containsKey(a.employeeId)) a.employeeId,
   };
   final list = [
     for (final id in ids)
@@ -111,6 +115,8 @@ List<MonthPayroll> monthPayroll({
         pay: staff[id],
         work: work[id] ?? WorkTally(),
         payments: payments.where((p) => p.employeeId == id).toList(),
+        adjustments: adjustments.where((a) => a.employeeId == id).toList(),
+        close: closes[id],
       ),
   ]..sort((a, b) {
       final c = b.accrued.compareTo(a.accrued);

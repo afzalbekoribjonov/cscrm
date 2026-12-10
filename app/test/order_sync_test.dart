@@ -20,8 +20,12 @@ PendingOrder order({
   required String localId,
   int createdAt = 1000,
   int? assigned,
+  String courierId = '',
+  String courierName = '',
 }) =>
     PendingOrder(
+      courierId: courierId,
+      courierName: courierName,
       localId: localId,
       createdAt: createdAt,
       customerName: 'Mijoz $localId',
@@ -56,6 +60,7 @@ class _FakeWriter implements OrderWriter {
   int nextId = 100;
   final allocated = <int>[];
   final written = <int>[];
+  final couriers = <int, String?>{};
 
   @override
   Future<int> allocateOrderId() async {
@@ -85,9 +90,12 @@ class _FakeWriter implements OrderWriter {
     int? createdAt,
     double? pickupLat,
     double? pickupLng,
+    String? courierId,
+    String? courierName,
   }) async {
     if (failWrite) throw StateError('yozuv yiqildi');
     written.add(orderId);
+    couriers[orderId] = courierId;
     existing = {...existing, orderId};
   }
 }
@@ -153,6 +161,28 @@ void main() {
     expect(fake.written, [100, 101]);
     expect(store.orders.value, isEmpty);
     expect(sync.state.value, SyncState.idle);
+  });
+
+  test('biriktirilgan dastavchik yozuvga uzatiladi', () async {
+    final (sync, _, fake, connection) = await build();
+
+    await sync.enqueue(order(
+        localId: 'olib', courierId: 'c7', courierName: 'Sardor'));
+    await sync.enqueue(order(localId: 'ozi'));
+    await connection.set(true);
+    await settle(sync);
+
+    expect(fake.couriers, {100: 'c7', 101: ''});
+  });
+
+  test("navbatdagi buyurtma dastavchigi bilan saqlanadi va o'qiladi", () {
+    final o = order(localId: 'x', courierId: 'c7', courierName: 'Sardor');
+    final back = PendingOrder.fromJson(o.toJson());
+    expect(back.courierId, 'c7');
+    expect(back.courierName, 'Sardor');
+    final plain = PendingOrder.fromJson(order(localId: 'y').toJson());
+    expect(plain.courierId, '');
+    expect(order(localId: 'y').toJson().containsKey('courierId'), isFalse);
   });
 
   test('raqamlar YARATILISH tartibida beriladi', () async {

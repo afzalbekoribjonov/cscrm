@@ -2,10 +2,8 @@ import 'package:flutter/material.dart' hide Text;
 
 import '../../../l10n/text.dart';
 import '../../../models/comment.dart';
-import '../../../models/order_history_entry.dart';
 import '../../../theme/app_colors.dart';
 import 'comment_bubble.dart';
-import 'order_history_view.dart';
 
 class ItemCommentsSheet extends StatefulWidget {
   const ItemCommentsSheet({
@@ -115,35 +113,6 @@ class ItemCommentsSheetState extends State<ItemCommentsSheet> {
   }
 }
 
-/// Bitta xizmatning o'zgarishlar tarixi - alohida oynada.
-class ItemHistorySheet extends StatelessWidget {
-  const ItemHistorySheet({super.key, required this.title, required this.entries});
-
-  final String title;
-  final List<OrderHistoryEntry> entries;
-
-  @override
-  Widget build(BuildContext context) {
-    return SheetScaffold(
-      title: title,
-      subtitle: 'O\'zgarishlar tarixi',
-      icon: Icons.history_rounded,
-      children: [
-        if (entries.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 18),
-            child: Center(
-              child: Text('Bu xizmat bo\'yicha o\'zgarish yo\'q',
-                  style: Theme.of(context).textTheme.bodyMedium),
-            ),
-          )
-        else
-          HistoryTimeline(entries: entries),
-      ],
-    );
-  }
-}
-
 /// Xizmat oynalari uchun umumiy qobiq - sarlavha, tutqich va joy.
 class SheetScaffold extends StatelessWidget {
   const SheetScaffold({
@@ -235,7 +204,7 @@ class RewashReasonDialog extends StatefulWidget {
 
   final String productName;
 
-  /// "Ilova qonuniyatlari": sabab yozish majburiymi.
+  /// "Ishxonam qoidalari": sabab yozish majburiymi.
   final bool reasonRequired;
 
   @override

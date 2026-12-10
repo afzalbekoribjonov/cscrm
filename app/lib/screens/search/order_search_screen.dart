@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart' hide Text;
 
 import '../../l10n/text.dart';
-import '../../l10n/transliterate.dart';
 import '../../models/app_user.dart';
 import '../../models/order.dart';
 import '../../models/work_section.dart';
@@ -13,9 +12,10 @@ import '../../theme/app_colors.dart';
 import '../../theme/app_theme.dart';
 import '../../ui/surfaces.dart';
 import '../../utils/date_utils.dart';
+import '../../utils/order_search.dart';
 import '../../utils/order_sections.dart';
 import '../../utils/phone.dart';
-import '../../widgets/order_card.dart';
+import '../../widgets/order_table.dart';
 import '../../widgets/stage_visuals.dart';
 
 enum _DeadlineFilter {
@@ -125,23 +125,7 @@ class _OrderSearchScreenState extends State<OrderSearchScreen> {
     }
   }
 
-  bool _matches(Order o, String q) {
-    if (q.isEmpty) return true;
-    final digits = digitsOnly(q);
-    final onlyDigits = digits.isNotEmpty &&
-        digits.length == q.replaceAll(RegExp(r'[\s+№#]'), '').length;
-    if (onlyDigits) {
-      if ('${o.id}' == digits || '${o.id}'.startsWith(digits)) return true;
-      return digits.length >= 4 && digitsOnly(o.customerPhone).contains(digits);
-    }
-    final key = searchKey(q);
-    final haystack = searchKey([
-      o.customerName,
-      o.address,
-      for (final i in o.items) i.productName,
-    ].join(' '));
-    return key.split(' ').every(haystack.contains);
-  }
+  bool _matches(Order o, String q) => orderMatchesQuery(o, q);
 
   bool _deadlineOk(Order o, DateTime now) {
     if (_deadline == _DeadlineFilter.any) return true;
@@ -312,18 +296,11 @@ class _OrderSearchScreenState extends State<OrderSearchScreen> {
                             'raqamini yoki mijozning to\'liq telefon raqamini '
                             'kiriting.',
                   )
-                : ListView.separated(
-                    padding: EdgeInsets.fromLTRB(Gap.page, 6, Gap.page,
-                        24 + MediaQuery.of(context).padding.bottom),
-                    itemCount: results.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 10),
-                    itemBuilder: (context, i) => OrderCard(
-                      order: results[i],
-                      user: widget.user,
-                      section: widget.section,
-                      place: place(results[i]),
-                      showPrice: true,
-                    ),
+                : OrderTable(
+                    orders: results,
+                    user: widget.user,
+                    section: widget.section,
+                    columns: OrderColumn.withSum,
                   ),
           ),
         ],

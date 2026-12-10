@@ -28,6 +28,15 @@ class DateRange {
     return DateRange(first, last.isBefore(first) ? first : last);
   }
 
+  /// Butun yil — kelajak kunlarsiz (joriy yil bo'lsa bugungacha).
+  factory DateRange.year(int year, {DateTime? now}) {
+    final today = startOfDay(now ?? DateTime.now());
+    final first = DateTime(year);
+    var last = DateTime(year, 12, 31);
+    if (last.isAfter(today)) last = today;
+    return DateRange(first, last.isBefore(first) ? first : last);
+  }
+
   /// Kunning boshi.
   final DateTime start;
 
@@ -56,6 +65,17 @@ class DateRange {
         (isSameDay(end, today) && monthEnd.isAfter(today));
   }
 
+  /// 1-yanvardan yil oxirigacha (yoki bugungacha).
+  bool isWholeYear({DateTime? now}) {
+    if (start.month != 1 || start.day != 1 || start.year != end.year) {
+      return false;
+    }
+    final today = startOfDay(now ?? DateTime.now());
+    final yearEnd = DateTime(start.year, 12, 31);
+    return isSameDay(end, yearEnd) ||
+        (isSameDay(end, today) && yearEnd.isAfter(today));
+  }
+
   bool contains(DateTime d) {
     final day = startOfDay(d);
     return !day.isBefore(start) && !day.isAfter(end);
@@ -72,6 +92,7 @@ class DateRange {
           : UzDates.date(start, now: today);
     }
     if (isWholeMonth(now: today)) return UzDates.monthYear(start);
+    if (isWholeYear(now: today)) return '${start.year}-yil';
     final sameYear = start.year == end.year;
     final suffix = end.year == today.year ? '' : ', ${end.year}';
     if (sameYear && start.month == end.month) {
@@ -153,7 +174,9 @@ class RangeBar extends StatelessWidget {
                           Text(
                             value.isSingleDay
                                 ? UzDates.weekdays[value.start.weekday - 1]
-                                : '${value.days} kun',
+                                : value.isWholeYear(now: today)
+                                    ? 'Butun yil · ${value.days} kun'
+                                    : '${value.days} kun',
                             style: theme.textTheme.bodySmall,
                           ),
                         ],
@@ -258,6 +281,7 @@ class _RangePickerState extends State<_RangePicker> {
       ('7 kun', DateRange(today.subtract(const Duration(days: 6)), today)),
       ('Shu oy', DateRange.month(today, now: today)),
       ('O\'tgan oy', DateRange.month(lastMonth, now: today)),
+      ('Shu yil', DateRange.year(today.year, now: today)),
     ];
     final range = _range;
 
@@ -341,13 +365,21 @@ class _RangePickerState extends State<_RangePicker> {
               ),
             ],
           ),
-          Align(
-            alignment: Alignment.center,
-            child: TextButton.icon(
-              onPressed: () => _set(DateRange.month(_month, now: today)),
-              icon: const Icon(Icons.date_range_rounded, size: 18),
-              label: Text('Butun oy: ${UzDates.monthName(_month.month)}'),
-            ),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 4,
+            children: [
+              TextButton.icon(
+                onPressed: () => _set(DateRange.month(_month, now: today)),
+                icon: const Icon(Icons.date_range_rounded, size: 18),
+                label: Text('Butun oy: ${UzDates.monthName(_month.month)}'),
+              ),
+              TextButton.icon(
+                onPressed: () => _set(DateRange.year(_month.year, now: today)),
+                icon: const Icon(Icons.calendar_view_month_rounded, size: 18),
+                label: Text('Butun yil: ${_month.year}'),
+              ),
+            ],
           ),
           const SizedBox(height: 4),
           Row(

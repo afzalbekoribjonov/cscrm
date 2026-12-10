@@ -151,6 +151,7 @@ class _EmployeeDetailScreenState extends State<EmployeeDetailScreen> {
     showActionMenu(
       context,
       title: e.fullName,
+      fullPage: true,
       groups: [
         MenuGroup(actions: [
           MenuAction(

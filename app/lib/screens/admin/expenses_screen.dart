@@ -1,26 +1,30 @@
 import 'package:flutter/material.dart' hide Text;
-import 'package:flutter/services.dart';
 
 import '../../l10n/text.dart';
+import '../../models/cash.dart';
 import '../../models/expense.dart';
+import '../../services/cash_center.dart';
 import '../../services/expense_service.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_theme.dart';
 import '../../ui/money_calendar.dart';
 import '../../ui/sheets.dart';
 import '../../ui/surfaces.dart';
-import '../../ui/uz_date_picker.dart';
 import '../../utils/date_utils.dart';
 import '../../utils/money.dart';
 import '../../utils/month_groups.dart';
 import '../../utils/uz_dates.dart';
 import '../../widgets/stream_error_view.dart';
+import '../expenses/expense_categories_sheet.dart';
+import '../expenses/expense_form.dart';
 
 /// Chiqimlar — KALENDAR ko'rinishida.
 ///
 ///  * Oylar tasmasi — har bir oyning jami chiqimi, bosilsa o'sha oy.
 ///  * Kalendar — har bir kun katagida o'sha kungi chiqim ("180 ming"),
 ///    ko'p sarf qilingan kun to'qroq rangda.
+///  * Turkumlar bo'yicha taqsimot — bosilsa ro'yxatda faqat o'sha
+///    turkum qoladi (eski, turkumsiz chiqimlar — "Boshqa").
 ///  * Pastda — tanlangan kunning (yoki butun oyning) yozuvlari.
 ///
 /// Dastlab oxirgi 6 oy yuklanadi; eskiroq oyga o'tilganda oraliq
@@ -31,6 +35,7 @@ class ExpensesScreen extends StatefulWidget {
     required this.currentUserId,
     required this.currentUserName,
     @visibleForTesting this.expensesOf,
+    @visibleForTesting this.categoriesOf,
     @visibleForTesting this.now,
   });
 
@@ -39,6 +44,7 @@ class ExpensesScreen extends StatefulWidget {
 
   /// Faqat sinov/rasm uchun — bazasiz namunaviy chiqimlar.
   final Stream<List<Expense>> Function(DateTime from, DateTime to)? expensesOf;
+  final Stream<List<ExpenseCategory>> Function()? categoriesOf;
   final DateTime Function()? now;
 
   @override
@@ -55,6 +61,14 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
   late DateTime _month = DateTime(_now.year, _now.month);
   DateTime? _selected;
 
+  /// Tanlangan turkum (null — hammasi).
+  String? _category;
+
+  late final Stream<List<ExpenseCategory>> _categories =
+      (widget.categoriesOf?.call() ?? _service.streamCategories())
+          .asBroadcastStream();
+  List<ExpenseCategory> _categoryList = ExpenseCategory.defaults;
+
   /// Yuklangan oraliqning boshi (oy).
   late DateTime _from = DateTime(_now.year, _now.month - (_window - 1));
   late Stream<List<Expense>> _stream = _build();
@@ -65,6 +79,17 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
     final to = endOfDay(_now);
     return widget.expensesOf?.call(_from, to) ??
         _service.streamExpensesBetween(_from, to);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _categories.listen(
+      (v) {
+        if (mounted) setState(() => _categoryList = v);
+      },
+      onError: (Object _) {},
+    );
   }
 
   void _showMonth(DateTime m) {
@@ -79,14 +104,13 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
   }
 
   Future<void> _openForm({Expense? expense}) async {
-    final saved = await showAppSheet<bool>(
+    final saved = await showExpenseForm(
       context,
-      (_) => _ExpenseFormSheet(
-        expense: expense,
-        service: _service,
-        currentUserId: widget.currentUserId,
-        currentUserName: widget.currentUserName,
-      ),
+      userId: widget.currentUserId,
+      userName: widget.currentUserName,
+      expense: expense,
+      service: _service,
+      categories: _categories,
     );
     if (saved == true && mounted) {
       showResult(context, expense == null ? 'Chiqim qo\'shildi' : 'Saqlandi');
@@ -100,7 +124,26 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
     final theme = Theme.of(context);
     final now = _now;
     return Scaffold(
-      appBar: AppBar(title: const Text('Chiqimlar')),
+      appBar: AppBar(
+        title: const Text('Chiqimlar'),
+        actions: [
+          // Turkumlarni faqat EGA boshqaradi (yangi qoidalar bilan).
+          ValueListenableBuilder<bool>(
+            valueListenable: CashCenter.instance.ready,
+            builder: (context, ready, _) => ready && CashCenter.instance.isOwner
+                ? IconButton(
+                    tooltip: t('Turkumlar'),
+                    icon: const Icon(Icons.category_outlined),
+                    onPressed: () => showExpenseCategories(
+                      context,
+                      categories: _categoryList,
+                      service: _service,
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton(
         tooltip: t('Chiqim qo\'shish'),
         onPressed: () => _openForm(),
@@ -137,11 +180,22 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
             countByDay[d] = (countByDay[d] ?? 0) + 1;
           }
           final selected = _selected;
-          final shown = selected == null
+          final inScope = selected == null
               ? inMonth
               : inMonth
                   .where((e) => isSameDay(UzDates.fromMillis(e.spentAt), selected))
                   .toList();
+          final known = {for (final c in _categoryList) c.id};
+          String keyOf(Expense e) =>
+              known.contains(e.categoryKey) ? e.categoryKey : ExpenseCategory.otherId;
+          final category = _category;
+          final shown = category == null
+              ? inScope
+              : inScope.where((e) => keyOf(e) == category).toList();
+          final byCategory = <String, double>{};
+          for (final e in inScope) {
+            byCategory[keyOf(e)] = (byCategory[keyOf(e)] ?? 0) + e.amount;
+          }
           final shownTotal = shown.fold<double>(0, (s, e) => s + e.amount);
           final todayTotal = all
               .where((e) => isSameDay(UzDates.fromMillis(e.spentAt), now))
@@ -214,19 +268,49 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                 onMonthChanged: _showMonth,
                 onDaySelected: (d) => setState(() => _selected = d),
               ),
+              if (byCategory.isNotEmpty) ...[
+                const SizedBox(height: 18),
+                SectionHeader(
+                  title: 'Turkumlar bo\'yicha',
+                  subtitle: selected == null
+                      ? UzDates.monthYear(_month)
+                      : UzDates.relativeDay(selected, now: now),
+                ),
+                _CategoryBreakdown(
+                  categories: _categoryList,
+                  totals: byCategory,
+                  selected: category,
+                  onSelected: (id) => setState(
+                      () => _category = _category == id ? null : id),
+                ),
+              ],
               const SizedBox(height: 18),
               SectionHeader(
-                title: selected == null
-                    ? '${UzDates.monthYear(_month)} — barcha chiqimlar'
-                    : '${UzDates.relativeDay(selected, now: now)}, '
-                        '${UzDates.weekdays[selected.weekday - 1]}',
+                title: [
+                  selected == null
+                      ? '${UzDates.monthYear(_month)} — barcha chiqimlar'
+                      : '${UzDates.relativeDay(selected, now: now)}, '
+                          '${UzDates.weekdays[selected.weekday - 1]}',
+                  if (category != null)
+                    _categoryList
+                            .where((c) => c.id == category)
+                            .firstOrNull
+                            ?.name ??
+                        'Boshqa',
+                ].join(' · '),
                 subtitle: shown.isEmpty
                     ? null
                     : '${shown.length} ta · ${formatSom(shownTotal)}',
-                actionLabel: selected == null ? null : 'Butun oy',
-                onAction: selected == null
-                    ? null
-                    : () => setState(() => _selected = null),
+                actionLabel: category != null
+                    ? 'Hammasi'
+                    : selected == null
+                        ? null
+                        : 'Butun oy',
+                onAction: category != null
+                    ? () => setState(() => _category = null)
+                    : selected == null
+                        ? null
+                        : () => setState(() => _selected = null),
               ),
               if (shown.isEmpty)
                 AppCard(
@@ -258,6 +342,9 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                           Divider(height: 1, indent: 14, color: context.colorBorder),
                         _ExpenseRow(
                           expense: shown[i],
+                          category: _categoryList
+                              .where((c) => c.id == keyOf(shown[i]))
+                              .firstOrNull,
                           onTap: () => _openForm(expense: shown[i]),
                         ),
                       ],
@@ -273,37 +360,66 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
 }
 
 class _ExpenseRow extends StatelessWidget {
-  const _ExpenseRow({required this.expense, required this.onTap});
+  const _ExpenseRow({
+    required this.expense,
+    required this.category,
+    required this.onTap,
+  });
 
   final Expense expense;
+  final ExpenseCategory? category;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final day = UzDates.fromMillis(expense.spentAt);
+    final e = expense;
+    final day = UzDates.fromMillis(e.spentAt);
+    final c = category;
+    final source = switch (e.source) {
+      ExpenseSource.kassa =>
+        'kassadan${e.method == PayMethod.karta ? ' (karta)' : ''}',
+      ExpenseSource.hand =>
+        '${e.employeeName.isEmpty ? 'xodim' : e.employeeName} qo\'lidan',
+      ExpenseSource.personal => 'shaxsiy pulidan',
+      null => null,
+    };
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 11, 14, 11),
+        padding: const EdgeInsets.fromLTRB(12, 10, 14, 10),
         child: Row(
           children: [
+            IconTile(
+              icon: c?.icon ?? Icons.more_horiz_rounded,
+              tone: StageTone.danger,
+              size: 38,
+              radius: 11,
+            ),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(expense.title, style: theme.textTheme.titleSmall),
+                  Text(
+                    e.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall,
+                  ),
                   const SizedBox(height: 2),
                   Text(
                     [
+                      if (c != null && c.name != e.title) c.name,
                       UzDates.relativeDay(day),
-                      if (expense.createdByName.isNotEmpty)
-                        expense.createdByName == 'Admin'
+                      if (e.createdByName.isNotEmpty)
+                        e.createdByName == 'Admin'
                             ? 'Boshqaruvchi'
-                            : expense.createdByName,
-                      if (expense.note.isNotEmpty) expense.note,
+                            : e.createdByName,
+                      if (source != null) source,
+                      if (e.note.isNotEmpty) e.note,
                     ].join(' · '),
-                    maxLines: 2,
+                    maxLines: 3,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodySmall,
                   ),
@@ -312,7 +428,7 @@ class _ExpenseRow extends StatelessWidget {
             ),
             const SizedBox(width: 10),
             Text(
-              formatSom(expense.amount),
+              formatSom(e.amount),
               style: theme.textTheme.titleSmall?.copyWith(
                 fontFeatures: AppFonts.tabular,
               ),
@@ -324,221 +440,89 @@ class _ExpenseRow extends StatelessWidget {
   }
 }
 
-/// Chiqim qo'shish/tahrirlash. Natija: `true` — saqlandi, `false` —
-/// o'chirildi, `null` — bekor qilindi.
-class _ExpenseFormSheet extends StatefulWidget {
-  const _ExpenseFormSheet({
-    required this.service,
-    required this.currentUserId,
-    required this.currentUserName,
-    this.expense,
+/// Turkumlar bo'yicha taqsimot: nomi, summasi va ulushi (bitta rangdagi
+/// chiziq — miqdor). Bosilsa ro'yxatda faqat o'sha turkum qoladi.
+class _CategoryBreakdown extends StatelessWidget {
+  const _CategoryBreakdown({
+    required this.categories,
+    required this.totals,
+    required this.selected,
+    required this.onSelected,
   });
 
-  final ExpenseService service;
-  final String currentUserId;
-  final String currentUserName;
-  final Expense? expense;
-
-  @override
-  State<_ExpenseFormSheet> createState() => _ExpenseFormSheetState();
-}
-
-class _ExpenseFormSheetState extends State<_ExpenseFormSheet> {
-  late final _titleCtrl = TextEditingController(text: widget.expense?.title ?? '');
-  late final _amountCtrl = TextEditingController(
-    text: widget.expense == null ? '' : formatMoney(widget.expense!.amount),
-  );
-  late final _noteCtrl = TextEditingController(text: widget.expense?.note ?? '');
-  late DateTime _spentAt = widget.expense == null
-      ? DateTime.now()
-      : DateTime.fromMillisecondsSinceEpoch(widget.expense!.spentAt);
-
-  var _saving = false;
-  var _showErrors = false;
-
-  bool get _isEdit => widget.expense != null;
-
-  /// Tez tanlash — eng ko'p uchraydigan sarflar.
-  static const _suggestions = [
-    'Kimyo vositalari',
-    'Ijara',
-    'Elektr',
-    'Suv',
-    'Yoqilg\'i',
-    'Ish haqi',
-    'Ta\'mirlash',
-  ];
-
-  @override
-  void dispose() {
-    _titleCtrl.dispose();
-    _amountCtrl.dispose();
-    _noteCtrl.dispose();
-    super.dispose();
-  }
-
-  Future<void> _pickDate() async {
-    final picked = await showUzDatePicker(
-      context,
-      title: 'Chiqim sanasi',
-      initial: _spentAt,
-      last: DateTime.now(),
-      quickDays: const [QuickDay('Bugun', 0), QuickDay('Kecha', -1)],
-    );
-    if (picked != null && mounted) setState(() => _spentAt = picked);
-  }
-
-  Future<void> _save() async {
-    final title = _titleCtrl.text.trim();
-    final amount = parseMoney(_amountCtrl.text);
-    if (title.isEmpty || amount <= 0) {
-      setState(() => _showErrors = true);
-      return;
-    }
-    setState(() => _saving = true);
-    try {
-      if (_isEdit) {
-        await widget.service.updateExpense(
-          id: widget.expense!.id,
-          title: title,
-          amount: amount,
-          spentAt: _spentAt,
-          note: _noteCtrl.text,
-        );
-      } else {
-        await widget.service.addExpense(
-          title: title,
-          amount: amount,
-          spentAt: _spentAt,
-          note: _noteCtrl.text,
-          createdBy: widget.currentUserId,
-          createdByName: widget.currentUserName,
-        );
-      }
-      if (mounted) Navigator.of(context).pop(true);
-    } catch (_) {
-      if (mounted) {
-        showResult(context, 'Saqlab bo\'lmadi. Qayta urinib ko\'ring.', error: true);
-      }
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
-  }
-
-  Future<void> _delete() async {
-    final ok = await confirmAction(
-      context,
-      title: 'Chiqimni o\'chirish',
-      message: '"${widget.expense!.title}" (${formatSom(widget.expense!.amount)}) '
-          'o\'chiriladi.',
-      confirmLabel: 'O\'chirish',
-      destructive: true,
-    );
-    if (!ok || !mounted) return;
-    await widget.service.deleteExpense(widget.expense!.id);
-    if (mounted) Navigator.of(context).pop(false);
-  }
+  final List<ExpenseCategory> categories;
+  final Map<String, double> totals;
+  final String? selected;
+  final ValueChanged<String> onSelected;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return SheetFrame(
-      title: _isEdit ? 'Chiqimni tahrirlash' : 'Yangi chiqim',
-      actions: Row(
-        children: [
-          if (_isEdit) ...[
-            IconButton.outlined(
-              tooltip: t('O\'chirish'),
-              onPressed: _saving ? null : _delete,
-              icon: const Icon(Icons.delete_outline_rounded, color: AppColors.danger),
-            ),
-            const SizedBox(width: 10),
-          ],
-          Expanded(
-            child: FilledButton.icon(
-              onPressed: _saving ? null : _save,
-              icon: const Icon(Icons.check_rounded),
-              label: const Text('Saqlash'),
-            ),
-          ),
-        ],
-      ),
+    final rows = [
+      for (final c in categories)
+        if ((totals[c.id] ?? 0) > 0) (category: c, sum: totals[c.id]!),
+    ]..sort((a, b) => b.sum.compareTo(a.sum));
+    final total = rows.fold<double>(0, (s, r) => s + r.sum);
+    final max = rows.isEmpty ? 1.0 : rows.first.sum;
+    const tone = StageTone.danger;
+    return AppCard(
+      padding: const EdgeInsets.symmetric(vertical: 6),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          TextField(
-            controller: _titleCtrl,
-            textCapitalization: TextCapitalization.sentences,
-            onChanged: (_) => setState(() {}),
-            decoration: InputDecoration(
-              labelText: t('Nima uchun'),
-              prefixIcon: const Icon(Icons.edit_note_rounded),
-              errorText: _showErrors && _titleCtrl.text.trim().isEmpty
-                  ? t('Chiqim nomini yozing')
-                  : null,
-            ),
-          ),
-          if (!_isEdit) ...[
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final s in _suggestions)
-                  ActionChip(
-                    label: Text(s),
-                    onPressed: () => setState(() => _titleCtrl.text = s),
-                  ),
-              ],
-            ),
-          ],
-          const SizedBox(height: 14),
-          TextField(
-            controller: _amountCtrl,
-            keyboardType: TextInputType.number,
-            inputFormatters: [
-              FilteringTextInputFormatter.digitsOnly,
-              const MoneyInputFormatter(),
-            ],
-            onChanged: (_) => setState(() {}),
-            style: theme.textTheme.titleLarge?.copyWith(fontFeatures: AppFonts.tabular),
-            decoration: InputDecoration(
-              labelText: t('Summa'),
-              suffixText: t('so\'m'),
-              prefixIcon: const Icon(Icons.payments_outlined),
-              errorText: _showErrors && parseMoney(_amountCtrl.text) <= 0
-                  ? t('Summani kiriting')
-                  : null,
-            ),
-          ),
-          const SizedBox(height: 14),
-          InkWell(
-            onTap: _pickDate,
-            borderRadius: BorderRadius.circular(Radii.md),
-            child: InputDecorator(
-              decoration: InputDecoration(
-                labelText: t('Sana'),
-                prefixIcon: const Icon(Icons.event_outlined),
-                suffixIcon: const Icon(Icons.expand_more_rounded),
-              ),
-              child: Text(
-                '${UzDates.relativeDay(_spentAt)}'
-                '${isSameDay(_spentAt, DateTime.now()) ? '' : ', ${UzDates.weekdays[_spentAt.weekday - 1]}'}',
-                style: theme.textTheme.bodyLarge,
+          for (final r in rows)
+            InkWell(
+              onTap: () => onSelected(r.category.id),
+              child: Container(
+                color: selected == r.category.id ? tone.soft(context) : null,
+                padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(r.category.icon,
+                            size: 18, color: context.colorTextSecondary),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            r.category.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        Text(
+                          '${(r.sum / total * 100).round()}%',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            fontFeatures: AppFonts.tabular,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Text(
+                          formatSom(r.sum),
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            fontFeatures: AppFonts.tabular,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: LinearProgressIndicator(
+                        value: max <= 0 ? 0 : r.sum / max,
+                        minHeight: 6,
+                        color: tone.fill,
+                        backgroundColor: context.colorSurfaceMuted,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 14),
-          TextField(
-            controller: _noteCtrl,
-            minLines: 1,
-            maxLines: 3,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: InputDecoration(
-              labelText: t('Izoh (ixtiyoriy)'),
-              prefixIcon: const Icon(Icons.notes_rounded),
-            ),
-          ),
         ],
       ),
     );

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart' hide Text;
 
-import '../../l10n/text.dart';
 import '../../models/app_user.dart';
 import '../../models/order.dart';
 import '../../models/work_section.dart';
@@ -9,7 +8,8 @@ import '../../theme/app_colors.dart';
 import '../../ui/sheets.dart';
 import '../../utils/delivery_sort.dart';
 import '../../utils/order_sections.dart';
-import '../../widgets/order_list_view.dart';
+import '../../ui/count_tab.dart';
+import '../../widgets/order_table.dart';
 import '../home/section_scaffold.dart';
 import 'delivery_sort_bar.dart';
 
@@ -78,28 +78,22 @@ class _YetgazmaScreenState extends State<YetgazmaScreen>
 
   Widget _sortable(List<Order> orders, String emptyTitle, IconData icon,
       String emptyMessage) {
-    return Column(
-      children: [
-        DeliverySortBar(
-          value: _sort,
-          locating: _locating,
-          onChanged: _changeSort,
-        ),
-        Expanded(
-          child: OrderListView(
-            orders: sortDeliveries(orders, _sort, fromLat: _lat, fromLng: _lng),
-            user: widget.user,
-            section: WorkSection.yetgazma,
-            emptyIcon: icon,
-            emptyTitle: emptyTitle,
-            emptyMessage: emptyMessage,
-            showPrice: true,
-            distanceOf: _sort == DeliverySort.distance
-                ? (o) => distanceTo(o, fromLat: _lat, fromLng: _lng)
-                : null,
-          ),
-        ),
-      ],
+    return OrderTable(
+      orders: sortDeliveries(orders, _sort, fromLat: _lat, fromLng: _lng),
+      user: widget.user,
+      section: WorkSection.yetgazma,
+      columns: OrderColumn.withSum,
+      header: DeliverySortBar(
+        value: _sort,
+        locating: _locating,
+        onChanged: _changeSort,
+      ),
+      emptyIcon: icon,
+      emptyTitle: emptyTitle,
+      emptyMessage: emptyMessage,
+      distanceOf: _sort == DeliverySort.distance
+          ? (o) => distanceTo(o, fromLat: _lat, fromLng: _lng)
+          : null,
     );
   }
 
@@ -117,13 +111,17 @@ class _YetgazmaScreenState extends State<YetgazmaScreen>
         controller: _tabs,
         isScrollable: true,
         tabs: [
-          _CountTab(label: 'Olib kelish', count: s.pickup.length),
-          _CountTab(
+          CountTab(
+            label: 'Olib kelish',
+            count: s.pickup.length,
+            tone: StageTone.pickup,
+          ),
+          CountTab(
             label: 'Deyarli tayyor',
             count: s.almostReady.length,
             tone: StageTone.almost,
           ),
-          _CountTab(
+          CountTab(
             label: 'Tayyor',
             count: s.readyForDelivery.length,
             tone: StageTone.ready,
@@ -133,8 +131,8 @@ class _YetgazmaScreenState extends State<YetgazmaScreen>
       body: TabBarView(
         controller: _tabs,
         children: [
-          OrderListView(
-            orders: s.pickup,
+          OrderTable(
+            orders: sortPickups(s.pickup, widget.user.id),
             user: widget.user,
             section: WorkSection.yetgazma,
             emptyIcon: Icons.moped_outlined,
@@ -161,45 +159,13 @@ class _YetgazmaScreenState extends State<YetgazmaScreen>
   }
 }
 
-class _CountTab extends StatelessWidget {
-  const _CountTab({
-    required this.label,
-    required this.count,
-    this.tone = StageTone.pickup,
-  });
-
-  final String label;
-  final int count;
-  final StageTone tone;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tab(
-      height: 44,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(label),
-          if (count > 0) ...[
-            const SizedBox(width: 6),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
-              decoration: BoxDecoration(
-                color: tone.soft(context),
-                borderRadius: BorderRadius.circular(99),
-              ),
-              child: Text(
-                '$count',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: tone.ink(context),
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
+/// Olib kelish ro'yxati: menga biriktirilganlar tepada, keyin
+/// biriktirilmaganlar, ichida — eng eskisi birinchi.
+List<Order> sortPickups(List<Order> orders, String me) {
+  int rank(Order o) => o.courierId == me ? 0 : (o.hasCourier ? 2 : 1);
+  return [...orders]..sort((a, b) {
+      final r = rank(a).compareTo(rank(b));
+      if (r != 0) return r;
+      return a.createdAt.compareTo(b.createdAt);
+    });
 }

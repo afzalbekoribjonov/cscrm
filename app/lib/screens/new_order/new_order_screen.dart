@@ -22,6 +22,7 @@ import '../../utils/order_sections.dart';
 import '../../utils/phone.dart';
 import '../../utils/phone_input.dart';
 import '../../utils/uz_dates.dart';
+import '../../widgets/courier_picker.dart';
 import 'cart_line.dart';
 import 'product_picker_sheet.dart';
 
@@ -51,6 +52,9 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
   final _phoneFocus = FocusNode();
 
   DeliveryType _deliveryType = DeliveryType.olibKelish;
+
+  /// Olib kelish uchun dastavchik (bo'sh — hamma dastavchikka ko'rinadi).
+  CourierChoice _courier = CourierChoice.none;
   DateTime? _deadline;
   final List<CartLine> _cart = [];
   var _submitting = false;
@@ -223,6 +227,10 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
         comment: _commentCtrl.text.trim(),
         pickupLat: _lat,
         pickupLng: _lng,
+        courierId:
+            _deliveryType == DeliveryType.olibKelish ? _courier.id : '',
+        courierName:
+            _deliveryType == DeliveryType.olibKelish ? _courier.name : '',
       ));
       if (!mounted) return;
       showResult(context, 'Buyurtma qabul qilindi');
@@ -383,6 +391,22 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
                     : 'Buyurtma darhol sexga — "Yuvish" bo\'limiga tushadi.',
                 style: theme.textTheme.bodySmall,
               ),
+              if (_deliveryType == DeliveryType.olibKelish) ...[
+                const SizedBox(height: 12),
+                _CourierField(
+                  choice: _courier,
+                  onPick: () async {
+                    final picked = await pickCourier(
+                      context,
+                      currentId: _courier.id,
+                      title: 'Kim olib keladi?',
+                    );
+                    if (picked != null && mounted) {
+                      setState(() => _courier = picked);
+                    }
+                  },
+                ),
+              ],
               const SizedBox(height: 12),
               _DeadlineField(
                 deadline: _deadline,
@@ -431,6 +455,57 @@ class _NewOrderScreenState extends State<NewOrderScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// "Kim olib keladi?" — dastavchik tanlash maydoni.
+class _CourierField extends StatelessWidget {
+  const _CourierField({required this.choice, required this.onPick});
+
+  final CourierChoice choice;
+  final VoidCallback onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Material(
+      color: context.colorSurfaceMuted,
+      borderRadius: BorderRadius.circular(Radii.md),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(Radii.md),
+        onTap: onPick,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+          child: Row(
+            children: [
+              Icon(Icons.moped_rounded,
+                  color: choice.isNone
+                      ? context.colorTextSecondary
+                      : StageTone.pickup.ink(context)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Dastavchik', style: theme.textTheme.bodySmall),
+                    Text(
+                      choice.isNone
+                          ? "Biriktirilmagan — hamma dastavchik ko'radi"
+                          : choice.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyLarge
+                          ?.copyWith(fontWeight: FontWeight.w600),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.unfold_more_rounded, color: context.colorTextTertiary),
+            ],
+          ),
+        ),
       ),
     );
   }

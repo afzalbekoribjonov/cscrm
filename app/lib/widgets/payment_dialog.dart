@@ -81,7 +81,7 @@ class PaymentDialog extends StatefulWidget {
   /// "Skidka berish" vakolati.
   final bool allowDiscount;
 
-  /// "Ilova qonuniyatlari": qarzga topshirishga ruxsat.
+  /// "Ishxonam qoidalari": qarzga topshirishga ruxsat.
   final bool allowDebt;
 
   @override

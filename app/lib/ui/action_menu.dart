@@ -37,18 +37,41 @@ class MenuGroup {
   final List<MenuAction> actions;
 }
 
-/// "⋮" tugmasi bosilganda ochiladigan imkoniyatlar oynasi.
+/// "⋮" tugmasi bosilganda ochiladigan imkoniyatlar.
 ///
 /// Ilgari har bir imkoniyat app bar'da alohida ikonka bo'lib turardi —
 /// 5–6 ta tushunarsiz belgi qatori. Endi ular bitta joyda, nomi va
 /// izohi bilan.
+///
+/// [fullPage] — sahifa tepasidagi "⋮" uchun: menyu TO'LIQ sahifada
+/// ochiladi, yarim oyna emas (foydalanuvchi talabi, 2026-12-09).
 Future<void> showActionMenu(
   BuildContext context, {
   String? title,
   Widget? header,
   required List<MenuGroup> groups,
+  bool fullPage = false,
 }) {
   final visible = groups.where((g) => g.actions.isNotEmpty).toList();
+  if (fullPage) {
+    return Navigator.of(context).push<void>(MaterialPageRoute(
+      builder: (ctx) => Scaffold(
+        appBar: AppBar(title: Text(title ?? 'Imkoniyatlar')),
+        body: ListView(
+          padding: EdgeInsets.fromLTRB(
+              Gap.page, 4, Gap.page, 24 + MediaQuery.paddingOf(ctx).bottom),
+          children: [
+            if (header != null) ...[
+              const SizedBox(height: 8),
+              header,
+              const SizedBox(height: 6),
+            ],
+            _MenuGroups(groups: visible, close: () => Navigator.of(ctx).pop()),
+          ],
+        ),
+      ),
+    ));
+  }
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -84,49 +107,68 @@ Future<void> showActionMenu(
                   padding: const EdgeInsets.fromLTRB(8, 14, 8, 4),
                   child: Text(title, style: theme.textTheme.headlineSmall),
                 ),
-              for (var g = 0; g < visible.length; g++) ...[
-                if (visible[g].title != null)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(10, 16, 10, 6),
-                    child: Text(
-                      visible[g].title!,
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: ctx.colorTextSecondary,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  )
-                else
-                  const SizedBox(height: 10),
-                Container(
-                  decoration: BoxDecoration(
-                    color: ctx.colorSurface,
-                    borderRadius: BorderRadius.circular(Radii.lg),
-                    border: Border.all(color: ctx.colorBorder),
-                  ),
-                  child: Column(
-                    children: [
-                      for (var i = 0; i < visible[g].actions.length; i++) ...[
-                        if (i > 0)
-                          Divider(height: 1, indent: 64, color: ctx.colorBorder),
-                        _MenuRow(
-                          action: visible[g].actions[i],
-                          onTap: () {
-                            Navigator.of(ctx).pop();
-                            visible[g].actions[i].onTap();
-                          },
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ],
+              _MenuGroups(groups: visible, close: () => Navigator.of(ctx).pop()),
             ],
           ),
         ),
       );
     },
   );
+}
+
+class _MenuGroups extends StatelessWidget {
+  const _MenuGroups({required this.groups, required this.close});
+
+  final List<MenuGroup> groups;
+  final VoidCallback close;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var g = 0; g < groups.length; g++) ...[
+          if (groups[g].title != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 16, 10, 6),
+              child: Text(
+                groups[g].title!,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: context.colorTextSecondary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            )
+          else
+            const SizedBox(height: 10),
+          Container(
+            decoration: BoxDecoration(
+              color: context.colorSurface,
+              borderRadius: BorderRadius.circular(Radii.lg),
+              border: Border.all(color: context.colorBorder),
+            ),
+            child: Column(
+              children: [
+                for (var i = 0; i < groups[g].actions.length; i++) ...[
+                  if (i > 0)
+                    Divider(height: 1, indent: 64, color: context.colorBorder),
+                  _MenuRow(
+                    action: groups[g].actions[i],
+                    onTap: () {
+                      close();
+                      groups[g].actions[i].onTap();
+                    },
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
 }
 
 class _MenuRow extends StatelessWidget {

@@ -5,6 +5,7 @@
 // omborda va bugun topshirilgan.
 
 import 'package:cscrm/models/calculation_method.dart';
+import 'package:cscrm/models/cash.dart';
 import 'package:cscrm/models/employee.dart';
 import 'package:cscrm/models/license_status.dart';
 import 'package:cscrm/models/expense.dart';
@@ -17,9 +18,13 @@ import 'package:cscrm/models/order_status.dart';
 import 'package:cscrm/models/payroll.dart';
 import 'package:cscrm/models/product.dart';
 import 'package:cscrm/models/work_section.dart';
+import 'package:cscrm/screens/activity/my_work_screen.dart';
 import 'package:cscrm/screens/admin/income_activity_screen.dart';
 import 'package:cscrm/screens/dashboard/dashboard_sources.dart';
+import 'package:cscrm/screens/home/home_sources.dart';
 import 'package:cscrm/screens/payroll/payroll_sources.dart';
+import 'package:cscrm/ui/range_picker.dart';
+import 'package:cscrm/utils/date_utils.dart';
 import 'package:cscrm/services/license_service.dart';
 
 final sampleNow = DateTime.now();
@@ -246,8 +251,17 @@ WorkTally _tally(
   double createPay = 0,
   int rewashN = 0,
   double rewashPay = 0,
+  Map<String, Object?> wp = const {},
+  Map<String, Object?> pp = const {},
+  int pickupN = 0,
+  double pickupSum = 0,
 }) =>
     WorkTally.fromMap({
+      'wp': wp,
+      'pp': pp,
+      'pickupN': pickupN,
+      'pickupSum': pickupSum,
+      'pickupPay': pickupSum * 0.03,
       'name': name,
       'wash': wash,
       'washN': washN,
@@ -274,18 +288,33 @@ final sampleWorkDays = <String, Map<String, WorkTally>>{
             washN: 18 - i,
             washPay: 186750 - i * 9000,
             rewashN: i == 0 ? 1 : 0,
-            rewashPay: i == 0 ? 9000 : 0),
+            rewashPay: i == 0 ? 9000 : 0,
+            wp: {
+              'p1': {'m2': {'n': 12 - i, 'q': 124.5 - i * 7, 's': (124.5 - i * 7) * 12000, 'p': (124.5 - i * 7) * 1500}},
+              'p4': {'metr': {'n': 3, 'q': 41, 's': 41 * 15000, 'p': 41 * 800}},
+              'p3': {
+                'kichik': {'n': 4, 'q': 4, 's': 4 * 35000, 'p': 4 * 5000},
+                'katta': {'n': 5, 'q': 5, 's': 5 * 55000, 'p': 5 * 9000},
+              },
+            }),
         'e1': _tally('Malika Yusupova',
             pack: {'m2': 96 - i * 4.0, 'dona': 6, 'kichik': 2},
             packN: 14 - i,
             packPay: 52000 - i * 2000,
             createN: 8 - i,
-            createPay: (8 - i) * 3000),
+            createPay: (8 - i) * 3000,
+            pp: {
+              'p1': {'m2': {'n': 10 - i, 'q': 96 - i * 4.0, 's': (96 - i * 4.0) * 12000, 'p': (96 - i * 4.0) * 500}},
+              'p5': {'dona': {'n': 6, 'q': 6, 's': 6 * 20000, 'p': 6 * 300}},
+              'p3': {'kichik': {'n': 2, 'q': 2, 's': 2 * 35000, 'p': 2 * 1000}},
+            }),
         'e3': _tally('Sardor Aliyev',
             deliverN: 5 + i,
             deliverSum: 1250000 + i * 80000.0,
             createN: 2,
-            createPay: 6000),
+            createPay: 6000,
+            pickupN: 4,
+            pickupSum: 980000),
       },
 };
 
@@ -348,8 +377,27 @@ class SamplePayrollSources implements PayrollSources {
       Stream.value(sampleWorkDays);
 
   @override
+  Stream<Map<String, WorkTally>> workMonth(DateTime month) {
+    final out = <String, WorkTally>{};
+    for (final day in sampleWorkDays.values) {
+      for (final e in day.entries) {
+        (out[e.key] ??= WorkTally()).addAll(e.value);
+      }
+    }
+    return Stream.value(out);
+  }
+
+  @override
   Stream<List<PayrollPayment>> payments(String month) =>
       Stream.value(samplePayments.where((p) => p.month == month).toList());
+
+  @override
+  Stream<List<PayrollAdjustment>> adjustments(String month) =>
+      Stream.value(sampleAdjustments.where((a) => a.month == month).toList());
+
+  @override
+  Stream<Map<String, Map<String, MonthClose>>> closes() =>
+      Stream.value(sampleCloses);
 
   @override
   Stream<List<Employee>> employees() => Stream.value(sampleEmployees);
@@ -366,16 +414,89 @@ class SamplePayrollSources implements PayrollSources {
   @override
   Future<void> addPayment({
     required String employeeId,
+    String employeeName = '',
     required double amount,
     required PaymentKind kind,
+    required String month,
+    String note = '',
+    String byId = '',
+    String byName = '',
+    PayMethod method = PayMethod.naqd,
+  }) async {}
+
+  @override
+  Future<void> deletePayment(
+    PayrollPayment payment, {
+    String employeeName = '',
+    String byId = '',
+    String byName = '',
+  }) async {}
+
+  @override
+  Future<void> addAdjustment({
+    required String employeeId,
+    required double amount,
+    required AdjustmentKind kind,
     required String month,
     String note = '',
     String byName = '',
   }) async {}
 
   @override
-  Future<void> deletePayment(String id) async {}
+  Future<void> deleteAdjustment(PayrollAdjustment adjustment) async {}
+
+  @override
+  Future<void> closeMonth({
+    required String employeeId,
+    required String employeeName,
+    required String month,
+    required double accrued,
+    required double paidBefore,
+    required PayMethod method,
+    required String byId,
+    required String byName,
+  }) async {}
+
+  @override
+  Future<void> reopenMonth(String employeeId, String month) async {}
 }
+
+final sampleAdjustments = <PayrollAdjustment>[
+  PayrollAdjustment(
+    id: 'a1',
+    employeeId: 'e2',
+    amount: 100000,
+    kind: AdjustmentKind.bonus,
+    month: monthKey(sampleNow),
+    at: sampleNow.subtract(const Duration(days: 2)).millisecondsSinceEpoch,
+    note: "Ko'p gilam yuvdi",
+    byName: 'Boshqaruvchi',
+  ),
+  PayrollAdjustment(
+    id: 'a2',
+    employeeId: 'e3',
+    amount: 30000,
+    kind: AdjustmentKind.fine,
+    month: monthKey(sampleNow),
+    at: sampleNow.subtract(const Duration(days: 1)).millisecondsSinceEpoch,
+    note: 'Kechikdi',
+    byName: 'Boshqaruvchi',
+  ),
+];
+
+/// O'tgan oy hammaga yopilgan — kalendarda yashil.
+final sampleCloses = <String, Map<String, MonthClose>>{
+  monthKey(DateTime(sampleNow.year, sampleNow.month - 1)): {
+    for (final id in samplePayrollStaff.keys)
+      id: MonthClose(
+        at: DateTime(sampleNow.year, sampleNow.month, 1, 10)
+            .millisecondsSinceEpoch,
+        accrued: 3000000,
+        paid: 3000000,
+        byName: 'Boshqaruvchi',
+      ),
+  },
+};
 
 // ---------------------------------------------------------------------------
 // Boshqaruv sahifalari uchun.
@@ -388,9 +509,28 @@ final sampleExpensesMonths = <Expense>[
       amount: [180000.0, 95000.0, 1500000.0, 120000.0, 40000.0, 2400000.0][i],
       spentAt: _ago(days: i * 9),
       note: i == 2 ? 'Noyabr oyi uchun' : '',
-      createdBy: 'owner',
-      createdByName: 'Boshqaruvchi',
+      createdBy: i == 3 ? 'e3' : 'owner',
+      createdByName: i == 3 ? 'Sardor Aliyev' : 'Boshqaruvchi',
       createdAt: _ago(days: i * 9),
+      // Oxirgisi — turkumlar joriy etilishidan oldingi yozuv ("Boshqa").
+      categoryId: ['kimyo', 'kommunal', 'ijara', 'yoqilgi', 'kommunal', ''][i],
+      categoryName: [
+        'Kimyoviy vositalar',
+        "Kommunal to'lovlar",
+        'Ijara',
+        "Yoqilg'i",
+        "Kommunal to'lovlar",
+        '',
+      ][i],
+      source: i == 5
+          ? null
+          : i == 3
+              ? ExpenseSource.hand
+              : ExpenseSource.kassa,
+      method: i == 5 ? null : (i.isEven ? PayMethod.naqd : PayMethod.karta),
+      employeeId: i == 3 ? 'e3' : '',
+      employeeName: i == 3 ? 'Sardor Aliyev' : '',
+      cash: i != 5,
     ),
 ];
 
@@ -487,3 +627,120 @@ class SampleReportSources implements ReportSources {
   Stream<Map<String, Map<String, WorkTally>>> workDays(DateTime from, DateTime to) =>
       Stream.value(sampleWorkDays);
 }
+
+// ---------------------------------------------------------------------------
+// Bosh sahifa, Faoliyatim va Kassa (2026-12-09).
+
+Map<String, WorkTally> _sumDays(bool Function(DateTime day) keep) {
+  final out = <String, WorkTally>{};
+  for (final d in sampleWorkDays.entries) {
+    final day = dayFromKey(d.key);
+    if (day == null || !keep(day)) continue;
+    for (final e in d.value.entries) {
+      (out[e.key] ??= WorkTally(name: e.value.name)).addAll(e.value);
+    }
+  }
+  return out;
+}
+
+bool _inRange(int? at, DateRange r) =>
+    at != null && isWithinRange(at, r.from, r.to);
+
+class SampleHomeSources implements HomeSources {
+  @override
+  Stream<List<Order>> created(DateRange range) => Stream.value(
+      [for (final o in sampleOrders) if (_inRange(o.createdAt, range)) o]);
+
+  @override
+  Stream<List<Order>>? pickedUp(DateRange range) => Stream.value([
+        for (final o in sampleOrders)
+          if (_inRange(o.pickedUpAt ?? o.createdAt, range)) o
+      ]);
+
+  @override
+  Stream<List<Order>> delivered(DateRange range) => Stream.value(
+      [for (final o in sampleOrders) if (_inRange(o.deliveredAt, range)) o]);
+
+  @override
+  Stream<Map<String, WorkTally>> team(DateRange range) => Stream.value(
+      _sumDays((d) => !d.isBefore(startOfDay(range.from)) && !d.isAfter(range.to)));
+
+  @override
+  Stream<List<Product>> products() => Stream.value(sampleProducts);
+}
+
+class SampleMyWorkSources implements MyWorkSources {
+  @override
+  Stream<WorkTally> work(String employeeId, DateRange range) => Stream.value(
+      _sumDays((d) => !d.isBefore(startOfDay(range.from)) && !d.isAfter(range.to))[
+              employeeId] ??
+          WorkTally());
+
+  @override
+  Stream<StaffPay?> staff(String employeeId) =>
+      Stream.value(samplePayrollStaff[employeeId]);
+
+  @override
+  Stream<PayrollSelf> self(String employeeId, String month) =>
+      Stream.value(const PayrollSelf(advance: 300000, bonus: 100000));
+
+  @override
+  Stream<List<Product>> products() => Stream.value(sampleProducts);
+}
+
+final sampleCashBalance = CashBalance(
+  kassa: const CashPair(naqd: 4250000, karta: 1870000),
+  hands: {
+    'e3': const HandBalance(
+        employeeId: 'e3',
+        name: 'Sardor Aliyev',
+        money: CashPair(naqd: 1250000, karta: 340000)),
+  },
+);
+
+final sampleCashMoves = <CashMove>[
+  CashMove(
+    id: 'm1',
+    at: _ago(minutes: 25),
+    kind: CashMoveKind.accept,
+    amount: 980000,
+    method: PayMethod.naqd,
+    source: CashSource.kassa,
+    employeeId: 'e3',
+    employeeName: 'Sardor Aliyev',
+    byName: 'Boshqaruvchi',
+  ),
+  CashMove(
+    id: 'm2',
+    at: _ago(hours: 2),
+    kind: CashMoveKind.expense,
+    amount: 180000,
+    method: PayMethod.naqd,
+    source: CashSource.kassa,
+    category: 'Kimyoviy vositalar',
+    byName: 'Boshqaruvchi',
+    note: 'Shampun 20 litr',
+  ),
+  CashMove(
+    id: 'm3',
+    at: _ago(hours: 4),
+    kind: CashMoveKind.salary,
+    amount: 300000,
+    method: PayMethod.karta,
+    source: CashSource.kassa,
+    employeeId: 'e2',
+    employeeName: 'Jasur Toshmatov',
+    byName: 'Boshqaruvchi',
+    note: 'Avans',
+  ),
+  CashMove(
+    id: 'm4',
+    at: _ago(hours: 6),
+    kind: CashMoveKind.income,
+    amount: 500000,
+    method: PayMethod.naqd,
+    source: CashSource.kassa,
+    byName: 'Boshqaruvchi',
+    note: 'Eski qarz qaytdi',
+  ),
+];

@@ -7,7 +7,7 @@ import '../models/business_policies.dart';
 import '../utils/offline_write.dart';
 import 'tenant_scope.dart';
 
-/// Biznesning "Ilova qonuniyatlari" — butun ilova uchun BITTA nusxa.
+/// Biznesning "Ishxonam qoidalari" — butun ilova uchun BITTA nusxa.
 ///
 /// Jonli kuzatiladi: boshqaruvchi qoidani o'zgartirsa, xodimlarning
 /// telefonida u darhol kuchga kiradi. Tugun kichik (bir necha maydon),
@@ -41,7 +41,7 @@ class PolicyCenter extends ValueNotifier<BusinessPolicies> {
       onError: (Object error) {
         // Qoidalar yangilanmagan bo'lsa — standart qiymatlar bilan
         // davom etamiz, ish to'xtamaydi.
-        debugPrint('Ilova qonuniyatlari o\'qilmadi: $error');
+        debugPrint('Ishxonam qoidalari o\'qilmadi: $error');
         serverReady.value = false;
       },
     );

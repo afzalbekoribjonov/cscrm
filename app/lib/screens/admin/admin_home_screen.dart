@@ -13,6 +13,7 @@ import '../../theme/app_theme.dart';
 import '../../ui/surfaces.dart';
 import '../../utils/order_sections.dart';
 import '../../utils/subscription_view.dart';
+import '../cash/kassa_screen.dart';
 import '../home/app_menu.dart';
 import '../payroll/payroll_screen.dart';
 import '../payroll/payroll_settings_screen.dart';
@@ -88,8 +89,15 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                 title: 'Moliya',
                 tiles: [
                   _HubTile(
-                    icon: Icons.insights_rounded,
+                    icon: Icons.account_balance_wallet_rounded,
                     tone: StageTone.success,
+                    label: 'Kassa',
+                    caption: 'Kirim, chiqim, qoldiq',
+                    onTap: () => _push((_) => KassaScreen(user: user)),
+                  ),
+                  _HubTile(
+                    icon: Icons.insights_rounded,
+                    tone: StageTone.info,
                     label: 'Hisobotlar',
                     caption: 'Sof foyda va tushum',
                     onTap: () => _push((_) => IncomeActivityScreen(
@@ -196,7 +204,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                   SettingsTile(
                     icon: Icons.gavel_rounded,
                     tone: StageTone.packaging,
-                    label: 'Ilova qonuniyatlari',
+                    label: 'Ishxonam qoidalari',
                     value: 'Majburiy qadamlar, muddat, omborxona',
                     onTap: () => _push((_) => const PoliciesScreen()),
                   ),

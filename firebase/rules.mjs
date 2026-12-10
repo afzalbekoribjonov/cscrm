@@ -36,6 +36,51 @@ const MONEY = 'newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000
 const UNIT_KEY =
   "($unit === 'm2' || $unit === 'metr' || $unit === 'kg' || $unit === 'dona' || $unit === 'kichik' || $unit === 'katta')";
 
+/** Xizmat bo'yicha yig'indida o'lchanmagan xizmat ham sanaladi (`none`). */
+const UNIT_OR_NONE =
+  "($unit === 'm2' || $unit === 'metr' || $unit === 'kg' || $unit === 'dona' || $unit === 'kichik' || $unit === 'katta' || $unit === 'none')";
+
+/** O'z yozuvi: xodim tokenidagi `employeeId` shu kalitga teng. */
+const SELF = 'auth != null && auth.token.tenantId === $tenantId && auth.token.employeeId === $employeeId';
+
+const NUM = { '.validate': 'newData.isNumber()' };
+const str = (max) => ({ '.validate': `newData.isString() && newData.val().length <= ${max}` });
+const METHOD = { '.validate': "newData.val() === 'naqd' || newData.val() === 'karta'" };
+
+/** Xizmat (mahsulot) bo'yicha yig'indi: xizmat → birlik → soni, hajm, summa, ishbayi. */
+const PRODUCT_TALLY = {
+  $productId: {
+    $unit: {
+      '.validate': UNIT_OR_NONE,
+      n: NUM,
+      q: NUM,
+      s: NUM,
+      p: NUM,
+      $other: { '.validate': false },
+    },
+  },
+};
+
+/** Bitta xodimning kunlik yoki oylik ish yig'indisi (maydonlar qat'iy). */
+const WORK_TALLY_FIELDS = {
+  name: { '.validate': 'newData.isString() && newData.val().length <= 120' },
+  wash: { $unit: { '.validate': `newData.isNumber() && ${UNIT_KEY}` } },
+  pack: { $unit: { '.validate': `newData.isNumber() && ${UNIT_KEY}` } },
+  ...Object.fromEntries(
+    ['washN', 'washPay', 'packN', 'packPay', 'deliverN', 'deliverSum', 'deliverPay',
+      'createN', 'createPay', 'dispatchN', 'dispatchSum', 'dispatchPay', 'rewashN', 'rewashPay',
+      'pickupN', 'pickupSum', 'pickupPay']
+      .map((k) => [k, NUM]),
+  ),
+  wp: PRODUCT_TALLY,
+  pp: PRODUCT_TALLY,
+  rp: PRODUCT_TALLY,
+  $other: { '.validate': false },
+};
+
+/** Kassa harakati turlari. */
+const MOVE_KINDS = ['collect', 'accept', 'income', 'withdraw', 'expense', 'expense_back', 'salary', 'salary_back'];
+
 const backendOnly = (note, extra = {}) => ({
   '//': note,
   '.read': false,
@@ -159,7 +204,7 @@ export const rules = {
         orders: {
           '//': "Yozish har bir BUYURTMA darajasida: butun ro'yxatni bitta so'rov bilan o'chirib bo'lmaydi. `customerPhone` indeksi — yangi buyurtmada doimiy mijozni telefon bo'yicha topish uchun (bitta yozuv so'raladi; indekssiz bunday so'rov butun ro'yxatni yuklardi).",
           '.read': MEMBER,
-          '.indexOn': ['active', 'status', 'createdAt', 'deliveredAt', 'createdBy', 'debtAmount', 'customerPhone'],
+          '.indexOn': ['active', 'status', 'createdAt', 'deliveredAt', 'createdBy', 'debtAmount', 'customerPhone', 'pickedUpAt'],
           $orderId: { '.write': `${MEMBER} && ${NOT_SUSPENDED}` },
         },
 
@@ -181,6 +226,15 @@ export const rules = {
             partialHandoverEnabled: { '.validate': 'newData.isBoolean()' },
             warehouseEnabled: { '.validate': 'newData.isBoolean()' },
             $other: { '.validate': false },
+          },
+          expense_categories: {
+            '//': "Chiqim turkumlari (2026-12). Bo'sh bo'lsa ilova standart ro'yxatni ko'rsatadi.",
+            $categoryId: {
+              '.validate': "newData.hasChildren(['name'])",
+              name: { '.validate': 'newData.isString() && newData.val().length > 0 && newData.val().length <= 60' },
+              sort: NUM,
+              $other: { '.validate': false },
+            },
           },
           $other: { '.validate': false },
         },
@@ -215,10 +269,12 @@ export const rules = {
               washLarge: { '.validate': MONEY },
               packSmall: { '.validate': MONEY },
               packLarge: { '.validate': MONEY },
+              noPack: { '.validate': 'newData.isBoolean()' },
               $other: { '.validate': false },
             },
           },
           courierPct: { '.validate': 'newData.isNumber() && newData.val() >= 0 && newData.val() <= 50' },
+          pickupPct: { '.validate': 'newData.isNumber() && newData.val() >= 0 && newData.val() <= 50' },
           dispatcherMode: { '.validate': "newData.val() === 'percent' || newData.val() === 'fixed'" },
           dispatcherValue: { '.validate': MONEY },
           updatedAt: { '.validate': 'newData.isNumber()' },
@@ -229,6 +285,8 @@ export const rules = {
           '//': "Har bir xodimning maosh turi va oyligi. FAQAT EGA o'qiydi va yozadi — xodimlar bir-birining oyligini ko'rmaydi.",
           '.read': OWNER,
           $employeeId: {
+            '//': "Xodim O'Z maosh turini o'qiydi — \"Faoliyatim\"da hisoblanayotgan maoshini ko'rishi uchun.",
+            '.read': SELF,
             '.write': `${OWNER} && ${NOT_SUSPENDED}`,
             '.validate': "newData.hasChildren(['type'])",
             type: { '.validate': "newData.val() === 'piece' || newData.val() === 'fixed' || newData.val() === 'mixed'" },
@@ -255,24 +313,156 @@ export const rules = {
             at: { '.validate': 'newData.isNumber()' },
             note: { '.validate': 'newData.isString() && newData.val().length <= 300' },
             byName: { '.validate': 'newData.isString() && newData.val().length <= 120' },
+            method: METHOD,
             $other: { '.validate': false },
           },
         },
 
         work_days: {
-          '//': "Bajarilgan ish — kunlik YIG'INDI (`ServerValue.increment`): kun (yyyymmdd) → xodim → hajm, soni, ishbayi. Ishni bajargan (yoki qayta yuvishga qaytargan, buyurtmani topshirgan) a'zoning telefoni yozadi, shuning uchun a'zolar yozadi; o'qish — FAQAT EGA. Maydonlar va kalit ko'rinishi qat'iy.",
+          '//': "Bajarilgan ish — kunlik YIG'INDI (`ServerValue.increment`): kun (yyyymmdd) → xodim → hajm, soni, ishbayi, xizmatlar bo'yicha (`wp` yuvish, `pp` qadoqlash, `rp` qayta yuvish). Ishni bajargan a'zoning telefoni yozadi; o'qish — EGA, xodim esa faqat O'ZINIKINI (Faoliyatim). Maydonlar qat'iy.",
           '.read': OWNER,
           $day: {
             $employeeId: {
+              '.read': SELF,
               '.write': `${MEMBER} && ${NOT_SUSPENDED} && $day.matches(/^[0-9]{8}$/)`,
-              name: { '.validate': 'newData.isString() && newData.val().length <= 120' },
-              wash: { $unit: { '.validate': `newData.isNumber() && ${UNIT_KEY}` } },
-              pack: { $unit: { '.validate': `newData.isNumber() && ${UNIT_KEY}` } },
-              ...Object.fromEntries(
-                ['washN', 'washPay', 'packN', 'packPay', 'deliverN', 'deliverSum', 'deliverPay',
-                  'createN', 'createPay', 'dispatchN', 'dispatchSum', 'dispatchPay', 'rewashN', 'rewashPay']
-                  .map((k) => [k, { '.validate': 'newData.isNumber()' }]),
-              ),
+              ...WORK_TALLY_FIELDS,
+            },
+          },
+        },
+
+        work_months: {
+          '//': "work_days ning OYLIK nusxasi (yyyymm) — oylik hisob BITTA o'qish bilan (31 kun o'rniga). Aynan bir xil yozuv bilan birga yoziladi.",
+          '.read': OWNER,
+          $month: {
+            $employeeId: {
+              '.read': SELF,
+              '.write': `${MEMBER} && ${NOT_SUSPENDED} && $month.matches(/^[0-9]{6}$/)`,
+              ...WORK_TALLY_FIELDS,
+            },
+          },
+        },
+
+        payroll_adjustments: {
+          '//': "Bonus, mukofot (oylikka qo'shiladi) va jarima (ayiriladi). Pul harakati EMAS — kassaga tegmaydi. FAQAT EGA.",
+          '.read': OWNER,
+          '.indexOn': ['month'],
+          $adjustmentId: {
+            '.write': `${OWNER} && ${NOT_SUSPENDED}`,
+            '.validate': "newData.hasChildren(['employeeId', 'amount', 'kind', 'month', 'at'])",
+            employeeId: { '.validate': 'newData.isString() && newData.val().length > 0 && newData.val().length <= 128' },
+            amount: { '.validate': 'newData.isNumber() && newData.val() > 0 && newData.val() <= 1000000000' },
+            kind: { '.validate': "newData.val() === 'bonus' || newData.val() === 'reward' || newData.val() === 'fine'" },
+            month: { '.validate': 'newData.isString() && newData.val().matches(/^[0-9]{4}-[0-9]{2}$/)' },
+            at: NUM,
+            note: str(300),
+            byName: str(120),
+            $other: { '.validate': false },
+          },
+        },
+
+        payroll_closed: {
+          '//': "Yopilgan oylar: oy (yyyy-mm) → xodim → yopilgan paytdagi hisob. Yopilgan oy kalendarda yashil. FAQAT EGA.",
+          '.read': OWNER,
+          $month: {
+            '.validate': '$month.matches(/^[0-9]{4}-[0-9]{2}$/)',
+            $employeeId: {
+              '.write': `${OWNER} && ${NOT_SUSPENDED}`,
+              '.validate': "newData.hasChildren(['at', 'accrued', 'paid'])",
+              at: NUM,
+              accrued: NUM,
+              paid: NUM,
+              byName: str(120),
+              $other: { '.validate': false },
+            },
+          },
+        },
+
+        payroll_self: {
+          '//': "Xodimga ko'rinadigan oylik xulosasi (avans, bonus, jarima, yopilganmi). Ega to'lov bilan BIRGA yozadi; xodim faqat o'zinikini o'qiydi.",
+          '.read': OWNER,
+          $employeeId: {
+            '.read': SELF,
+            '.write': `${OWNER} && ${NOT_SUSPENDED}`,
+            $month: {
+              '.validate': '$month.matches(/^[0-9]{4}-[0-9]{2}$/)',
+              advance: NUM,
+              salary: NUM,
+              bonus: NUM,
+              reward: NUM,
+              fine: NUM,
+              closedAt: NUM,
+              $other: { '.validate': false },
+            },
+          },
+        },
+
+        cash_balance: {
+          '//': "Kassa va xodimlar qo'lidagi pul — JORIY qoldiq (`ServerValue.increment`). Har bir o'zgarish `cash_moves` dagi yozuv bilan BITTA update'da. Kassani faqat EGA o'zgartiradi; xodim o'z qo'lidagi pulni (olgan to'lovi, o'z pulidan chiqim) o'zgartiradi va faqat o'zinikini o'qiydi.",
+          '.read': OWNER,
+          kassa: {
+            '.write': `${OWNER} && ${NOT_SUSPENDED}`,
+            naqd: NUM,
+            karta: NUM,
+            $other: { '.validate': false },
+          },
+          hand: {
+            $employeeId: {
+              '.read': SELF,
+              '.write': `${NOT_SUSPENDED} && (${OWNER} || (${MEMBER} && auth.token.employeeId === $employeeId))`,
+              naqd: NUM,
+              karta: NUM,
+              name: str(120),
+              $other: { '.validate': false },
+            },
+          },
+          $other: { '.validate': false },
+        },
+
+        cash_moves: {
+          '//': "Kassa jurnali — FAQAT QO'SHILADI. Xodim faqat O'Z nomidan va faqat ikki turdagi yozuv qo'sha oladi: olgan to'lovi (`collect`) va o'z qo'lidagi puldan chiqim (`expense`/`expense_back`, `source: hand`). Qolgani (qabul qilish, kirim, chiqim, maosh) — EGA.",
+          '.read': OWNER,
+          '.indexOn': ['at', 'employeeId'],
+          $moveId: {
+            '.write': `${MEMBER} && ${NOT_SUSPENDED} && !data.exists() && (${OWNER} || (newData.child('employeeId').val() === auth.token.employeeId && (newData.child('kind').val() === 'collect' || ((newData.child('kind').val() === 'expense' || newData.child('kind').val() === 'expense_back') && newData.child('source').val() === 'hand'))))`,
+            '.validate': "newData.hasChildren(['at', 'kind', 'amount', 'method', 'byId', 'byName'])",
+            at: NUM,
+            kind: { '.validate': MOVE_KINDS.map((k) => `newData.val() === '${k}'`).join(' || ') },
+            amount: { '.validate': 'newData.isNumber() && newData.val() > 0 && newData.val() <= 10000000000' },
+            method: METHOD,
+            source: { '.validate': "newData.val() === 'kassa' || newData.val() === 'hand'" },
+            employeeId: { '.validate': 'newData.isString() && newData.val().length > 0 && newData.val().length <= 128' },
+            employeeName: str(120),
+            byId: { '.validate': 'newData.isString() && (newData.val() === auth.uid || newData.val() === auth.token.employeeId)' },
+            byName: str(120),
+            orderId: NUM,
+            expenseId: str(64),
+            paymentId: str(64),
+            category: str(60),
+            note: str(300),
+            $other: { '.validate': false },
+          },
+        },
+
+        alerts: {
+          '//': "Tezkor ogohlantirishlar (\"Mijoz qo'ng'iroq qildi\"): xodim → yozuvlar. Istalgan a'zo YARATADI; xodim faqat O'ZINIKINI o'qiydi, `seenAt` qo'yadi va o'qilganini o'chira oladi. Ega hammasini ko'radi.",
+          '.read': OWNER,
+          $employeeId: {
+            '.read': `${MEMBER} && auth.token.employeeId === $employeeId`,
+            '.indexOn': ['at'],
+            $alertId: {
+              '.write': `${MEMBER} && ${NOT_SUSPENDED} && (!data.exists() || ${OWNER} || (auth.token.employeeId === $employeeId && !newData.exists()))`,
+              '.validate': "newData.hasChildren(['at', 'type', 'orderId', 'byName'])",
+              at: NUM,
+              type: { '.validate': "newData.val() === 'call'" },
+              orderId: NUM,
+              customerName: str(120),
+              note: str(300),
+              byId: str(128),
+              byName: { '.validate': 'newData.isString() && newData.val().length <= 120' },
+              seenAt: {
+                '.write': `${MEMBER} && ${NOT_SUSPENDED} && auth.token.employeeId === $employeeId && data.parent().exists()`,
+                '.validate': 'newData.isNumber()',
+              },
               $other: { '.validate': false },
             },
           },

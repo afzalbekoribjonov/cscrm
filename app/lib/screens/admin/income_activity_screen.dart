@@ -17,10 +17,13 @@ import '../../services/payroll_service.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_theme.dart';
 import '../../ui/range_picker.dart';
+import '../../ui/surfaces.dart';
 import '../../utils/date_utils.dart';
 import '../../utils/delivery_stats.dart';
 import '../../utils/income_stats.dart';
 import '../../utils/payroll_math.dart';
+import '../../utils/report_kpis.dart';
+import '../../utils/service_tally.dart';
 import '../../utils/wash_stats.dart';
 import '../../widgets/item_measurement_form.dart' show fmtSom;
 import '../../widgets/stream_error_view.dart';
@@ -368,14 +371,14 @@ class _IncomeActivityScreenState extends State<IncomeActivityScreen> {
     final debtCount = delivered.where((o) => o.hasDebt).length;
     final discount =
         delivered.fold<double>(0, (sum, o) => sum + o.discountAmount);
+    final kpis = reportKpis(orders, _start, _end);
+    final services = deliveredServiceRows(orders, _start, _end);
 
     // ---- Faollik ----
     final wash = washStatsForRange(orders, history, _start, _end);
     // Yuvish va qadoqlash ALOHIDA hisoblanadi: bir kunda yuvilgan narsa
     // ertasiga qadoqlanishi mumkin.
     final packaged = packagedStatsForRange(orders, history, _start, _end);
-    final created =
-        orders.where((o) => isWithinRange(o.createdAt, _start, _end)).length;
     final statsByEmployee = deliveryStatsByEmployee(orders, _start, _end);
     // Yetgazmani BOSHQARUVCHI ham qiladi, u esa xodimlar ro'yxatida
     // yo'q — ro'yxat ikki manbadan yig'iladi.
@@ -432,6 +435,93 @@ class _IncomeActivityScreenState extends State<IncomeActivityScreen> {
                   : fmtSom(0),
         ),
       ],
+      const SizedBox(height: 22),
+      _SectionHeader(
+        icon: Icons.speed_rounded,
+        title: 'Asosiy ko\'rsatkichlar',
+        subtitle: 'Shu davrda topshirilgan buyurtmalar bo\'yicha',
+      ),
+      const SizedBox(height: 12),
+      _KpiGrid(
+        tiles: [
+          _Kpi(
+            label: 'O\'rtacha chek',
+            value: kpis.delivered == 0 ? '—' : fmtSom(kpis.averageCheck),
+            caption: '${kpis.delivered} ta topshirildi',
+          ),
+          _Kpi(
+            label: 'Yangi buyurtmalar',
+            value: '${kpis.created} ta',
+            caption: 'qabul qilindi',
+          ),
+          _Kpi(
+            label: 'Bajarilish vaqti',
+            value: kpis.averageDays == null
+                ? '—'
+                : formatDays(kpis.averageDays!),
+            caption: 'qabuldan topshirishgacha',
+          ),
+          _Kpi(
+            label: 'Muddatida',
+            value: kpis.onTimeShare == null
+                ? '—'
+                : formatShare(kpis.onTimeShare!),
+            caption: '${kpis.withDeadline} ta muddatlidan',
+            tone: kpis.onTimeShare == null
+                ? null
+                : kpis.onTimeShare! >= 0.9
+                    ? StageTone.success
+                    : kpis.onTimeShare! < 0.7
+                        ? StageTone.danger
+                        : StageTone.warning,
+          ),
+          _Kpi(
+            label: 'Qayta yuvish',
+            value: kpis.rewashShare == null
+                ? '—'
+                : formatShare(kpis.rewashShare!),
+            caption: '${kpis.items} ta xizmatdan',
+            tone: kpis.rewashShare == null || kpis.rewashShare! == 0
+                ? null
+                : kpis.rewashShare! > 0.05
+                    ? StageTone.danger
+                    : StageTone.warning,
+          ),
+          _Kpi(
+            label: 'Qarzga qoldi',
+            value:
+                kpis.debtShare == null ? '—' : formatShare(kpis.debtShare!),
+            caption: 'topshirilgan summadan',
+            tone: kpis.debtShare == null || kpis.debtShare! == 0
+                ? null
+                : StageTone.warning,
+          ),
+          if (income > 0)
+            _Kpi(
+              label: 'Chiqim ulushi',
+              value: formatShare(expenseTotal / income),
+              caption: 'tushumdan',
+            ),
+          if (income > 0 && salary != null)
+            _Kpi(
+              label: 'Foyda marjasi',
+              value: formatShare(profit / income),
+              caption: 'sof foyda / tushum',
+              tone: profit >= 0 ? StageTone.success : StageTone.danger,
+            ),
+        ],
+      ),
+      const SizedBox(height: 22),
+      _SectionHeader(
+        icon: Icons.category_rounded,
+        title: 'Xizmatlar bo\'yicha',
+        subtitle: 'Topshirilgan xizmatlar — qaysi biri qancha keltirdi',
+      ),
+      const SizedBox(height: 12),
+      if (services.isEmpty)
+        _EmptyNote(text: 'Bu davrda topshirilgan xizmat yo\'q')
+      else
+        _ServiceRanking(rows: services),
       const SizedBox(height: 22),
       _SectionHeader(
         icon: Icons.payments_rounded,
@@ -516,31 +606,6 @@ class _IncomeActivityScreenState extends State<IncomeActivityScreen> {
         subtitle: 'Sexda bajarilgan ish hajmi',
       ),
       const SizedBox(height: 12),
-      IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: _MiniCard(
-                icon: Icons.note_add_rounded,
-                color: AppColors.primary,
-                value: '$created ta',
-                label: 'Yangi buyurtma',
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _MiniCard(
-                icon: Icons.local_shipping_rounded,
-                color: AppColors.statusDelivered,
-                value: '${delivered.length} ta',
-                label: 'Topshirilgan',
-              ),
-            ),
-          ],
-        ),
-      ),
-      const SizedBox(height: 16),
       ..._volumeSection(
         context,
         theme,
@@ -866,46 +931,6 @@ class _StatRow extends StatelessWidget {
   }
 }
 
-class _MiniCard extends StatelessWidget {
-  const _MiniCard({
-    required this.icon,
-    required this.color,
-    required this.value,
-    required this.label,
-  });
-
-  final IconData icon;
-  final Color color;
-  final String value;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: context.colorSurfaceMuted,
-        borderRadius: BorderRadius.circular(13),
-        border: Border.all(color: context.colorBorder),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: 19, color: color),
-          const SizedBox(height: 9),
-          Text(
-            value,
-            style: theme.textTheme.titleLarge
-                ?.copyWith(fontWeight: FontWeight.w800),
-          ),
-          Text(label, style: theme.textTheme.bodySmall),
-        ],
-      ),
-    );
-  }
-}
-
 class _EmptyNote extends StatelessWidget {
   const _EmptyNote({required this.text});
 
@@ -1080,6 +1105,230 @@ class _MoneyChip extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             maxLines: 1,
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Kpi {
+  const _Kpi({
+    required this.label,
+    required this.value,
+    required this.caption,
+    this.tone,
+  });
+
+  final String label;
+  final String value;
+  final String caption;
+
+  /// Qiymat rangi (yaxshi/ogohlantirish/yomon). Yo'q — oddiy matn.
+  final StageTone? tone;
+}
+
+/// Ko'rsatkichlar — ikki ustunli katakchalar. Raqam hech qachon
+/// kesilmaydi: sig'masa kichrayadi.
+class _KpiGrid extends StatelessWidget {
+  const _KpiGrid({required this.tiles});
+
+  final List<_Kpi> tiles;
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = <List<_Kpi>>[
+      for (var i = 0; i < tiles.length; i += 2)
+        tiles.sublist(i, i + 2 > tiles.length ? tiles.length : i + 2),
+    ];
+    return Column(
+      children: [
+        for (var r = 0; r < rows.length; r++) ...[
+          if (r > 0) const SizedBox(height: 10),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: _KpiTile(kpi: rows[r][0])),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: rows[r].length > 1
+                      ? _KpiTile(kpi: rows[r][1])
+                      : const SizedBox.shrink(),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _KpiTile extends StatelessWidget {
+  const _KpiTile({required this.kpi});
+
+  final _Kpi kpi;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tone = kpi.tone;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      decoration: BoxDecoration(
+        color: context.colorSurface,
+        borderRadius: BorderRadius.circular(Radii.md),
+        border: Border.all(color: context.colorBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            kpi.label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall
+                ?.copyWith(fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 4),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              kpi.value,
+              maxLines: 1,
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w800,
+                color: tone?.ink(context),
+                fontFeatures: AppFonts.tabular,
+              ),
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            kpi.caption,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Xizmatlar reytingi: nomi, hajmi, tushumi va ulushi (bitta rangdagi
+/// chiziq — miqdor). Eng daromadli xizmat belgilanadi.
+class _ServiceRanking extends StatelessWidget {
+  const _ServiceRanking({required this.rows});
+
+  final List<ServiceRow> rows;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final total = rows.fold<double>(0, (a, r) => a + r.sum);
+    final max = rows.first.sum <= 0 ? 1.0 : rows.first.sum;
+    const tone = StageTone.success;
+    return Container(
+      decoration: BoxDecoration(
+        color: context.colorSurface,
+        borderRadius: BorderRadius.circular(Radii.md),
+        border: Border.all(color: context.colorBorder),
+      ),
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Column(
+        children: [
+          for (var i = 0; i < rows.length; i++)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(
+                        width: 22,
+                        child: Text(
+                          '${i + 1}.',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: context.colorTextTertiary,
+                            fontWeight: FontWeight.w700,
+                            fontFeatures: AppFonts.tabular,
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 4,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Text(
+                                  rows[i].name,
+                                  style: theme.textTheme.titleSmall,
+                                ),
+                                if (i == 0 && rows.length > 1 && rows[i].sum > 0)
+                                  const TonePill(
+                                    label: 'Eng daromadli',
+                                    tone: tone,
+                                    icon: Icons.emoji_events_rounded,
+                                    dense: true,
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              rows[i].parts.map((p) => p.$1).join('  |  '),
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                fontFeatures: AppFonts.tabular,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            fmtSom(rows[i].sum),
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              color: tone.ink(context),
+                              fontFeatures: AppFonts.tabular,
+                            ),
+                          ),
+                          if (total > 0)
+                            Text(
+                              formatShare(rows[i].sum / total),
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                fontFeatures: AppFonts.tabular,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Padding(
+                    padding: const EdgeInsets.only(left: 22),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: LinearProgressIndicator(
+                        value: rows[i].sum / max,
+                        minHeight: 6,
+                        color: tone.fill,
+                        backgroundColor: context.colorSurfaceMuted,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
         ],
       ),
     );

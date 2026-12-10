@@ -11,7 +11,6 @@ import '../../theme/app_colors.dart';
 import '../../ui/action_menu.dart';
 import '../../ui/surfaces.dart';
 import '../../utils/order_sections.dart';
-import '../activity/my_activity_screen.dart';
 import '../admin/admin_home_screen.dart';
 import '../admin/debtors_screen.dart';
 import '../admin/expenses_screen.dart';
@@ -51,18 +50,6 @@ Future<void> openAppMenu(BuildContext context, AppUser user) {
         tone: StageTone.warehouse,
         badge: inWarehouse,
         onTap: () => openWarehouse(context, user),
-      ),
-    if (!user.isManager && access.has(WorkSection.yetgazma))
-      MenuAction(
-        icon: Icons.account_balance_wallet_outlined,
-        label: 'Mening faoliyatim',
-        subtitle: 'Olib kelgan, topshirgan va qo\'limdagi pul',
-        tone: StageTone.success,
-        onTap: () => push((_) => MyActivityScreen(
-              currentUserId: user.id,
-              currentUserName: user.name,
-              access: access,
-            )),
       ),
   ];
 
@@ -106,6 +93,8 @@ Future<void> openAppMenu(BuildContext context, AppUser user) {
 
   return showActionMenu(
     context,
+    title: 'Imkoniyatlar',
+    fullPage: true,
     header: _AccountHeader(user: user),
     groups: [
       MenuGroup(actions: work),

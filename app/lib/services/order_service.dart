@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/foundation.dart';
 
+import '../models/cash.dart';
 import '../models/item_status.dart';
 import '../models/measure_unit.dart';
 import '../models/order.dart';
@@ -17,6 +18,7 @@ import '../utils/order_totals.dart';
 import '../models/payroll.dart';
 import '../utils/money.dart';
 import '../utils/phone.dart';
+import 'cash_service.dart';
 import 'tenant_scope.dart';
 import 'work_ledger.dart';
 
@@ -84,6 +86,8 @@ abstract interface class OrderWriter {
     int? createdAt,
     double? pickupLat,
     double? pickupLng,
+    String? courierId,
+    String? courierName,
   });
 }
 
@@ -101,6 +105,9 @@ class OrderService implements OrderWriter {
   /// yozuvidan ALOHIDA va "yubor va kutma" uslubida yoziladi — u
   /// buyurtma bilan ishlashni hech qachon to'xtatmaydi.
   late final WorkLedger _ledger = _ledgerOverride ?? WorkLedger(scope: _scope);
+
+  /// Xodim qo'lidagi pul (kassa). Faqat yangi qoidalar joylangach yoziladi.
+  late final CashService _cash = CashService(scope: _scope);
 
   /// Tranzaksiya MUVAFFAQIYATLI yakunlangach [onCommitted] chaqiriladi.
   ///
@@ -186,16 +193,6 @@ class OrderService implements OrderWriter {
         'lastActionAt': ServerValue.timestamp,
         'lastActionBy': byEmployeeId,
       };
-
-  /// Bitta buyurtmaning to'liq tarixi — faqat buyurtma kartasi ochilganda.
-  Stream<List<OrderHistoryEntry>> streamOrderHistory(int orderId) {
-    return _scope
-        .ref('order_history')
-        .orderByChild('orderId')
-        .equalTo(orderId)
-        .onValue
-        .map((event) => _parseHistory(event.snapshot));
-  }
 
   /// Davr ichidagi barcha tarix yozuvlari — hisobot ekranlari uchun
   /// (yuvish hajmi, xodim faolligi).
@@ -304,6 +301,22 @@ class OrderService implements OrderWriter {
     return _scope
         .ref('orders')
         .orderByChild('deliveredAt')
+        .startAt(from.millisecondsSinceEpoch)
+        .endAt(to.millisecondsSinceEpoch)
+        .onValue
+        .map((event) => _parse(event.snapshot));
+  }
+
+  /// Berilgan davrda OLIB KELINGAN (sexga qabul qilingan) buyurtmalar —
+  /// boshqaruv panelidagi "Olib kelindi" uchun.
+  ///
+  /// `pickedUpAt` indeksi 2026-12 qoidalarida qo'shilgan. Qoidalar hali
+  /// joylanmagan bo'lsa so'rov INDEKSSIZ butun ro'yxatni yuklab olardi —
+  /// shuning uchun chaqiruvchi [CashCenter.ready] ni tekshiradi.
+  Stream<List<Order>> streamOrdersPickedUpBetween(DateTime from, DateTime to) {
+    return _scope
+        .ref('orders')
+        .orderByChild('pickedUpAt')
         .startAt(from.millisecondsSinceEpoch)
         .endAt(to.millisecondsSinceEpoch)
         .onValue
@@ -468,6 +481,8 @@ class OrderService implements OrderWriter {
     int? createdAt,
     double? pickupLat,
     double? pickupLng,
+    String? courierId,
+    String? courierName,
   }) async {
 
     final itemsMap = <String, Object?>{};
@@ -496,10 +511,10 @@ class OrderService implements OrderWriter {
     final trimmedComment = comment?.trim() ?? '';
     final historyKey = _newHistoryKey();
 
-    // Dispetcher ulushi: "har buyurtmaga N so'm" rejimida — yaratilgan
-    // KUNI (navbatdan kelgan buyurtmada — qurilmada yozilgan kuni).
-    // Kvitansiya buyurtmada saqlanadi: buyurtma o'chirilsa qaytariladi,
-    // topshirilganda esa foiz ulushi ikkinchi marta yozilmaydi.
+    // Dispetcher: yaratilgan KUNI faqat SONI yoziladi ("bugun 5 ta
+    // buyurtma qabul qildi"). Ulush (qat'iy yoki foiz) 2026-12 dan
+    // buyurtma TOPSHIRILGANDA yoziladi (foydalanuvchi qarori). Kvitansiya
+    // buyurtmada qoladi — o'chirilsa soni qaytariladi.
     final ledgerOn = _ledger.enabled;
     final rates = _ledger.rates;
     final createCredit = ledgerOn
@@ -508,7 +523,7 @@ class OrderService implements OrderWriter {
             day: dayKey(createdAt == null
                 ? DateTime.now()
                 : DateTime.fromMillisecondsSinceEpoch(createdAt)),
-            pay: rates.dispatchFixedPay,
+            pay: 0,
             mode: rates.dispatcherMode,
           )
         : null;
@@ -556,6 +571,12 @@ class OrderService implements OrderWriter {
         'lastActionAt': ServerValue.timestamp,
         'lastActionBy': createdBy,
         if (createCredit != null) 'createCredit': createCredit.toMap(),
+        // Olib kelish uchun biriktirilgan dastavchik (dispetcher tanlagan).
+        if (courierId != null && courierId.isNotEmpty) ...{
+          'courierId': courierId,
+          'courierName': courierName ?? '',
+          'courierAt': ServerValue.timestamp,
+        },
         if (trimmedComment.isNotEmpty)
           'comments': {
             '0': {
@@ -587,7 +608,7 @@ class OrderService implements OrderWriter {
   /// (Qabul qilindi) shu orqali amalga oshiriladi.
   ///
   /// [deadline] berilsa (buyurtmada muddat yo'q bo'lsa) shu yozuv bilan
-  /// BIRGA belgilanadi — "Ilova qonuniyatlari"dagi topshirish muddati.
+  /// BIRGA belgilanadi — "Ishxonam qoidalari"dagi topshirish muddati.
   Future<void> advanceStatus({
     required Order order,
     required OrderStatus toStatus,
@@ -609,6 +630,13 @@ class OrderService implements OrderWriter {
         'orders/${order.id}/deadline': deadline.millisecondsSinceEpoch,
       if (toStatus == OrderStatus.yuvishda)
         'orders/${order.id}/washStartedAt': ServerValue.timestamp,
+      // Olib kelish uchun biriktirish shu bosqich bilan tugaydi —
+      // topshirishga keyin alohida biriktiriladi.
+      if (accepted) ...{
+        'orders/${order.id}/courierId': null,
+        'orders/${order.id}/courierName': null,
+        'orders/${order.id}/courierAt': null,
+      },
       ...(accepted
               ? _stamp('pickedUp', byEmployeeId: byEmployeeId, byName: byName)
               : const <String, Object?>{})
@@ -648,6 +676,9 @@ class OrderService implements OrderWriter {
     // oxirgi (tasdiqlangan) ishlashning natijasi qoladi.
     ItemCredit? credited;
     ItemCredit? reversed;
+    // Xizmatning hozirgi turi, o'lchami va narxi — qayta yuvish
+    // yig'indisi uchun (eski kvitansiyalarda bu ma'lumot yo'q).
+    ItemCredit? current;
     var changed = false;
 
     await _mutateOrder(
@@ -671,6 +702,7 @@ class OrderService implements OrderWriter {
       mutate: (map, items) {
         credited = null;
         reversed = null;
+        current = null;
         changed = false;
         final existing = items[item.key];
         if (existing is! Map) return;
@@ -693,6 +725,18 @@ class OrderService implements OrderWriter {
           final unit = MeasureUnit.fromKey(updated['unit'] as String?);
           final rawQty = updated['quantity'];
           final qty = rawQty is num && rawQty > 0 ? rawQty.toDouble() : 0.0;
+          final rawPrice = updated['price'];
+          final price = rawPrice is num && rawPrice > 0 ? rawPrice.toDouble() : 0.0;
+          current = ItemCredit(
+            by: byEmployeeId,
+            name: byName,
+            day: today,
+            pay: 0,
+            unit: unit,
+            quantity: qty,
+            productId: productId,
+            price: price,
+          );
           switch (toStatus) {
             case ItemStatus.qadoqlashda:
               // Yuvildi — ishbayi yuvgan xodimga, bugungi kunga.
@@ -703,6 +747,8 @@ class OrderService implements OrderWriter {
                 pay: rates.washPay(productId, unit, qty),
                 unit: unit,
                 quantity: qty,
+                productId: productId,
+                price: price,
               );
               updated['washCredit'] = credited!.toMap();
             case ItemStatus.tayyor:
@@ -713,6 +759,8 @@ class OrderService implements OrderWriter {
                 pay: rates.packPay(productId, unit, qty),
                 unit: unit,
                 quantity: qty,
+                productId: productId,
+                price: price,
               );
               updated['packCredit'] = credited!.toMap();
             case ItemStatus.qaytaYuvildi:
@@ -775,7 +823,7 @@ class OrderService implements OrderWriter {
           }
         }
         final r = reversed;
-        if (r != null) batch.rewash(today, r);
+        if (r != null) batch.rewash(today, r, item: current);
         _ledger.commit(batch);
 
         if (toStatus == ItemStatus.qaytaYuvildi) {
@@ -961,6 +1009,17 @@ class OrderService implements OrderWriter {
       map.addAll(_lastAction(byEmployeeId));
       return Transaction.success(map);
     }, onCommitted: () {
+      // Olingan pul — topshirgan xodimning qo'liga (kassaga topshirguncha).
+      if (applied > 0) {
+        _cash.collect(
+          employeeId: byEmployeeId,
+          employeeName: byName,
+          method: PayMethod.fromPaymentLabel(method),
+          amount: applied,
+          orderId: order.id,
+          note: 'Bo\'lib topshirish',
+        );
+      }
       if (!_ledger.enabled) return;
       _ledger.commit(LedgerBatch()
         ..deliver(today, byEmployeeId, byName,
@@ -1153,10 +1212,14 @@ class OrderService implements OrderWriter {
             pay: _ledger.rates.washPay(productId, unit, quantity),
             unit: unit,
             quantity: quantity,
+            productId: productId,
+            price: price,
           );
           if (revised.pay != washed.pay ||
               revised.unit != washed.unit ||
-              revised.quantity != washed.quantity) {
+              revised.quantity != washed.quantity ||
+              revised.price != washed.price ||
+              revised.productId != washed.productId) {
             creditBefore = washed;
             creditAfter = revised;
             updated['washCredit'] = revised.toMap();
@@ -1168,7 +1231,8 @@ class OrderService implements OrderWriter {
         final before = creditBefore;
         final after = creditAfter;
         if (before == null || after == null) return;
-        _ledger.commit(LedgerBatch()..reviseWash(before, after));
+        _ledger.commit(LedgerBatch()
+          ..reviseWash(before, after, today: dayKey(DateTime.now())));
       },
     );
   }
@@ -1290,6 +1354,8 @@ class OrderService implements OrderWriter {
     var orderTotal = 0.0;
     var creatorId = '';
     var creatorName = '';
+    var pickerId = '';
+    var pickerName = '';
     CreateCredit? createCredit;
 
     await _transact(_scope.ref('orders/${order.id}'), (current) {
@@ -1313,6 +1379,9 @@ class OrderService implements OrderWriter {
       creatorId = map['createdBy'] as String? ?? '';
       creatorName = map['createdByName'] as String? ?? '';
       createCredit = CreateCredit.fromMap(map['createCredit']);
+      // Olib kelgan dastavchik (faqat "Olib kelish" turidagi buyurtmada).
+      pickerId = map['pickedUpBy'] as String? ?? '';
+      pickerName = map['pickedUpByName'] as String? ?? '';
       // Bo'lib topshirishda oldindan olingan pul — mijozdan faqat qolgan
       // qismi so'raladi va farq (qarz/skidka) shu qoldiqdan hisoblanadi.
       final prepaid = (map['prepaidAmount'] as num?)?.toDouble() ?? 0;
@@ -1371,19 +1440,38 @@ class OrderService implements OrderWriter {
 
       return Transaction.success(map);
     }, onCommitted: () {
+      // Olingan pul — topshirgan xodimning qo'liga (kassaga topshirguncha).
+      if (received > 0) {
+        _cash.collect(
+          employeeId: byEmployeeId,
+          employeeName: byName,
+          method: PayMethod.fromPaymentLabel(paymentMethod),
+          amount: received,
+          orderId: order.id,
+        );
+      }
       if (!_ledger.enabled) return;
       final rates = _ledger.rates;
       final batch = LedgerBatch()
         ..deliver(today, byEmployeeId, byName,
             sum: deliverSum, pay: rates.courierPay(deliverSum));
-      // Yaratilganda "har buyurtmaga N so'm" olgan buyurtma uchun foiz
-      // ulushi IKKINCHI marta yozilmaydi.
-      final fixedAtCreation = createCredit?.mode == DispatcherMode.fixed;
-      if (rates.dispatcherMode == DispatcherMode.percent &&
-          !fixedAtCreation &&
-          creatorId.isNotEmpty) {
-        batch.dispatch(today, creatorId, creatorName,
-            sum: orderTotal, pay: rates.dispatchPercentPay(orderTotal));
+      // Olib kelish ulushi — olib kelgan dastavchikka, yakuniy narxdan.
+      if (pickerId.isNotEmpty && rates.pickupPct > 0) {
+        batch.pickup(today, pickerId, pickerName,
+            sum: orderTotal, pay: rates.pickupPay(orderTotal));
+      }
+      // Dispetcher ulushi — TOPSHIRILGANDA (qat'iy yoki foiz). 2026-12
+      // dan oldin yaratilganda "har buyurtmaga N so'm" olgan buyurtma
+      // uchun IKKINCHI marta yozilmaydi.
+      final paidAtCreation = createCredit != null &&
+          createCredit!.mode == DispatcherMode.fixed &&
+          createCredit!.pay > 0;
+      if (!paidAtCreation && creatorId.isNotEmpty) {
+        final pay = rates.dispatchPay(orderTotal);
+        if (pay > 0 || rates.dispatcherValue > 0) {
+          batch.dispatch(today, creatorId, creatorName,
+              sum: orderTotal, pay: pay);
+        }
       }
       _ledger.commit(batch);
     });
@@ -1432,7 +1520,7 @@ class OrderService implements OrderWriter {
     //
     // Qancha olinishi ham SERVERDAGI qarzdan kelib chiqadi: shu bilan qarz
     // manfiy songa tushib ketmaydi.
-    await awaitOrQueue(_scope.ref('orders/${order.id}').runTransaction((current) {
+    await _transact(_scope.ref('orders/${order.id}'), (current) {
       if (current == null) return Transaction.abort();
       final map = Map<String, dynamic>.from(current as Map);
 
@@ -1464,7 +1552,19 @@ class OrderService implements OrderWriter {
       map.addAll(_lastAction(byEmployeeId));
 
       return Transaction.success(map);
-    }));
+    }, onCommitted: () {
+      // Qarz puli — qabul qilgan xodimning qo'liga.
+      if (appliedAmount > 0) {
+        _cash.collect(
+          employeeId: byEmployeeId,
+          employeeName: byName,
+          method: PayMethod.fromPaymentLabel(method),
+          amount: appliedAmount,
+          orderId: order.id,
+          note: 'Qarz to\'lovi',
+        );
+      }
+    });
 
     // Tarix alohida tugunda. Aniq qolgan qarz tranzaksiya ichida
     // hisoblanadi, shuning uchun tarixga kiritilgan summa yoziladi.
@@ -1549,12 +1649,36 @@ class OrderService implements OrderWriter {
     return raw is Map ? Order.fromMap('$orderId', raw) : null;
   }
 
+  /// Dastavchik biriktirish yoki olib tashlash ([courierId] bo'sh).
+  ///
+  /// Biriktirilgan buyurtmani faqat o'sha dastavchik ko'radi; bo'sh
+  /// bo'lsa — hamma dastavchikka ko'rinadi. "Yubor va kutma": internet
+  /// bo'lmasa navbatda turadi, ekranda darhol ko'rinadi.
+  Future<void> assignCourier({
+    required Order order,
+    String courierId = '',
+    String courierName = '',
+    required String byEmployeeId,
+  }) async {
+    final base = 'orders/${order.id}';
+    final clear = courierId.isEmpty;
+    await awaitOrQueue(_scope.root.update({
+      '$base/courierId': clear ? null : courierId,
+      '$base/courierName': clear ? null : courierName,
+      '$base/courierAt': clear ? null : ServerValue.timestamp,
+      ..._lastAction(byEmployeeId).map((k, v) => MapEntry('$base/$k', v)),
+    }));
+  }
+
   /// Buyurtmani o'chiradi. Yaratilganda dispetcherga yozilgan ulush
   /// (bo'lsa) qaytarib olinadi — o'chirilgan buyurtma uchun to'lanmaydi.
   Future<void> deleteOrder(Order order) async {
     await awaitOrQueue(_scope.ref('orders/${order.id}').remove());
     final credit = order.createCredit;
-    if (credit != null) _ledger.commit(LedgerBatch()..uncreate(credit));
+    if (credit != null) {
+      _ledger.commit(
+          LedgerBatch()..uncreate(credit, today: dayKey(DateTime.now())));
+    }
   }
 
   /// Buyurtmaning asosiy ma'lumotlarini tahrirlaydi (mahsulotlar, holat va

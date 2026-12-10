@@ -24,7 +24,9 @@ const moneyGroupSeparator = ' ';
 String formatMoney(num value) => _decimal.format(value.round());
 
 /// "132 456 so'm"
-String formatSom(num value) => '${formatMoney(value)} so\'m';
+/// "so'm" oldidagi bo'shliq ham uzilmaydigan: tor joyda summa o'ralsa,
+/// "so'm" yolg'iz keyingi qatorga tushib qolmaydi.
+String formatSom(num value) => '${formatMoney(value)}\u00a0so\'m';
 
 /// Kiritilgan matndan sonni ajratib oladi.
 ///

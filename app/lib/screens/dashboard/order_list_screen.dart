@@ -3,53 +3,62 @@ import 'package:flutter/material.dart' hide Text;
 import '../../l10n/text.dart';
 import '../../models/app_user.dart';
 import '../../models/order.dart';
-import '../../theme/app_theme.dart';
-import '../../ui/surfaces.dart';
-import '../../widgets/order_card.dart';
+import '../../utils/money.dart';
+import '../../widgets/order_table.dart';
 
-/// Oddiy buyurtmalar ro'yxati sahifasi — bosh sahifadagi ogohlantirishlardan
-/// ("Muddati o'tgan", "Qayta yuvishda") ochiladi.
+/// Buyurtmalar ro'yxati sahifasi (jadval) — bosh sahifadagi
+/// ko'rsatkichlardan ochiladi ("Buyurtma olindi", "Olib kelindi",
+/// "Yetgazildi" ...).
+///
+/// [tone] berilsa — barcha qatorlar shu rangda (masalan "Olib kelindi"
+/// — yashil fon, matn ranglari unga moslangan).
 class OrderListScreen extends StatelessWidget {
   const OrderListScreen({
     super.key,
     required this.title,
     required this.orders,
     required this.user,
+    this.tone,
+    this.columns = OrderColumn.withSum,
+    this.emptyTitle = 'Ro\'yxat bo\'sh',
   });
 
   final String title;
   final List<Order> orders;
   final AppUser user;
+  final OrderRowTone Function(BuildContext context)? tone;
+  final List<OrderColumn> columns;
+  final String emptyTitle;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final total = orders.fold<double>(0, (a, o) => a + o.totalPrice);
     return Scaffold(
       appBar: AppBar(
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title),
-            Text('${orders.length} ta buyurtma', style: theme.textTheme.bodySmall),
+            Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+            Text(
+              total > 0
+                  ? '${orders.length} ta buyurtma · ${formatSom(total)}'
+                  : '${orders.length} ta buyurtma',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall,
+            ),
           ],
         ),
       ),
-      body: orders.isEmpty
-          ? const EmptyState(
-              icon: Icons.inbox_outlined,
-              title: 'Ro\'yxat bo\'sh',
-            )
-          : ListView.separated(
-              padding: EdgeInsets.fromLTRB(Gap.page, 8, Gap.page,
-                  24 + MediaQuery.of(context).padding.bottom),
-              itemCount: orders.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 10),
-              itemBuilder: (context, i) => OrderCard(
-                order: orders[i],
-                user: user,
-                showPrice: true,
-              ),
-            ),
+      body: OrderTable(
+        orders: orders,
+        user: user,
+        columns: columns,
+        emptyTitle: emptyTitle,
+        rowTone: tone == null ? null : (ctx, _) => tone!(ctx),
+        bottomPadding: 24 + MediaQuery.paddingOf(context).bottom,
+      ),
     );
   }
 }

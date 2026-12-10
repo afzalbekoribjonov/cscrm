@@ -37,7 +37,7 @@ class ItemPermissions {
   final bool delete;
   final bool comment;
 
-  /// "Ilova qonuniyatlari".
+  /// "Ishxonam qoidalari".
   final bool measureBeforeWash;
   final bool measureBeforePackaging;
 }
@@ -59,7 +59,6 @@ class OrderItemTile extends StatelessWidget {
     required this.onMeasure,
     required this.onDelete,
     required this.onComments,
-    required this.onHistory,
     this.busy = false,
   });
 
@@ -71,7 +70,6 @@ class OrderItemTile extends StatelessWidget {
   final VoidCallback onMeasure;
   final VoidCallback onDelete;
   final VoidCallback onComments;
-  final VoidCallback onHistory;
   final bool busy;
 
   @override
@@ -137,7 +135,6 @@ class OrderItemTile extends StatelessWidget {
                 onRewash: onRewash,
                 onDelete: onDelete,
                 onComments: onComments,
-                onHistory: onHistory,
               ),
             ],
           ),
@@ -210,7 +207,7 @@ class OrderItemTile extends StatelessWidget {
     final p = permissions;
     if (item.isHanded) return const [];
 
-    // "Ilova qonuniyatlari" o'lchashni talab qilsa-yu xizmat o'lchanmagan
+    // "Ishxonam qoidalari" o'lchashni talab qilsa-yu xizmat o'lchanmagan
     // bo'lsa, tugma O'CHIQ ko'rinadi. Ilgari uning ustida doimiy qizil
     // yozuv turardi ("Yuvishdan oldin o'lchang") — foydalanuvchi so'rovi
     // bilan olib tashlandi (2026-11-20): yuqoridagi qizil "O'lchanmagan"
@@ -322,6 +319,9 @@ final ButtonStyle _compact = OutlinedButton.styleFrom(
 ButtonStyle _compactMuted(BuildContext context) => FilledButton.styleFrom(
       backgroundColor: context.colorTextSecondary.withValues(alpha: 0.14),
       foregroundColor: context.colorTextSecondary,
+      // Belgi ham matn rangida — aks holda u oq bo'lib, och fonda
+      // ko'rinmay qolardi.
+      iconColor: context.colorTextSecondary,
       elevation: 0,
       minimumSize: const Size(0, 44),
       padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -396,7 +396,6 @@ class _ItemMenu extends StatelessWidget {
     required this.onRewash,
     required this.onDelete,
     required this.onComments,
-    required this.onHistory,
   });
 
   final OrderItem item;
@@ -406,7 +405,6 @@ class _ItemMenu extends StatelessWidget {
   final VoidCallback onRewash;
   final VoidCallback onDelete;
   final VoidCallback onComments;
-  final VoidCallback onHistory;
 
   @override
   Widget build(BuildContext context) {
@@ -434,13 +432,6 @@ class _ItemMenu extends StatelessWidget {
               tone: StageTone.info,
               badge: item.comments.length,
               onTap: onComments,
-            ),
-            MenuAction(
-              icon: Icons.history_rounded,
-              label: 'O\'zgarishlar tarixi',
-              subtitle: 'Kim, qachon, nima qildi',
-              tone: StageTone.neutral,
-              onTap: onHistory,
             ),
           ]),
           MenuGroup(actions: [

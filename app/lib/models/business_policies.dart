@@ -1,4 +1,4 @@
-/// "Ilova qonuniyatlari" — biznes egasi belgilaydigan ish qoidalari.
+/// "Ishxonam qoidalari" — biznes egasi belgilaydigan ish qoidalari.
 ///
 /// Bazada `tenants/{id}/settings/policies` da saqlanadi. Har bir maydon
 /// ixtiyoriy: yozilmagan qiymat STANDART qiymatni oladi va standart

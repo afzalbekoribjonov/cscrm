@@ -18,12 +18,11 @@ void main() {
   };
 
   const fonts = [
-    'assets/fonts/roboto/Roboto-Regular.ttf',
-    'assets/fonts/roboto/Roboto-Medium.ttf',
-    'assets/fonts/roboto/Roboto-Bold.ttf',
-    'assets/fonts/montserrat/Montserrat-Medium.ttf',
-    'assets/fonts/montserrat/Montserrat-SemiBold.ttf',
-    'assets/fonts/montserrat/Montserrat-Bold.ttf',
+    'assets/fonts/inter/Inter-Regular.ttf',
+    'assets/fonts/inter/Inter-Medium.ttf',
+    'assets/fonts/inter/Inter-SemiBold.ttf',
+    'assets/fonts/inter/Inter-Bold.ttf',
+    'assets/fonts/inter/Inter-ExtraBold.ttf',
   ];
 
   for (final path in fonts) {

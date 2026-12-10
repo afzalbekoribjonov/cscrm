@@ -5,10 +5,10 @@ import 'app_colors.dart';
 /// Shrift oilalari — ikkalasi ham ilova ichida (pubspec.yaml), ya'ni
 /// internetsiz ham, birinchi ochilishda ham bir xil ko'rinadi.
 abstract class AppFonts {
-  /// Matn: Roboto.
+  /// Matn: Inter.
   static const sans = 'CscrmSans';
 
-  /// Sarlavha va katta raqamlar: Montserrat.
+  /// Sarlavha va katta raqamlar: Inter (qalin vaznlar).
   static const display = 'CscrmDisplay';
 
   /// Raqamlar ustun bo'lib turishi uchun (summalar, hisoblagichlar).
@@ -72,14 +72,16 @@ abstract class AppTheme {
       headlineMedium: display(22, FontWeight.w700, 1.25, spacing: -0.3),
       headlineSmall: display(20, FontWeight.w700, 1.25, spacing: -0.2),
       titleLarge: display(18, FontWeight.w600, 1.3, spacing: -0.1),
-      titleMedium: sans(16, FontWeight.w700, 1.35, spacing: 0.05),
-      titleSmall: sans(14, FontWeight.w700, 1.35, spacing: 0.05),
+      titleMedium: sans(16, FontWeight.w600, 1.35),
+      titleSmall: sans(14, FontWeight.w600, 1.35),
       bodyLarge: sans(16, FontWeight.w400, 1.45),
-      bodyMedium: sans(14, FontWeight.w400, 1.42),
-      bodySmall: sans(12.5, FontWeight.w400, 1.38, color: secondary),
-      labelLarge: sans(14, FontWeight.w500, 1.3, spacing: 0.1),
-      labelMedium: sans(12, FontWeight.w500, 1.3, spacing: 0.2),
-      labelSmall: sans(11, FontWeight.w500, 1.25, spacing: 0.3),
+      bodyMedium: sans(14.5, FontWeight.w400, 1.42),
+      // Mayda matn ham o'qilsin (foydalanuvchi talabi, 2026-12): 13 dan
+      // kichik matn yo'q, rangi ham yetarlicha to'q.
+      bodySmall: sans(13, FontWeight.w400, 1.38, color: secondary),
+      labelLarge: sans(14, FontWeight.w600, 1.3),
+      labelMedium: sans(12.5, FontWeight.w500, 1.3, spacing: 0.1),
+      labelSmall: sans(11.5, FontWeight.w600, 1.25, spacing: 0.2),
     );
   }
 
@@ -215,8 +217,12 @@ abstract class AppTheme {
         style: FilledButton.styleFrom(
           backgroundColor: AppColors.primary,
           foregroundColor: Colors.white,
+          // Belgi rangi alohida beriladi: aks holda "tonal" tugmalarda u
+          // standart to'q ko'k bo'lib, ko'k fonda ko'rinmay qolardi.
+          iconColor: Colors.white,
           disabledBackgroundColor: surfaceMuted,
           disabledForegroundColor: textSecondary,
+          disabledIconColor: textSecondary,
           minimumSize: const Size(64, 52),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           textStyle: buttonText,

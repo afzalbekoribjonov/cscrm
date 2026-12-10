@@ -7,6 +7,7 @@ import '../../l10n/text.dart';
 import '../../models/calculation_method.dart';
 import '../../models/payroll.dart';
 import '../../models/product.dart';
+import '../../services/cash_center.dart';
 import '../../services/payroll_service.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_theme.dart';
@@ -51,8 +52,15 @@ class _PayrollSettingsScreenState extends State<PayrollSettingsScreen> {
 
   final _ctrl = <String, TextEditingController>{};
   final _courier = TextEditingController();
+  final _pickup = TextEditingController();
   final _dispatcher = TextEditingController();
   var _mode = DispatcherMode.percent;
+
+  /// Qadoqlanmaydigan xizmatlar (faqat maoshda hisobga olinadi).
+  final _noPack = <String>{};
+
+  /// Olib kelish ulushi va "qadoqlanmaydi" — 2026-12 qoidalari bilan.
+  bool get _extended => CashCenter.instance.ready.value;
 
   @override
   void initState() {
@@ -82,6 +90,7 @@ class _PayrollSettingsScreenState extends State<PayrollSettingsScreen> {
       c.dispose();
     }
     _courier.dispose();
+    _pickup.dispose();
     _dispatcher.dispose();
     super.dispose();
   }
@@ -102,8 +111,10 @@ class _PayrollSettingsScreenState extends State<PayrollSettingsScreen> {
       _field('${p.id}/washLarge').text = money(r.washLarge);
       _field('${p.id}/packSmall').text = money(r.packSmall);
       _field('${p.id}/packLarge').text = money(r.packLarge);
+      if (r.noPack) _noPack.add(p.id);
     }
     _courier.text = rates.courierPct > 0 ? _pct(rates.courierPct) : '';
+    _pickup.text = rates.pickupPct > 0 ? _pct(rates.pickupPct) : '';
     _mode = rates.dispatcherMode;
     _dispatcher.text = rates.dispatcherValue <= 0
         ? ''
@@ -127,10 +138,12 @@ class _PayrollSettingsScreenState extends State<PayrollSettingsScreen> {
   Future<void> _save() async {
     final products = _products ?? const <Product>[];
     final courier = _parsePct(_courier.text);
+    final pickup = _extended ? _parsePct(_pickup.text) : 0.0;
     final dispatcherValue = _mode == DispatcherMode.percent
         ? _parsePct(_dispatcher.text)
         : parseMoney(_dispatcher.text);
     if (courier > PayrollRates.maxPercent ||
+        pickup > PayrollRates.maxPercent ||
         (_mode == DispatcherMode.percent &&
             dispatcherValue > PayrollRates.maxPercent)) {
       showResult(context,
@@ -148,9 +161,11 @@ class _PayrollSettingsScreenState extends State<PayrollSettingsScreen> {
             washLarge: _money('${p.id}/washLarge'),
             packSmall: _money('${p.id}/packSmall'),
             packLarge: _money('${p.id}/packLarge'),
+            noPack: _extended && _noPack.contains(p.id),
           ),
       },
       courierPct: courier,
+      pickupPct: pickup,
       dispatcherMode: _mode,
       dispatcherValue: dispatcherValue,
     );
@@ -228,8 +243,8 @@ class _PayrollSettingsScreenState extends State<PayrollSettingsScreen> {
           const SizedBox(height: 20),
           const SectionHeader(
             title: 'Ishbayi narxlari',
-            subtitle: '1 birlikni yuvish va qadoqlash uchun xodimga '
-                'to\'lanadigan summa',
+            subtitle: 'Eng kichik birlik (1 m², 1 kg, 1 dona) uchun '
+                'xodimga to\'lanadigan summa',
           ),
           if (products.isEmpty)
             AppCard(
@@ -244,30 +259,44 @@ class _PayrollSettingsScreenState extends State<PayrollSettingsScreen> {
                 product: p,
                 field: _field,
                 onChanged: _changed,
+                noPack: _noPack.contains(p.id),
+                onNoPack: _extended
+                    ? (v) => setState(() {
+                          v ? _noPack.add(p.id) : _noPack.remove(p.id);
+                          _dirty = true;
+                        })
+                    : null,
               ),
               const SizedBox(height: 10),
             ],
           const SizedBox(height: 12),
           const SectionHeader(
             title: 'Dastavchik ulushi',
-            subtitle: 'Mijozga topshirgan xizmatlari summasidan',
+            subtitle: 'Buyurtma mijozga topshirilganda, yakuniy summadan',
           ),
           AppCard(
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const IconTile(
-                    icon: Icons.local_shipping_rounded, tone: StageTone.ready),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text('Har bir topshirishdan',
-                      style: theme.textTheme.bodyMedium),
+                _PercentRow(
+                  icon: Icons.move_down_rounded,
+                  tone: StageTone.pickup,
+                  title: 'Olib kelgani uchun',
+                  hint: _extended
+                      ? 'Buyurtmani mijozdan olib kelgan dastavchikka'
+                      : 'Yangi baza qoidalari joylangach yoqiladi',
+                  controller: _pickup,
+                  onChanged: _changed,
+                  enabled: _extended,
                 ),
-                SizedBox(
-                  width: 110,
-                  child: _PercentField(
-                    controller: _courier,
-                    onChanged: _changed,
-                  ),
+                Divider(height: 22, color: context.colorBorder),
+                _PercentRow(
+                  icon: Icons.local_shipping_rounded,
+                  tone: StageTone.ready,
+                  title: 'Yetkazgani uchun',
+                  hint: 'Mijozga topshirgan dastavchikka',
+                  controller: _courier,
+                  onChanged: _changed,
                 ),
               ],
             ),
@@ -300,8 +329,7 @@ class _PayrollSettingsScreenState extends State<PayrollSettingsScreen> {
                       ? 'Yaratgan buyurtmasi mijozga topshirilganda, '
                           'buyurtmaning yakuniy narxidan foiz.'
                       : 'Har bir yaratgan buyurtmasi uchun qat\'iy summa — '
-                          'buyurtma yaratilgan kuni yoziladi. Buyurtma '
-                          'o\'chirilsa, qaytarib olinadi.',
+                          'buyurtma mijozga topshirilganda yoziladi.',
                   style: theme.textTheme.bodySmall,
                 ),
                 const SizedBox(height: 12),
@@ -330,11 +358,19 @@ class _ProductRateCard extends StatelessWidget {
     required this.product,
     required this.field,
     required this.onChanged,
+    required this.noPack,
+    required this.onNoPack,
   });
 
   final Product product;
   final TextEditingController Function(String key) field;
   final VoidCallback onChanged;
+
+  /// Xizmat qadoqlanmaydi — qadoqlash narxi so'ralmaydi.
+  final bool noPack;
+
+  /// `null` — tugma o'chiq (yangi qoidalar joylanmagan).
+  final ValueChanged<bool>? onNoPack;
 
   @override
   Widget build(BuildContext context) {
@@ -398,12 +434,34 @@ class _ProductRateCard extends StatelessWidget {
             Text('Yuvish', style: theme.textTheme.labelLarge),
             const SizedBox(height: 10),
             pair('washSmall', 'Kichik', 'washLarge', 'Katta'),
-            const SizedBox(height: 10),
-            Text('Qadoqlash', style: theme.textTheme.labelLarge),
-            const SizedBox(height: 10),
-            pair('packSmall', 'Kichik', 'packLarge', 'Katta'),
-          ] else
+            if (!noPack) ...[
+              const SizedBox(height: 10),
+              Text('Qadoqlash', style: theme.textTheme.labelLarge),
+              const SizedBox(height: 10),
+              pair('packSmall', 'Kichik', 'packLarge', 'Katta'),
+            ],
+          ] else if (noPack)
+            MoneyField(
+              controller: field('${p.id}/wash'),
+              label: 'Yuvish',
+              onChanged: onChanged,
+            )
+          else
             pair('wash', 'Yuvish', 'pack', 'Qadoqlash'),
+          const SizedBox(height: 4),
+          SwitchListTile.adaptive(
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            value: noPack,
+            onChanged: onNoPack,
+            title: Text('Qadoqlanmaydi', style: theme.textTheme.bodyMedium),
+            subtitle: Text(
+              noPack
+                  ? 'Qadoqlash bosqichisiz — faqat maoshda hisobga olinadi'
+                  : 'Qadoqlash bosqichidan o\'tadi',
+              style: theme.textTheme.bodySmall,
+            ),
+          ),
         ],
       ),
     );
@@ -441,6 +499,61 @@ class _PercentField extends StatelessWidget {
         labelText: label == null ? null : t(label!),
         hintText: '0',
         suffixText: '%',
+      ),
+    );
+  }
+}
+
+/// Foiz qatori: belgi, nomi va izohi, o'ngda foiz maydoni.
+class _PercentRow extends StatelessWidget {
+  const _PercentRow({
+    required this.icon,
+    required this.tone,
+    required this.title,
+    required this.hint,
+    required this.controller,
+    required this.onChanged,
+    this.enabled = true,
+  });
+
+  final IconData icon;
+  final StageTone tone;
+  final String title;
+  final String hint;
+  final TextEditingController controller;
+  final VoidCallback onChanged;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Opacity(
+      opacity: enabled ? 1 : 0.55,
+      child: Row(
+        children: [
+          IconTile(icon: icon, tone: tone),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: theme.textTheme.titleSmall),
+                Text(hint,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          SizedBox(
+            width: 96,
+            child: IgnorePointer(
+              ignoring: !enabled,
+              child: _PercentField(controller: controller, onChanged: onChanged),
+            ),
+          ),
+        ],
       ),
     );
   }

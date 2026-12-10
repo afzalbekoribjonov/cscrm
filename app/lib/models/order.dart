@@ -72,6 +72,10 @@ class Order {
     this.pickupLat,
     this.pickupLng,
     this.createCredit,
+    this.courierId = '',
+    this.courierName = '',
+    this.courierAt,
+    this.lastCall,
   });
 
   factory Order.fromMap(String id, Map<dynamic, dynamic> map) {
@@ -123,6 +127,10 @@ class Order {
       pickupLat: (map['pickupLat'] as num?)?.toDouble(),
       pickupLng: (map['pickupLng'] as num?)?.toDouble(),
       createCredit: CreateCredit.fromMap(map['createCredit']),
+      courierId: map['courierId'] as String? ?? '',
+      courierName: map['courierName'] as String? ?? '',
+      courierAt: (map['courierAt'] as num?)?.toInt(),
+      lastCall: CustomerCall.fromMap(map['lastCall']),
     );
   }
 
@@ -222,6 +230,18 @@ class Order {
   /// yoqilgandan keyin yaratilganlarda). Buyurtma o'chirilsa qaytariladi.
   final CreateCredit? createCredit;
 
+  /// Biriktirilgan dastavchik: olib kelish bosqichida — olib keladigan,
+  /// tayyor bo'lgach — topshiradigan. Bo'sh — biriktirilmagan (hamma
+  /// dastavchikka ko'rinadi).
+  final String courierId;
+  final String courierName;
+  final int? courierAt;
+
+  bool get hasCourier => courierId.isNotEmpty;
+
+  /// Mijozning oxirgi qo'ng'irog'i (dispetcher belgilagan).
+  final CustomerCall? lastCall;
+
   /// Buyurtma raqami: "№ 125". Belgi va raqam orasida ajralmas bo'shliq —
   /// tor joyda ham ikki qatorga bo'linib ketmaydi.
   String get code => '№ $id';
@@ -244,4 +264,24 @@ class Order {
 
   /// Kamida bitta xizmat mijozga berilgan.
   bool get isPartiallyHanded => items.any((i) => i.isHanded);
+}
+
+/// Mijoz qo'ng'iroq qildi — dispetcher belgilaydi, xodimlarga xabar boradi.
+class CustomerCall {
+  const CustomerCall({required this.at, required this.byName, this.note = ''});
+
+  static CustomerCall? fromMap(Object? raw) {
+    if (raw is! Map) return null;
+    final at = (raw['at'] as num?)?.toInt();
+    if (at == null || at <= 0) return null;
+    return CustomerCall(
+      at: at,
+      byName: raw['byName'] as String? ?? '',
+      note: raw['note'] as String? ?? '',
+    );
+  }
+
+  final int at;
+  final String byName;
+  final String note;
 }

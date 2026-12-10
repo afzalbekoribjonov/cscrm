@@ -11,7 +11,6 @@ import 'package:cscrm/screens/wash/wash_screen.dart';
 import 'package:cscrm/theme/app_theme.dart';
 import 'package:cscrm/utils/order_sections.dart';
 import 'package:cscrm/utils/wash_sort.dart';
-import 'package:cscrm/widgets/order_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -58,8 +57,8 @@ Order _order(
       comments: const [],
     );
 
-/// Yuvish bo'limi tepasi: o'lchanmaganlar (qizil), jami hajm va
-/// saralash (foydalanuvchi so'rovi, 2026-11-20).
+/// Yuvish bo'limi (2026-12-09): Navbatda / Yuvilmoqda tablari, jadval,
+/// saralash (topshirish kuni yoki yaratilgan sana), qator ranglari.
 void main() {
   group('saralash', () {
     final a = _order(1, [_item('1', ItemStatus.navbatda)],
@@ -81,17 +80,62 @@ void main() {
           [3, 2, 1, 4]);
     });
 
-    test('qimmat va arzon', () {
-      expect(sortWashOrders([a, b, c, d], WashSort.expensive).map((o) => o.id),
-          [2, 3, 1, 4]);
-      expect(sortWashOrders([a, b, c, d], WashSort.cheap).map((o) => o.id),
-          [4, 1, 3, 2]);
-    });
-
     test("kiruvchi ro'yxat o'zgarmaydi", () {
       final list = [a, b, c, d];
-      sortWashOrders(list, WashSort.cheap);
+      sortWashOrders(list, WashSort.date);
       expect(list.map((o) => o.id), [1, 2, 3, 4]);
+    });
+  });
+
+  group('tablar', () {
+    final mixed = _order(1, [
+      _item('1', ItemStatus.navbatda),
+      _item('2', ItemStatus.yuvilmoqda),
+    ]);
+    final queued = _order(2, [_item('1', ItemStatus.qaytaYuvildi)]);
+    final washing = _order(3, [_item('1', ItemStatus.yuvilmoqda)]);
+    final empty = _order(4, const []);
+
+    test('Navbatda: kutilayotgan yoki xizmatsiz buyurtmalar', () {
+      expect(washQueued([mixed, queued, washing, empty]).map((o) => o.id),
+          [1, 2, 4]);
+    });
+
+    test('Yuvilmoqda: yuvilayotgan xizmati bor buyurtmalar', () {
+      expect(washInProgress([mixed, queued, washing, empty]).map((o) => o.id),
+          [1, 3]);
+    });
+  });
+
+  group('muddat yaqinligi', () {
+    final now = DateTime(2026, 12, 10, 15);
+    int at(int days) =>
+        DateTime(2026, 12, 10 + days, 12).millisecondsSinceEpoch;
+
+    test('uzoq yoki muddatsiz — 0, yaqinlashgan sari kattalashadi', () {
+      int u(int? days) => deadlineUrgency(
+            _order(1, const [], deadline: days == null ? null : at(days)),
+            now: now,
+          );
+      expect(u(null), 0);
+      expect(u(5), 0);
+      expect(u(4), 0);
+      expect(u(3), 1);
+      expect(u(2), 2);
+      expect(u(1), 3);
+      expect(u(0), 4);
+      expect(u(-2), 4);
+    });
+
+    test("o'lchanmaganlar soni faqat yuvish bosqichida", () {
+      expect(
+        unmeasuredCount(_order(1, [
+          _item('1', ItemStatus.navbatda),
+          _item('2', ItemStatus.navbatda, unit: MeasureUnit.m2, qty: 3),
+          _item('3', ItemStatus.qadoqlashda),
+        ])),
+        1,
+      );
     });
   });
 
@@ -110,52 +154,64 @@ void main() {
   });
 
   group('Yuvish sahifasi', () {
+    final today = DateTime.now();
+    int inDays(int d) =>
+        DateTime(today.year, today.month, today.day + d, 12)
+            .millisecondsSinceEpoch;
     final orders = [
-      _order(10, [
-        _item('1', ItemStatus.navbatda),
-        _item('2', ItemStatus.navbatda, unit: MeasureUnit.m2, qty: 12),
-      ], total: 500000),
-      _order(11, [
-        _item('1', ItemStatus.yuvilmoqda, unit: MeasureUnit.katta, qty: 1),
-      ], total: 90000),
+      _order(20, [_item('1', ItemStatus.navbatda, unit: MeasureUnit.m2, qty: 4)],
+          createdAt: 100, deadline: inDays(10)),
+      _order(21, [_item('1', ItemStatus.navbatda, unit: MeasureUnit.m2, qty: 6)],
+          createdAt: 200, deadline: inDays(1)),
+      _order(22, [_item('1', ItemStatus.yuvilmoqda, unit: MeasureUnit.m2, qty: 2)],
+          createdAt: 300),
     ];
     final sections = OrderSections.from(orders);
     const user = AppUser(id: 'e1', name: 'Ali', access: StaffAccess.admin());
 
     Future<void> pump(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1080, 2200);
+      tester.view.devicePixelRatio = 2.6;
+      addTearDown(tester.view.reset);
       await tester.pumpWidget(MaterialApp(
         theme: AppTheme.light(),
         home: WashScreen(sections: sections, user: user),
       ));
+      await tester.pump();
     }
 
-    testWidgets('tepada qizil "N ta" va aniq so\'zli hajm', (tester) async {
+    double y(WidgetTester tester, int id) =>
+        tester.getTopLeft(find.text('$id').first).dy;
+
+    testWidgets("ikki tab, ko'rsatkichlar qatori yo'q", (tester) async {
       await pump(tester);
-      expect(find.text('1 ta'), findsOneWidget);
-      expect(find.text('12'), findsOneWidget);
-      expect(find.text('m²'), findsOneWidget);
-      expect(find.text('katta'), findsOneWidget);
-      // Eski katta qizil banner yo'q.
-      expect(find.text(t('1 ta xizmat o\'lchanmagan')), findsNothing);
+      expect(find.text('Navbatda'), findsWidgets);
+      expect(find.text('Yuvilmoqda'), findsWidgets);
+      // Eski tepadagi hajm/o'lchanmagan ko'rsatkichlari olib tashlangan.
+      expect(find.text('m²'), findsNothing);
+      expect(find.text('20'), findsWidgets);
+      expect(find.text('21'), findsWidgets);
+      expect(find.text('22'), findsNothing);
     });
 
-    testWidgets('saralash tugmalari bitta qatorda', (tester) async {
+    testWidgets('saralash: topshirish kuni yoki yaratilgan sana', (tester) async {
       await pump(tester);
       for (final s in WashSort.values) {
         expect(find.text(s.label), findsOneWidget);
       }
+      // Standart — topshirish kuni yaqini birinchi.
+      expect(y(tester, 21), lessThan(y(tester, 20)));
+      await tester.tap(find.text(WashSort.date.label));
+      await tester.pump();
+      expect(y(tester, 20), lessThan(y(tester, 21)));
     });
 
-    testWidgets('"Arzon" bosilganda arzon buyurtma birinchi', (tester) async {
+    testWidgets('Yuvilmoqda tabi', (tester) async {
       await pump(tester);
-      List<int> ids() => tester
-          .widgetList<OrderCard>(find.byType(OrderCard))
-          .map((c) => c.order.id)
-          .toList();
-      expect(ids().first, 10);
-      await tester.tap(find.text('Arzon'));
-      await tester.pump();
-      expect(ids().first, 11);
+      await tester.tap(find.text('Yuvilmoqda').first);
+      await tester.pumpAndSettle();
+      expect(find.text('22'), findsWidgets);
+      expect(find.text('20'), findsNothing);
     });
   });
 
@@ -178,7 +234,6 @@ void main() {
               onMeasure: () {},
               onDelete: () {},
               onComments: () {},
-              onHistory: () {},
             ),
           ),
         ));

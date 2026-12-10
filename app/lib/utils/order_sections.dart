@@ -104,6 +104,31 @@ class OrderSections {
   int get deliveryBadgeCount =>
       pickup.length + almostReady.length + readyForDelivery.length;
 
+  /// Dastavchik ko'rinishi (foydalanuvchi qoidasi, 2026-12-09):
+  /// biriktirilmagan buyurtma HAMMA dastavchikka ko'rinadi, biriktirilgani
+  /// esa FAQAT o'sha dastavchikka.
+  OrderSections visibleToCourier(String courierId) {
+    bool ok(Order o) => !o.hasCourier || o.courierId == courierId;
+    List<Order> only(List<Order> list) => [
+          for (final o in list)
+            if (ok(o)) o,
+        ];
+    return OrderSections(
+      all: only(all),
+      inWork: only(inWork),
+      wash: wash,
+      packaging: packaging,
+      pickup: only(pickup),
+      almostReady: only(almostReady),
+      readyForDelivery: only(readyForDelivery),
+      warehouse: only(warehouse),
+      deliveredToday: deliveredToday,
+      unmeasured: unmeasured,
+      policies: policies,
+      computedAt: computedAt,
+    );
+  }
+
   factory OrderSections.from(
     List<Order> orders, {
     BusinessPolicies policies = BusinessPolicies.defaults,

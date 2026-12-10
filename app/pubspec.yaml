@@ -59,26 +59,30 @@ flutter:
     # Ikkala oila ham lotin va kirill o'zbek alifbosini TO'LIQ qamraydi
     # (Ў Қ Ғ Ҳ, ‘ ’, № va h.k.) — buni test/fonts_test.dart tekshiradi.
     #
-    # Matn — Roboto (Apache-2.0, Flutter SDK'sidan): Android'ning o'z
-    # shrifti, mayda o'lchamda ham o'qilishi eng yaxshi.
+    # Inter (SIL OFL 1.1) — ekran uchun yaratilgan shrift: mayda o'lchamda
+    # ham aniq o'qiladi, raqamlari bir xil kenglikda (jadval va summalar
+    # tekis turadi). 2026-12 dan matn ham, sarlavha ham shu oila —
+    # ilova bir xil, professional ko'rinadi.
     - family: CscrmSans
       fonts:
-        - asset: assets/fonts/roboto/Roboto-Regular.ttf
+        - asset: assets/fonts/inter/Inter-Regular.ttf
           weight: 400
-        - asset: assets/fonts/roboto/Roboto-Medium.ttf
+        - asset: assets/fonts/inter/Inter-Medium.ttf
           weight: 500
-        - asset: assets/fonts/roboto/Roboto-Bold.ttf
+        - asset: assets/fonts/inter/Inter-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/inter/Inter-Bold.ttf
           weight: 700
 
-    # Sarlavha va katta raqamlar — Montserrat (SIL OFL 1.1).
+    # Sarlavha va katta raqamlar — Inter'ning qalinroq vaznlari.
     - family: CscrmDisplay
       fonts:
-        - asset: assets/fonts/montserrat/Montserrat-Medium.ttf
-          weight: 500
-        - asset: assets/fonts/montserrat/Montserrat-SemiBold.ttf
+        - asset: assets/fonts/inter/Inter-SemiBold.ttf
           weight: 600
-        - asset: assets/fonts/montserrat/Montserrat-Bold.ttf
+        - asset: assets/fonts/inter/Inter-Bold.ttf
           weight: 700
+        - asset: assets/fonts/inter/Inter-ExtraBold.ttf
+          weight: 800
 
     # LOGOTIP SHRIFTI. Ilova ikonkasi build paytida shu shrift bilan
     # chiziladi — ikonka va ilovadagi logotip bir xil ko'rinishi uchun.

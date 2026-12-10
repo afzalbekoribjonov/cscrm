@@ -180,6 +180,8 @@ class OrderSyncService {
         createdAt: order.createdAt,
         pickupLat: order.pickupLat,
         pickupLng: order.pickupLng,
+        courierId: order.courierId,
+        courierName: order.courierName,
       );
       return true;
     } catch (e) {

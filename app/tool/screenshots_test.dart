@@ -36,7 +36,15 @@ import 'package:cscrm/l10n/script.dart';
 import 'package:cscrm/models/app_user.dart';
 import 'package:cscrm/models/staff_access.dart';
 import 'package:cscrm/models/work_section.dart';
-import 'package:cscrm/screens/dashboard/dashboard_screen.dart';
+import 'package:cscrm/models/expense.dart';
+import 'package:cscrm/screens/activity/my_work_screen.dart';
+import 'package:cscrm/screens/cash/kassa_screen.dart';
+import 'package:cscrm/screens/expenses/expense_form.dart';
+import 'package:cscrm/screens/home/manager_home_screen.dart';
+import 'package:cscrm/screens/new_order/product_picker_sheet.dart';
+import 'package:cscrm/services/cash_center.dart';
+import 'package:cscrm/services/staff_directory.dart';
+import 'package:cscrm/ui/sheets.dart';
 import 'package:cscrm/screens/dashboard/employee_day_screen.dart';
 import 'package:cscrm/screens/delivery/yetgazma_screen.dart';
 import 'package:cscrm/screens/new_order/new_order_screen.dart';
@@ -172,6 +180,27 @@ class _PickerHarnessState extends State<_PickerHarness> {
   Widget build(BuildContext context) => const Scaffold();
 }
 
+/// Ochilishi bilan pastki oynani (chiqim, xizmat tanlash) ko'rsatadigan
+/// yordamchi sahifa.
+class _SheetHarness extends StatefulWidget {
+  const _SheetHarness(this.open);
+  final void Function(BuildContext context) open;
+
+  @override
+  State<_SheetHarness> createState() => _SheetHarnessState();
+}
+
+class _SheetHarnessState extends State<_SheetHarness> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => widget.open(context));
+  }
+
+  @override
+  Widget build(BuildContext context) => const Scaffold();
+}
+
 void main() {
   testWidgets('ekranlar chiziladi', (tester) async {
     SharedPreferences.setMockInitialValues({
@@ -186,6 +215,19 @@ void main() {
 
     final sections = OrderSections.from(sampleOrders, now: sampleNow);
     final sources = SampleDashboardSources();
+    final home = SampleHomeSources();
+    final myWork = SampleMyWorkSources();
+    StaffDirectory.instance.debugSet(sampleEmployees, ownerUid: 'owner');
+    // Kassa qoidalari joylangan holat — yangi imkoniyatlar ko'rinadi.
+    CashCenter.instance.debugSet(
+        isReady: true, owner: true, cash: sampleCashBalance);
+    Widget managerHome() => ManagerHomeScreen(
+          user: _manager,
+          sections: sections,
+          operational: sampleOrders,
+          sources: home,
+          now: sampleNow,
+        );
     final today = sampleOrders
         .where((o) => o.createdAt >= DateTime(sampleNow.year, sampleNow.month, sampleNow.day).millisecondsSinceEpoch)
         .toList();
@@ -205,12 +247,7 @@ void main() {
           cyr ? UzScript.cyrillic : UzScript.latin;
       final p = cyr ? 'kirill-' : '';
 
-      await shot('${p}asosiy', DashboardScreen(
-        user: _manager,
-        sections: sections,
-        onOpenSection: (_) {},
-        sources: sources,
-      ), size: _taller);
+      await shot('${p}asosiy', managerHome(), size: _taller);
 
       await shot('${p}yuvish', WashScreen(sections: sections, user: _washer));
       await shot('${p}buyurtma-yuvish', OrderDetailScreen(
@@ -224,18 +261,8 @@ void main() {
     ScriptController.instance.value = UzScript.latin;
 
     // Kunduzgi/tungi va tor ekran.
-    await shot('asosiy-tun', DashboardScreen(
-      user: _manager,
-      sections: sections,
-      onOpenSection: (_) {},
-      sources: sources,
-    ), size: _tall, dark: true);
-    await shot('asosiy-tor', DashboardScreen(
-      user: _manager,
-      sections: sections,
-      onOpenSection: (_) {},
-      sources: sources,
-    ), size: const Size(320, 1400));
+    await shot('asosiy-tun', managerHome(), size: _tall, dark: true);
+    await shot('asosiy-tor', managerHome(), size: const Size(320, 2300));
 
     await shot('qadoqlash', PackagingScreen(sections: sections, user: _washer));
     await shot('qadoqlash-tun',
@@ -251,6 +278,18 @@ void main() {
     await shot('yuvish-tor', WashScreen(sections: sections, user: _washer),
         size: _narrow);
 
+    await shot('buyurtma-olib-kelish', OrderDetailScreen(
+      orderId: 1281,
+      user: _courier,
+      section: WorkSection.yetgazma,
+      orderStream: Stream.value(sampleOrders[0]),
+    ), size: _tall);
+    await shot('buyurtma-omborxona', OrderDetailScreen(
+      orderId: 1286,
+      user: _courier,
+      section: WorkSection.ombor,
+      orderStream: Stream.value(sampleOrders[5]),
+    ), size: _tall);
     await shot('buyurtma-deyarli-tayyor', OrderDetailScreen(
       orderId: 1283,
       user: _courier,
@@ -288,12 +327,8 @@ void main() {
     // Katta shrift (telefon sozlamasida 115%) va tor ekran — so'zlar
     // bo'linib ketmasligini tekshirish uchun.
     ScriptController.instance.value = UzScript.cyrillic;
-    await shot('kirill-asosiy-katta-shrift', _BigText(DashboardScreen(
-      user: _manager,
-      sections: sections,
-      onOpenSection: (_) {},
-      sources: sources,
-    )), size: const Size(360, 1500));
+    await shot('kirill-asosiy-katta-shrift', _BigText(managerHome()),
+        size: const Size(360, 2300));
     await shot('kirill-yuvish-katta-shrift',
         _BigText(WashScreen(sections: sections, user: _washer)),
         size: const Size(360, 780));
@@ -315,7 +350,8 @@ void main() {
       currentUserId: 'owner',
       currentUserName: 'Boshqaruvchi',
       expensesOf: (_, __) => Stream.value(sampleExpensesMonths),
-    ));
+      categoriesOf: () => Stream.value(ExpenseCategory.defaults),
+    ), size: _tall);
     await shot('qarzdorlar', DebtorsScreen(
       currentUserId: 'owner',
       currentUserName: 'Boshqaruvchi',
@@ -368,6 +404,58 @@ void main() {
       sources: SampleReportSources(),
     )), size: const Size(320, 1400));
     await shot('kalendar-davr', const _RangeHarness(), size: const Size(390, 900));
+
+    // --- Kassa, Faoliyatim, chiqim va xizmat tanlash (2026-12-09) ---
+    await shot('kassa', KassaScreen(
+      user: _manager,
+      moves: (_) => Stream.value(sampleCashMoves),
+      now: sampleNow,
+    ), size: _tall);
+    await shot('kassa-tor', _BigText(KassaScreen(
+      user: _manager,
+      moves: (_) => Stream.value(sampleCashMoves),
+      now: sampleNow,
+    )), size: const Size(320, 1400));
+    await shot('chiqim-egasi', _SheetHarness((c) => showExpenseForm(
+          c,
+          userId: 'owner',
+          userName: 'Boshqaruvchi',
+          categories: Stream.value(ExpenseCategory.defaults),
+        )), size: const Size(390, 900));
+    await shot('xizmat-tanlash', _SheetHarness((c) => showAppSheet<void>(
+          c,
+          (_) => ProductPickerSheet(products: Stream.value(sampleProducts)),
+        )), size: const Size(390, 900));
+    await shot('xizmat-tanlash-tor', _SheetHarness((c) => showAppSheet<void>(
+          c,
+          (_) => _BigText(
+              ProductPickerSheet(products: Stream.value(sampleProducts))),
+        )), size: const Size(320, 700));
+
+    // Xodim ko'rinishi: kassaga yozolmaydi, qo'lidagi puldan sarflaydi.
+    CashCenter.instance.debugSet(owner: false, hand: sampleCashBalance.hands['e3']);
+    await shot('faoliyatim-dastavchik', MyWorkScreen(
+      user: _courier,
+      sources: myWork,
+      now: sampleNow,
+    ), size: _tall);
+    await shot('faoliyatim-yuvuvchi', MyWorkScreen(
+      user: _washer,
+      sources: myWork,
+      now: sampleNow,
+    ), size: _tall);
+    await shot('faoliyatim-tor', _BigText(MyWorkScreen(
+      user: _courier,
+      sources: myWork,
+      now: sampleNow,
+    )), size: const Size(320, 1500));
+    await shot('chiqim-dastavchik', _SheetHarness((c) => showExpenseForm(
+          c,
+          userId: 'e3',
+          userName: 'Sardor Aliyev',
+          categories: Stream.value(ExpenseCategory.defaults),
+        )), size: const Size(390, 900));
+    CashCenter.instance.debugSet(owner: true);
     WarningCenter.instance.value = [
       WorkWarning(
         id: 'w1',

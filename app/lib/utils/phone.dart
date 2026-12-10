@@ -42,3 +42,18 @@ String formatPhoneForDisplay(String stored) {
   return '+998 ${local.substring(0, 2)} ${local.substring(2, 5)} '
       '${local.substring(5, 7)} ${local.substring(7, 9)}';
 }
+
+/// Jadval uchun qisqa ko'rinish: "94 108 09 16" (mamlakat kodisiz).
+String formatPhoneShort(String stored) {
+  final local = lastDigits(stored, 9);
+  if (local.length != 9) return digitsOnly(stored);
+  return '${local.substring(0, 2)} ${local.substring(2, 5)} '
+      '${local.substring(5, 7)} ${local.substring(7, 9)}';
+}
+
+/// Vakolatsiz xodim uchun yashirilgan qisqa ko'rinish: "94 *** ** 16".
+String maskPhoneShort(String stored) {
+  final local = lastDigits(stored, 9);
+  if (local.length != 9) return '** *** ** **';
+  return '${local.substring(0, 2)} *** ** ${local.substring(7, 9)}';
+}

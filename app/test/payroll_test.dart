@@ -204,12 +204,12 @@ void main() {
       final b = LedgerBatch()
         ..wash(const ItemCredit(
             by: 'e1', name: 'Ali', day: day, pay: 9750, unit: MeasureUnit.m2, quantity: 6.5));
-      expect(b.increments, {
+      expect(b.increments(extended: false), {
         'work_days/$day/e1/washN': 1,
         'work_days/$day/e1/wash/m2': 6.5,
         'work_days/$day/e1/washPay': 9750,
       });
-      expect(b.names, {'work_days/$day/e1/name': 'Ali'});
+      expect(b.names(extended: false), {'work_days/$day/e1/name': 'Ali'});
     });
 
     test('bir odamning ikki xil ishi jamlanadi (dastavchik ham dispetcher)', () {
@@ -217,17 +217,17 @@ void main() {
         ..deliver(day, 'e3', 'Sardor', sum: 300000, pay: 15000)
         ..dispatch(day, 'e3', 'Sardor', sum: 300000, pay: 6000)
         ..deliver(day, 'e3', 'Sardor', sum: 100000, pay: 5000);
-      expect(b.increments['work_days/$day/e3/deliverN'], 2);
-      expect(b.increments['work_days/$day/e3/deliverSum'], 400000);
-      expect(b.increments['work_days/$day/e3/deliverPay'], 20000);
-      expect(b.increments['work_days/$day/e3/dispatchPay'], 6000);
+      expect(b.increments(extended: false)['work_days/$day/e3/deliverN'], 2);
+      expect(b.increments(extended: false)['work_days/$day/e3/deliverSum'], 400000);
+      expect(b.increments(extended: false)['work_days/$day/e3/deliverPay'], 20000);
+      expect(b.increments(extended: false)['work_days/$day/e3/dispatchPay'], 6000);
     });
 
     test('qayta yuvish — yuvgan xodimga BUGUN ushlanma', () {
       final b = LedgerBatch()
         ..rewash('20261121',
             const ItemCredit(by: 'e1', name: 'Ali', day: day, pay: 9750));
-      expect(b.increments, {
+      expect(b.increments(extended: false), {
         'work_days/20261121/e1/rewashN': 1,
         'work_days/20261121/e1/rewashPay': 9750,
       });
@@ -239,7 +239,7 @@ void main() {
       const after = ItemCredit(
           by: 'e1', name: 'Ali', day: day, pay: 12000, unit: MeasureUnit.m2, quantity: 8);
       final b = LedgerBatch()..reviseWash(before, after);
-      expect(b.increments, {
+      expect(b.increments(extended: false), {
         'work_days/$day/e1/wash/m2': 2,
         'work_days/$day/e1/washPay': 3000,
       });
@@ -250,7 +250,7 @@ void main() {
       const after = ItemCredit(
           by: 'e1', name: 'Ali', day: day, pay: 9000, unit: MeasureUnit.m2, quantity: 6);
       final b = LedgerBatch()..reviseWash(before, after);
-      expect(b.increments, {
+      expect(b.increments(extended: false), {
         'work_days/$day/e1/wash/m2': 6,
         'work_days/$day/e1/washPay': 9000,
       });
@@ -260,12 +260,12 @@ void main() {
       final b = LedgerBatch()
         ..uncreate(const CreateCredit(
             by: 'e2', day: day, pay: 3000, mode: DispatcherMode.fixed));
-      expect(b.increments, {
+      expect(b.increments(extended: false), {
         'work_days/$day/e2/createN': -1,
         'work_days/$day/e2/createPay': -3000,
       });
       // Faqat ayirish — ism yozilmaydi.
-      expect(b.names, isEmpty);
+      expect(b.names(extended: false), isEmpty);
     });
 
     test("noto'g'ri kalit (bo'sh yoki taqiqlangan belgi) — yozilmaydi", () {
@@ -278,7 +278,98 @@ void main() {
 
     test("nol summa yozilmaydi, lekin soni yoziladi", () {
       final b = LedgerBatch()..create(day, 'e1', 'Ali');
-      expect(b.increments, {'work_days/$day/e1/createN': 1});
+      expect(b.increments(extended: false), {'work_days/$day/e1/createN': 1});
+    });
+
+    test("kengaytirilgan: oylik nusxa va xizmatlar bo'yicha yig'indi", () {
+      final b = LedgerBatch()
+        ..wash(const ItemCredit(
+            by: 'e1',
+            name: 'Ali',
+            day: day,
+            pay: 9750,
+            unit: MeasureUnit.m2,
+            quantity: 6.5,
+            productId: 'gilam',
+            price: 97500));
+      final inc = b.increments();
+      expect(inc['work_days/$day/e1/washN'], 1);
+      expect(inc['work_months/202611/e1/washN'], 1);
+      expect(inc['work_months/202611/e1/wash/m2'], 6.5);
+      expect(inc['work_days/$day/e1/wp/gilam/m2/n'], 1);
+      expect(inc['work_days/$day/e1/wp/gilam/m2/q'], 6.5);
+      expect(inc['work_days/$day/e1/wp/gilam/m2/s'], 97500);
+      expect(inc['work_months/202611/e1/wp/gilam/m2/p'], 9750);
+      expect(b.names(), {
+        'work_days/$day/e1/name': 'Ali',
+        'work_months/202611/e1/name': 'Ali',
+      });
+      // Eski qoidalar uchun — faqat eski maydonlar.
+      final legacy = b.increments(extended: false);
+      expect(legacy.keys.where((k) => k.contains('/wp/') || k.startsWith('work_months')),
+          isEmpty);
+    });
+
+    test('olib kelish ulushi faqat kengaytirilgan rejimda yoziladi', () {
+      final b = LedgerBatch()
+        ..pickup(day, 'e4', 'Bek', sum: 200000, pay: 6000);
+      expect(b.increments(extended: false), isEmpty);
+      expect(b.names(extended: false), isEmpty);
+      expect(b.increments(), {
+        'work_days/$day/e4/pickupN': 1,
+        'work_days/$day/e4/pickupSum': 200000,
+        'work_days/$day/e4/pickupPay': 6000,
+        'work_months/202611/e4/pickupN': 1,
+        'work_months/202611/e4/pickupSum': 200000,
+        'work_months/202611/e4/pickupPay': 6000,
+      });
+    });
+
+    test("bir oyning ikki kuni — oylik nusxada jamlanadi", () {
+      final b = LedgerBatch()
+        ..deliver('20261201', 'e3', 'Sardor', sum: 100000, pay: 5000)
+        ..deliver('20261215', 'e3', 'Sardor', sum: 300000, pay: 15000);
+      final inc = b.increments();
+      expect(inc['work_days/20261201/e3/deliverN'], 1);
+      expect(inc['work_days/20261215/e3/deliverN'], 1);
+      expect(inc['work_months/202612/e3/deliverN'], 2);
+      expect(inc['work_months/202612/e3/deliverPay'], 20000);
+    });
+
+    test("yopilgan oydagi tuzatish — BUGUNGA yoziladi", () {
+      const before = ItemCredit(
+          by: 'e1', name: 'Ali', day: '20261128', pay: 9000, unit: MeasureUnit.m2, quantity: 6,
+          productId: 'gilam', price: 90000);
+      const after = ItemCredit(
+          by: 'e1', name: 'Ali', day: '20261128', pay: 12000, unit: MeasureUnit.m2, quantity: 8,
+          productId: 'gilam', price: 120000);
+      final b = LedgerBatch()..reviseWash(before, after, today: '20261203');
+      final inc = b.increments();
+      expect(inc.keys.where((k) => k.contains('20261128') || k.contains('202611/')), isEmpty);
+      expect(inc['work_days/20261203/e1/washPay'], 3000);
+      expect(inc['work_months/202612/e1/wash/m2'], 2);
+      expect(inc['work_months/202612/e1/wp/gilam/m2/s'], 30000);
+      // Soni o'zgarmaydi.
+      expect(inc['work_months/202612/e1/wp/gilam/m2/n'], isNull);
+    });
+
+    test("qayta yuvish — xizmatning hozirgi turi bilan yoziladi", () {
+      final b = LedgerBatch()
+        ..rewash('20261205', const ItemCredit(by: 'e1', name: 'Ali', day: '20261201', pay: 9000),
+            item: const ItemCredit(
+                by: 'x', name: '', day: '20261205', pay: 0, unit: MeasureUnit.m2,
+                quantity: 6, productId: 'gilam', price: 90000));
+      final inc = b.increments();
+      expect(inc['work_days/20261205/e1/rewashPay'], 9000);
+      expect(inc['work_days/20261205/e1/rp/gilam/m2/q'], 6);
+      expect(inc['work_months/202612/e1/rp/gilam/m2/p'], 9000);
+    });
+
+    test("o'tgan oyda yaratilgan buyurtma o'chirildi — o'tgan oy soni o'zgarmaydi", () {
+      final b = LedgerBatch()
+        ..uncreate(const CreateCredit(by: 'e2', day: '20261128', pay: 0, mode: DispatcherMode.percent),
+            today: '20261203');
+      expect(b.isEmpty, isTrue);
     });
   });
 

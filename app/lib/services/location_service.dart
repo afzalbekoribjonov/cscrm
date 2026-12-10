@@ -37,6 +37,19 @@ class LocationService {
     );
   }
 
+  /// GPS saqlanmagan bo'lsa — manzil matni bo'yicha yo'nalish (xarita
+  /// manzilni o'zi qidiradi).
+  Future<void> openAddress(String address) async {
+    final uri = Uri.https('www.google.com', '/maps/dir/', {
+      'api': '1',
+      'destination': address,
+    });
+    final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!launched) {
+      throw LocationFailure("Xaritani ochib bo'lmadi.");
+    }
+  }
+
   Future<void> openDirections(double latitude, double longitude) async {
     final uri = Uri.parse(
       'https://www.google.com/maps/dir/?api=1&destination=$latitude,$longitude',

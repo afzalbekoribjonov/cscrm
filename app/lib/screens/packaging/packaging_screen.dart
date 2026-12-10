@@ -4,11 +4,12 @@ import '../../models/app_user.dart';
 import '../../models/item_status.dart';
 import '../../models/work_section.dart';
 import '../../utils/order_sections.dart';
-import '../../widgets/order_list_view.dart';
+import '../../utils/wash_sort.dart';
+import '../../widgets/order_table.dart';
 import '../home/section_scaffold.dart';
 
 /// "Qadoqlash" bo'limi — kamida bitta xizmati qadoqlashda turgan
-/// buyurtmalar.
+/// buyurtmalar. Eng yaqin topshirish kunidagisi — tepada.
 class PackagingScreen extends StatelessWidget {
   const PackagingScreen({
     super.key,
@@ -21,7 +22,7 @@ class PackagingScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final orders = sections.packaging;
+    final orders = sortWashOrders(sections.packaging, WashSort.deadline);
     final items = orders.fold<int>(
         0,
         (s, o) =>
@@ -34,7 +35,7 @@ class PackagingScreen extends StatelessWidget {
       subtitle: orders.isEmpty
           ? 'Navbat bo\'sh'
           : '${orders.length} ta buyurtma · $items ta xizmat',
-      body: OrderListView(
+      body: OrderTable(
         orders: orders,
         user: user,
         section: WorkSection.qadoqlash,

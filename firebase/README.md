@@ -67,9 +67,21 @@ Yoki qo'lda: Firebase Console → Realtime Database → Rules — va
     products/{id}/
     orders/{id}/
     expenses/{id}/
+    expense_categories/{id}    chiqim turkumlari (2026-12)
     counters/
     notifications/{id}/
+    payroll_rates/ payroll_staff/{e} payroll_payments/{id}
+    payroll_adjustments/{id}   bonus / mukofot / jarima (2026-12)
+    payroll_closed/{e}/{oy}    yopilgan oylar (2026-12)
+    payroll_self/{e}/{oy}      xodimning o'z hisobi (2026-12)
+    work_days/{kun}/{e}        kunlik ish hisobi
+    work_months/{oy}/{e}       oylik nusxa (2026-12)
+    cash_balance/              kassa + qo'ldagi pul (2026-12)
+    cash_moves/{id}            kassa jurnali, faqat qo'shiladi (2026-12)
+    alerts/{e}/{id}            "Mijoz qo'ng'iroq qildi" (2026-12)
 ```
+
+Batafsil: `docs/ARXITEKTURA.md` ("Maosh" va "ERP yangilanishi" bo'limlari).
 
 ## Xavfsizlik: nega custom token kerak
 

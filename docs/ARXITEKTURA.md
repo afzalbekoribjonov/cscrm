@@ -510,3 +510,58 @@ ayirilib, manfiy son chiqmasin.
 Hisobotdagi maosh — hisoblash usuli: davr kunlariga qat'iy oylikning
 ulushi (har kun — oyning 1/kunlar_soni, kelajak kunlarsiz) + shu
 kunlardagi ishbayi. Faqat ega ko'radi.
+
+## ERP yangilanishi: kassa, chiqim turkumlari, oy yopish (2026-12-09)
+
+Foydalanuvchi qarorlari: kassa **naqd va karta alohida + jami**; avans va
+oylik **kassadan chiqim**; oy oxirida qolgan oylik berilib **oy yopiladi**
+(kalendarda yashil, hisob muzlatiladi); qadoqlanmaydigan xizmat **faqat
+maoshda** hisobga olinadi (ish oqimi o'zgarmaydi).
+
+| Narsa | Qayerda | Izoh |
+|---|---|---|
+| Kassa qoldig'i | `cash_balance/kassa/{naqd,karta}` | Faqat ega o'qiydi va yozadi (tranzaksiya). Bosh sahifa va Kassa sahifasi BITTA jonli nusxadan (`CashCenter`) o'qiydi — tugun bir necha raqamdan iborat |
+| Qo'ldagi pul | `cash_balance/hand/{e}/{naqd,karta,name}` | Dastavchik mijozdan olgan pul. Xodim faqat O'ZINIKINI o'qiydi/yozadi. Boshqaruvchi "X SO'MNI QABUL QILISH" bosganda qo'ldan kassaga o'tadi; qabul qilinmasa keyingi kunlarga qo'shilib boradi |
+| Kassa jurnali | `cash_moves/{id}` | FAQAT qo'shiladi (`at`, `employeeId` indekslari). Turlari: `collect`, `accept`, `income`, `withdraw`, `expense`, `expense_back`, `salary`, `salary_back`. Xodim faqat o'z nomidan `collect` va qo'lidagi puldan (`source: hand`) chiqim yoza oladi |
+| Chiqim turkumlari | `expense_categories/{id}/{name,sort}` | Ega boshqaradi, hamma o'qiydi. Yozilmagan bo'lsa standart ro'yxat (`ExpenseCategory.defaults`). Turkumsiz eski chiqimlar va o'chirilgan turkumdagilar "Boshqa"da |
+| Chiqim manbai | `expenses/{id}/{categoryId,categoryName,source,method,employeeId,employeeName,cash}` | Ega — kassadan (naqd/karta); xodim — qo'lidagi naqd/karta yoki shaxsiy pulidan (kassaga tegmaydi). Tahrirlashda manba o'zgarmaydi; eski yozuvlar (`cash` yo'q) kassaga ta'sir qilmaydi |
+| Bonus / mukofot / jarima | `payroll_adjustments/{id}` | `kind`: `bonus`/`reward`/`fine`, `month` ("2026-12"). Faqat ega |
+| Oy yopish | `payroll_closed/{e}/{yyyy-mm}` | `accrued`, `paid`, `at`. Yopilgan oyda to'lov/tuzatish o'chirilmaydi; "Qayta ochish" mumkin |
+| Xodimning o'z hisobi | `payroll_self/{e}/{yyyy-mm}` | `advance`, `salary`, `bonus`, `reward`, `fine` — xodim "Faoliyatim"da faqat O'ZINIKINI o'qiydi (butun to'lovlar ro'yxati unga ochilmaydi) |
+| Oylik yig'indi | `work_months/{yyyymm}/{e}` | `work_days` ning oylik nusxasi: oy hisobi uchun ~30 ta kunlik yozuv o'rniga BITTA yozuv o'qiladi. Qoidalar joylangan oydan KEYINGI oydan ishonchli (`CashCenter.monthsFrom`); undan oldingi oylar kunlik yozuvlardan yig'iladi |
+| Xizmatlar bo'yicha ish | `work_days/.../{wp,pp,rp}/{productId}/{unit}/{n,q,s,p}` | Soni, hajmi, summasi, ishbayisi — "Ish jarayoni" va xodim qatorlari xizmat nomi bilan chiqadi |
+| Ishbayi sozlamasi | `payroll_rates/products/{p}/noPack`, `payroll_rates/pickupPct` | Qadoqlanmaydigan xizmat (qadoqlash narxi so'ralmaydi); dastavchikka olib kelish % (yetkazish % — `courierPct`). Dispetcher ulushi (qat'iy yoki %) TOPSHIRILGANDA hisoblanadi |
+| Dastavchik biriktirish | `orders/{id}/{courierId,courierName}` | Biriktirilmagan "Olib kelish" buyurtmasi HAMMA dastavchikka, biriktirilgani faqat o'sha dastavchikka ko'rinadi (faqat dastavchiklar uchun filtr; boshqaruvchi hammasini ko'radi) |
+| Tezkor ogohlantirish | `alerts/{e}/{id}` | "Mijoz qo'ng'iroq qildi": istalgan a'zo yaratadi, xodim faqat o'zinikini o'qiydi, `seenAt` qo'yadi va o'chiradi. Faqat ilova ichida (push yo'q) |
+| "Olib kelindi" | `orders` indeksi `pickedUpAt` | Bosh sahifadagi "Savdo jarayoni" boshqa davr uchun shu indeks bo'yicha so'raydi |
+
+### Qoidalar joylanmaguncha
+
+Eski qoidalar noma'lum kalitli BUTUN yozuvni rad etadi — yangi maydon
+bilan birga zarur hisob ham yo'qolardi. Shuning uchun yangi yozuvlarning
+barchasi `CashCenter.ready` ga bog'langan: ilova `cash_balance` ni
+o'qishga urinadi, `permission-denied` bo'lsa — qoidalar hali eski
+(15 daqiqadan keyin bir marta qayta tekshiradi). Holat qurilmada
+saqlanadi: internetsiz ochilganda ham oxirgi ma'lum qiymat ishlaydi.
+Ungacha ilova avvalgidek ishlaydi (kassa, bonus/jarima, oy yopish,
+turkumlarni boshqarish, olib kelish %, "Qadoqlanmaydi" yashirin).
+
+### Firebase'ni tejash
+
+* "Bugun" uchun bosh sahifa buyurtmalarni QAYTA so'ramaydi — qobiqdagi
+  jonli ro'yxatdan oladi; faqat kunlik ish hisobi (kichik tugun) o'qiladi.
+* Kassa — bitta kichik tugun, butun ilova uchun bitta tinglovchi.
+* Oy hisobi — `work_months` (1 yozuv), kunlik yozuvlar faqat oy ichidagi
+  "kunlar bo'yicha" ro'yxat uchun.
+* Xodim faqat o'z qo'lidagi pul, o'z hisobi va o'z ogohlantirishlarini
+  tinglaydi.
+
+### "O'zgarish tarixi"
+
+Buyurtma sahifasidagi "O'zgarish tarixi" bo'limi olib tashlandi
+(foydalanuvchi talabi). Lekin `order_history` YOZUVLARI qoldi: hisobotdagi
+"pul qaysi kuni olingan" (bo'lib topshirish) va yuvilgan/qadoqlangan
+hajm shu yozuvlarga tayanadi.
+
+Qoidalar va emulator sinovlari: `firebase/rules.mjs`,
+`firebase/test/rules.test.mjs`.

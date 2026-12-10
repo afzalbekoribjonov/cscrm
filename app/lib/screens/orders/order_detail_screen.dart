@@ -8,7 +8,6 @@ import '../../models/app_user.dart';
 import '../../models/business_policies.dart';
 import '../../models/item_status.dart';
 import '../../models/order.dart';
-import '../../models/order_history_entry.dart';
 import '../../models/order_item.dart';
 import '../../models/order_status.dart';
 import '../../models/product.dart';
@@ -29,16 +28,20 @@ import '../../utils/money.dart';
 import '../../utils/order_sections.dart';
 import '../../utils/phone.dart';
 import '../../utils/uz_dates.dart';
+import '../../widgets/call_alert_sheet.dart';
+import '../../widgets/courier_picker.dart';
 import '../../widgets/edit_order_sheet.dart';
 import '../../widgets/payment_dialog.dart';
 import '../../widgets/phone_link.dart';
 import '../../widgets/stage_visuals.dart';
+import '../../widgets/order_table.dart' show orderStatusVisual;
 import '../../widgets/stream_error_view.dart';
 import '../new_order/cart_line.dart';
 import '../new_order/product_picker_sheet.dart';
 import 'widgets/comment_bubble.dart';
 import 'widgets/edit_item_sheet.dart';
 import 'widgets/handover_sheet.dart';
+import 'widgets/order_info_sheet.dart';
 import 'widgets/order_item_tile.dart';
 import 'widgets/order_sheets.dart';
 
@@ -76,12 +79,6 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   late final _orderStream =
       widget.orderStream ?? _service.streamOrder(widget.orderId);
 
-  /// Tarix faqat KERAK BO'LGANDA yuklanadi — xizmatning "O'zgarishlar
-  /// tarixi" ochilganda. Buyurtma darajasidagi umumiy tarix kartasi
-  /// olib tashlangan (2026-11-20): kerakli ma'lumot xizmat tarixida.
-  final _history = ValueNotifier<List<OrderHistoryEntry>?>(null);
-  StreamSubscription<List<OrderHistoryEntry>>? _historySub;
-
   final _commentCtrl = TextEditingController();
   var _sendingComment = false;
   var _busy = false;
@@ -92,17 +89,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
 
   @override
   void dispose() {
-    _historySub?.cancel();
-    _history.dispose();
     _commentCtrl.dispose();
     super.dispose();
-  }
-
-  void _ensureHistory() {
-    _historySub ??= _service.streamOrderHistory(widget.orderId).listen(
-          (entries) => _history.value = entries,
-          onError: (Object _) => _history.value = const [],
-        );
   }
 
   // ------------------------------------------------------------ vakolatlar
@@ -316,25 +304,6 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
         ),
       );
 
-  Future<void> _openItemHistory(OrderItem item) {
-    _ensureHistory();
-    return showAppSheet<void>(
-      context,
-      (_) => ValueListenableBuilder<List<OrderHistoryEntry>?>(
-        valueListenable: _history,
-        builder: (context, entries, _) => entries == null
-            ? const SizedBox(
-                height: 200, child: Center(child: CircularProgressIndicator()))
-            : ItemHistorySheet(
-                title: item.productName,
-                entries: entries
-                    .where((h) => h.belongsToItem(item.key, item.productName))
-                    .toList(),
-              ),
-      ),
-    );
-  }
-
   Future<void> _saveGps(Order order) => _run(() async {
         final position = await LocationService().getCurrentLocation();
         await _service.savePickupLocation(
@@ -417,14 +386,68 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     );
   }
 
+  /// "Yo'lga chiqish": GPS saqlangan bo'lsa — aniq nuqtaga, aks holda
+  /// manzil matni bo'yicha.
   Future<void> _openDirections(Order order) async {
     try {
-      await LocationService()
-          .openDirections(order.pickupLat!, order.pickupLng!);
+      if (order.hasPickupLocation) {
+        await LocationService()
+            .openDirections(order.pickupLat!, order.pickupLng!);
+      } else if (order.address.trim().isNotEmpty) {
+        await LocationService().openAddress(order.address.trim());
+      } else {
+        showResult(context, 'Manzil kiritilmagan — avval manzilni yozing.',
+            error: true);
+      }
     } on LocationFailure catch (e) {
       if (mounted) showResult(context, e.message, error: true);
     }
   }
+
+  bool _canRoute(Order o) =>
+      o.hasPickupLocation || o.address.trim().isNotEmpty;
+
+  /// Dastavchik biriktirish huquqi: boshqaruvchi va dispetcher.
+  bool get _canAssign =>
+      _user.isManager || _user.access.has(WorkSection.yangi);
+
+  /// Mijoz qo'ng'irog'i haqida xabar yuborish huquqi.
+  bool get _canAlert =>
+      _user.isManager || _user.access.has(WorkSection.yangi);
+
+  Future<void> _assign(Order order) async {
+    final choice = await pickCourier(context, currentId: order.courierId);
+    if (choice == null || !mounted) return;
+    await _run(
+      () => _service.assignCourier(
+        order: order,
+        courierId: choice.id,
+        courierName: choice.name,
+        byEmployeeId: _user.id,
+      ),
+      done: choice.isNone
+          ? 'Biriktirish olib tashlandi'
+          : '${choice.name} biriktirildi',
+    );
+  }
+
+  /// Dastavchik o'zini biriktiradi ("Men olaman") yoki bo'shatadi.
+  Future<void> _takeSelf(Order order, {required bool take}) => _run(
+        () => _service.assignCourier(
+          order: order,
+          courierId: take ? _user.id : '',
+          courierName: take ? _user.name : '',
+          byEmployeeId: _user.id,
+        ),
+        done: take
+            ? 'Buyurtma sizga biriktirildi'
+            : 'Buyurtma boshqa dastavchiklarga ham ko\'rinadi',
+      );
+
+  void _openSheetInfo(Order order) => showAppSheet<void>(
+        context,
+        (_) => OrderInfoSheet(order: order, canSeePhone: _canSeePhone),
+      );
 
   Future<void> _call(Order order) async {
     final digits = digitsOnly(order.customerPhone);
@@ -468,8 +491,28 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     showActionMenu(
       context,
       title: order.code,
+      fullPage: true,
       groups: [
         MenuGroup(actions: [
+          if (_canAlert && !order.status.isClosed)
+            MenuAction(
+              icon: Icons.campaign_rounded,
+              label: 'Mijoz qo\'ng\'iroq qildi',
+              subtitle: 'Mas\'ul xodimlarga xabar yuborish',
+              tone: StageTone.danger,
+              onTap: () =>
+                  showCallAlertSheet(context, order: order, user: _user),
+            ),
+          if (_canAssign && _isCourierStage(order))
+            MenuAction(
+              icon: Icons.moped_rounded,
+              label: 'Dastavchik biriktirish',
+              subtitle: order.hasCourier
+                  ? 'Hozir: ${order.courierName}'
+                  : 'Biriktirilmagan — hammaga ko\'rinadi',
+              tone: StageTone.pickup,
+              onTap: () => _assign(order),
+            ),
           if (_canEditDetails(order))
             MenuAction(
               icon: Icons.edit_outlined,
@@ -486,11 +529,13 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
               tone: StageTone.success,
               onTap: () => _call(order),
             ),
-          if (order.hasPickupLocation)
+          if (_canRoute(order))
             MenuAction(
               icon: Icons.near_me_outlined,
               label: 'Xaritada yo\'l',
-              subtitle: 'Mijoz manziliga yo\'nalish',
+              subtitle: order.hasPickupLocation
+                  ? 'GPS nuqtasiga yo\'nalish'
+                  : 'Manzil bo\'yicha yo\'nalish',
               tone: StageTone.info,
               onTap: () => _openDirections(order),
             ),
@@ -546,9 +591,18 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     );
   }
 
+  bool _isCourierStage(Order o) {
+    final place = placeOf(o, _policies, DateTime.now());
+    return place == OrderPlace.pickup ||
+        place == OrderPlace.almostReady ||
+        place == OrderPlace.ready ||
+        place == OrderPlace.warehouse;
+  }
+
   Widget _buildBody(BuildContext context, Order order) {
     final theme = Theme.of(context);
     final place = placeOf(order, _policies, DateTime.now());
+    final status = orderStatusVisual(order, place, section: widget.section);
     final perms = _itemPermissions(order);
     final section = widget.section;
     final mine = [
@@ -563,28 +617,57 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
         .where((i) => i.status.awaitsWash && !i.isHanded)
         .where((i) => !(_policies.measureBeforeWash && !i.hasNumericMeasure))
         .toList();
-    final bottom = MediaQuery.of(context).padding.bottom;
     final canManage = _canManage(order);
+    final bar = _bottomBar(order, place);
+    final courierStage = _isCourierStage(order);
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(order.code),
+        titleSpacing: 4,
+        title: Align(
+          alignment: Alignment.centerLeft,
+          child: TonePill(
+            label: status.label,
+            tone: status.tone,
+            icon: status.icon,
+          ),
+        ),
         actions: [
+          IconButton(
+            tooltip: t('Buyurtma varoqchasi'),
+            onPressed: () => _openSheetInfo(order),
+            icon: const Icon(Icons.receipt_long_outlined),
+          ),
           MoreButton(onPressed: () => _openMenu(order)),
           const SizedBox(width: 4),
         ],
       ),
+      bottomNavigationBar: bar,
       body: AbsorbPointer(
         absorbing: _busy,
         child: Stack(
           children: [
             ListView(
-              padding:
-                  EdgeInsets.fromLTRB(Gap.page, 4, Gap.page, 32 + bottom),
+              padding: EdgeInsets.fromLTRB(Gap.page, 4, Gap.page,
+                  bar == null ? 32 + MediaQuery.paddingOf(context).bottom : 24),
               children: [
-                _HeaderCard(
-                    order: order, place: place, canSeePhone: _canSeePhone),
-                ..._actionPanel(order, place),
+                _HeaderCard(order: order, canSeePhone: _canSeePhone),
+                if (_recentCall(order)) ...[
+                  const SizedBox(height: 10),
+                  _CallStrip(call: order.lastCall!),
+                ],
+                if (courierStage) ...[
+                  const SizedBox(height: 10),
+                  _CourierRow(
+                    order: order,
+                    me: _user.id,
+                    canAssign: _canAssign,
+                    canTake: _canTransportHere,
+                    onAssign: () => _assign(order),
+                    onTake: () => _takeSelf(order, take: true),
+                    onRelease: () => _takeSelf(order, take: false),
+                  ),
+                ],
                 const SizedBox(height: 20),
                 SectionHeader(
                   title: section == null || section == WorkSection.yangi
@@ -594,14 +677,12 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                       ? null
                       : '${mine.length} ta xizmat'
                           '${order.items.length != mine.length ? ' · jami ${order.items.length}' : ''}',
-                  actionLabel: canManage ? 'Qo\'shish' : null,
-                  onAction: canManage ? () => _addProducts(order) : null,
                 ),
                 if (perms.wash && awaitingWash.length >= 2) ...[
                   FilledButton.icon(
                     style: FilledButton.styleFrom(
                       backgroundColor: StageTone.washing.fill,
-                      minimumSize: const Size.fromHeight(48),
+                      minimumSize: const Size.fromHeight(50),
                     ),
                     onPressed: () => _startWash(order, awaitingWash),
                     icon: const Icon(Icons.local_laundry_service_rounded),
@@ -619,11 +700,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                         const SizedBox(width: 12),
                         Expanded(
                           child: Text(
-                            canManage
-                                ? 'Xizmat hali qo\'shilmagan. "Qo\'shish" '
-                                    'orqali qo\'shing.'
-                                : 'Xizmat hali qo\'shilmagan.',
-                            style: theme.textTheme.bodyMedium,
+                            'Xizmat hali qo\'shilmagan.',
+                            style: theme.textTheme.bodyLarge,
                           ),
                         ),
                       ],
@@ -634,7 +712,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                     child: Text(
                       'Bu bo\'limda hozir ish yo\'q — xizmatlar boshqa '
                       'bo\'limlarda.',
-                      style: theme.textTheme.bodyMedium
+                      style: theme.textTheme.bodyLarge
                           ?.copyWith(color: context.colorTextSecondary),
                     ),
                   ),
@@ -650,9 +728,13 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                     onMeasure: () => _measure(order, item),
                     onDelete: () => _deleteItem(order, item),
                     onComments: () => _openComments(item),
-                    onHistory: () => _openItemHistory(item),
                   ),
                   const SizedBox(height: 10),
+                ],
+                if (canManage) ...[
+                  const SizedBox(height: 2),
+                  _AddServiceButton(onPressed: () => _addProducts(order)),
+                  const SizedBox(height: 12),
                 ],
                 if (others.isNotEmpty) _OtherSectionsCard(items: others),
                 const SizedBox(height: 18),
@@ -678,235 +760,243 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     );
   }
 
-  /// Buyurtma darajasidagi amallar: qabul qilish, topshirish, bo'lib
-  /// topshirish. Faqat tegishli bo'limdan ochilganda.
-  List<Widget> _actionPanel(Order order, OrderPlace place) {
-    final out = <Widget>[];
-    if (!_canTransportHere) return out;
+  bool _recentCall(Order o) {
+    final c = o.lastCall;
+    if (c == null || o.status.isClosed) return false;
+    return DateTime.now().millisecondsSinceEpoch - c.at <
+        const Duration(hours: 24).inMilliseconds;
+  }
+
+  /// Pastda doim ko'rinadigan amallar paneli (foydalanuvchi talabi,
+  /// 2026-12-09): "GPS saqlash | Qabul qilindi" va "Yo'lga chiqish |
+  /// Topshirish" — yonma-yon, eng pastda. Faqat tegishli bo'limdan.
+  Widget? _bottomBar(Order order, OrderPlace place) {
+    if (!_canTransportHere || order.status.isClosed) return null;
 
     if (order.status == OrderStatus.olibKelish) {
       final gpsMissing =
           _policies.pickupGpsRequired && !order.hasPickupLocation;
-      out.add(_ActionCard(
-        tone: StageTone.pickup,
-        icon: Icons.moped_rounded,
-        title: 'Mijozdan olib kelish',
-        message: order.hasPickupLocation
-            ? 'Manzil GPS orqali saqlangan.'
+      return _ActionBar(
+        note: order.hasPickupLocation
+            ? 'Manzil GPS orqali saqlangan'
             : gpsMissing
-                ? 'Qabul qilishdan oldin GPS manzilni saqlang.'
-                : 'Mijoz manzilida GPS manzilni saqlab qo\'ying — keyin '
-                    'topshirishda yo\'l ko\'rsatiladi.',
-        children: [
-          if (!order.hasPickupLocation)
-            OutlinedButton.icon(
-              onPressed: () => _saveGps(order),
-              icon: const Icon(Icons.my_location_rounded),
-              label: const Text('GPS saqlash'),
-            ),
-          FilledButton.icon(
-            onPressed: gpsMissing ? null : () => _acceptPickup(order),
-            icon: const Icon(Icons.move_to_inbox_rounded),
-            label: const Text('Qabul qilindi'),
-          ),
-        ],
-      ));
+                ? 'Qabul qilishdan oldin GPS manzilni saqlang'
+                : 'Mijoz manzilida GPS saqlab qo\'ying',
+        noteTone: gpsMissing ? StageTone.warning : StageTone.neutral,
+        secondary: OutlinedButton.icon(
+          onPressed: () => _saveGps(order),
+          icon: Icon(order.hasPickupLocation
+              ? Icons.check_circle_rounded
+              : Icons.my_location_rounded),
+          label: Text(
+              order.hasPickupLocation ? 'GPS yangilash' : 'GPS saqlash'),
+        ),
+        primary: FilledButton.icon(
+          onPressed: gpsMissing ? null : () => _acceptPickup(order),
+          icon: const Icon(Icons.move_to_inbox_rounded),
+          label: const Text('Qabul qilindi'),
+        ),
+      );
     }
 
+    final due = order.prepaidAmount > 0
+        ? 'Qolgan to\'lov: ${formatSom(order.remainingDue)}'
+        : order.totalPrice > 0
+            ? 'To\'lov: ${formatSom(order.totalPrice)}'
+            : 'Mijozga topshirish kutilmoqda';
+    final route = OutlinedButton.icon(
+      onPressed: _canRoute(order) ? () => _openDirections(order) : null,
+      icon: const Icon(Icons.near_me_rounded),
+      label: const Text('Yo\'lga chiqish'),
+    );
+
     if (place == OrderPlace.ready || place == OrderPlace.warehouse) {
-      final warehouse = place == OrderPlace.warehouse;
-      out.add(_ActionCard(
-        tone: warehouse ? StageTone.warehouse : StageTone.ready,
-        icon: warehouse ? Icons.warehouse_rounded : Icons.check_circle_rounded,
-        title: warehouse ? 'Omborda turibdi' : 'Barcha xizmatlar tayyor',
-        message: order.prepaidAmount > 0
-            ? 'Qolgan to\'lov: ${formatSom(order.remainingDue)}'
-            : order.totalPrice > 0
-                ? 'To\'lov: ${formatSom(order.totalPrice)}'
-                : 'Mijozga topshirish kutilmoqda.',
-        children: [
-          if (order.hasPickupLocation)
-            OutlinedButton.icon(
-              onPressed: () => _openDirections(order),
-              icon: const Icon(Icons.near_me_outlined),
-              label: const Text('Yo\'lga chiqish'),
-            ),
-          FilledButton.icon(
-            onPressed: () => _deliver(order),
-            icon: const Icon(Icons.task_alt_rounded),
-            label: const Text('Topshirish'),
-          ),
-        ],
-      ));
+      return _ActionBar(
+        note: due,
+        noteTone: place == OrderPlace.warehouse
+            ? StageTone.warehouse
+            : StageTone.ready,
+        secondary: route,
+        primary: FilledButton.icon(
+          onPressed: () => _deliver(order),
+          icon: const Icon(Icons.task_alt_rounded),
+          label: const Text('Topshirish'),
+        ),
+      );
     }
 
     if (place == OrderPlace.almostReady && _policies.partialHandoverEnabled) {
       final ready = order.readyToHandItems.length;
       final rest = order.unhandedItems.length - ready;
-      out.add(_ActionCard(
-        tone: StageTone.almost,
-        icon: Icons.timelapse_rounded,
-        title: '$ready ta xizmat tayyor',
-        message: 'Qolgan $rest ta xizmat hali sexda. Tayyorlarini hozir '
-            'topshirish mumkin.',
-        children: [
-          FilledButton.icon(
-            style:
-                FilledButton.styleFrom(backgroundColor: StageTone.almost.fill),
-            onPressed: () => _handOver(order),
-            icon: const Icon(Icons.call_split_rounded),
-            label: const Text('Bo\'lib topshirish'),
-          ),
-        ],
-      ));
+      return _ActionBar(
+        note: '$ready ta tayyor · $rest ta hali sexda',
+        noteTone: StageTone.almost,
+        secondary: route,
+        primary: FilledButton.icon(
+          style:
+              FilledButton.styleFrom(backgroundColor: StageTone.almost.fill),
+          onPressed: () => _handOver(order),
+          icon: const Icon(Icons.call_split_rounded),
+          label: const Text('Bo\'lib topshirish'),
+        ),
+      );
     }
-
-    return [
-      for (final w in out) ...[const SizedBox(height: 12), w],
-    ];
+    return null;
   }
 }
 
 // ---------------------------------------------------------------------------
 
 class _HeaderCard extends StatelessWidget {
-  const _HeaderCard({
-    required this.order,
-    required this.place,
-    required this.canSeePhone,
-  });
+  const _HeaderCard({required this.order, required this.canSeePhone});
 
   final Order order;
-  final OrderPlace place;
   final bool canSeePhone;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final visual = placeVisual(place);
     final badge = deadlineBadge(order);
-    final created = UzDates.fromMillis(order.createdAt);
+    final deadline = order.deadline;
 
     return AppCard(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: Text(
-                  order.customerName.isEmpty ? 'Mijoz' : order.customerName,
-                  style: theme.textTheme.headlineSmall,
-                ),
-              ),
-              const SizedBox(width: 8),
-              TonePill(label: visual.label, tone: visual.tone, icon: visual.icon),
-            ],
-          ),
-          const SizedBox(height: 6),
-          PhoneLink(
-            phone: order.customerPhone,
-            masked: !canSeePhone,
-            iconSize: 16,
-            style: theme.textTheme.bodyMedium,
-          ),
-          if (order.address.isNotEmpty) ...[
-            const SizedBox(height: 4),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(Icons.place_outlined,
-                    size: 17, color: context.colorTextSecondary),
-                const SizedBox(width: 6),
-                Expanded(
-                  child:
-                      Text(order.address, style: theme.textTheme.bodyMedium),
-                ),
-                if (order.hasPickupLocation)
-                  const Padding(
-                    padding: EdgeInsets.only(left: 6),
-                    child: TonePill(
-                      label: 'GPS',
-                      tone: StageTone.success,
-                      icon: Icons.my_location_rounded,
-                      dense: true,
+              // Buyurtma raqami — katta, chap tepada.
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 120),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.topLeft,
+                  child: Text(
+                    '${order.id}',
+                    style: theme.textTheme.displaySmall?.copyWith(
+                      fontSize: 34,
+                      fontWeight: FontWeight.w800,
+                      height: 1.0,
+                      color: context.colorPrimaryInk,
+                      fontFeatures: AppFonts.tabular,
                     ),
                   ),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      order.customerName.isEmpty ? 'Mijoz' : order.customerName,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleLarge
+                          ?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 3),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Icon(Icons.place_outlined,
+                              size: 17,
+                              color: order.address.isEmpty
+                                  ? context.colorTextTertiary
+                                  : context.colorTextSecondary),
+                        ),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            order.address.isEmpty
+                                ? 'Manzil kiritilmagan'
+                                : order.address,
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodyLarge?.copyWith(
+                              color: order.address.isEmpty
+                                  ? context.colorTextTertiary
+                                  : context.colorTextSecondary,
+                            ),
+                          ),
+                        ),
+                        if (order.hasPickupLocation)
+                          const Padding(
+                            padding: EdgeInsets.only(left: 6),
+                            child: TonePill(
+                              label: 'GPS',
+                              tone: StageTone.success,
+                              icon: Icons.my_location_rounded,
+                              dense: true,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Divider(height: 1, color: context.colorBorder),
+          const SizedBox(height: 10),
+          // Joy yetmasa muddat yorlig'i keyingi qatorga o'tadi — kesilmaydi
+          // ("13-dekabr · 3 kun qoldi" to'liq ko'rinadi).
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              PhoneLink(
+                phone: order.customerPhone,
+                masked: !canSeePhone,
+                iconSize: 19,
+                style: theme.textTheme.bodyLarge,
+              ),
+              TonePill(
+                label: deadline == null
+                    ? 'Muddat yo\'q'
+                    : '${UzDates.date(UzDates.fromMillis(deadline))}'
+                        '${badge == null ? '' : ' · ${badge.label}'}',
+                tone: badge?.tone ?? StageTone.neutral,
+                icon: Icons.event_rounded,
+              ),
+            ],
+          ),
+          if (order.totalPrice > 0) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Text(
+                  'Jami',
+                  style: theme.textTheme.bodyLarge
+                      ?.copyWith(color: context.colorTextSecondary),
+                ),
+                const Spacer(),
+                if (order.prepaidAmount > 0 && !order.status.isClosed) ...[
+                  Text(
+                    'oldindan ${formatSom(order.prepaidAmount)}',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: StageTone.success.ink(context),
+                      fontFeatures: AppFonts.tabular,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                ],
+                Text(
+                  formatSom(order.totalPrice),
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: AppFonts.tabular,
+                  ),
+                ),
               ],
             ),
-          ],
-          const SizedBox(height: 10),
-          Divider(height: 1, color: context.colorBorder),
-          const SizedBox(height: 6),
-          InfoRow(
-            icon: Icons.event_outlined,
-            label: 'Topshirish muddati',
-            value: order.deadline == null
-                ? 'Belgilanmagan'
-                : '${UzDates.date(UzDates.fromMillis(order.deadline!))}'
-                    '${badge != null ? ' · ${badge.label}' : ''}',
-            valueColor: badge?.tone.ink(context),
-          ),
-          InfoRow(
-            icon: Icons.person_outline_rounded,
-            label: 'Qabul qildi',
-            value:
-                '${order.createdByName.isEmpty ? '—' : order.createdByName} · '
-                '${UzDates.dateTime(created)}',
-          ),
-          if (order.pickedUpAt != null)
-            InfoRow(
-              icon: Icons.move_to_inbox_outlined,
-              label: 'Olib kelindi',
-              value: UzDates.dateTime(UzDates.fromMillis(order.pickedUpAt!)),
-            ),
-          if (order.readyAt != null)
-            InfoRow(
-              icon: Icons.check_circle_outline_rounded,
-              label: 'Tayyor bo\'ldi',
-              value: UzDates.dateTime(UzDates.fromMillis(order.readyAt!)),
-            ),
-          if (order.deliveredAt != null)
-            InfoRow(
-              icon: Icons.task_alt_rounded,
-              label: 'Topshirildi',
-              value:
-                  '${UzDates.dateTime(UzDates.fromMillis(order.deliveredAt!))}'
-                  '${order.delivered!.name.isNotEmpty ? ' · ${order.delivered!.name}' : ''}',
-            ),
-          if (order.totalPrice > 0 || order.status.isClosed) ...[
-            const SizedBox(height: 6),
-            Divider(height: 1, color: context.colorBorder),
-            const SizedBox(height: 6),
-            InfoRow(
-              label: 'Jami',
-              value: formatSom(order.totalPrice),
-              emphasize: true,
-            ),
-            if (order.prepaidAmount > 0 && !order.status.isClosed)
-              InfoRow(
-                label: 'Oldindan to\'langan',
-                value: formatSom(order.prepaidAmount),
-                valueColor: StageTone.success.ink(context),
-              ),
-            if (order.status.isClosed) ...[
-              InfoRow(
-                label:
-                    'To\'langan${order.paymentMethod != null ? ' (${order.paymentMethod})' : ''}',
-                value: formatSom(order.paymentAmount ?? 0),
-                valueColor: StageTone.success.ink(context),
-              ),
-              if (order.debtAmount > 0)
-                InfoRow(
-                  label: 'Qarz',
-                  value: formatSom(order.debtAmount),
-                  valueColor: StageTone.danger.ink(context),
-                ),
-              if (order.discountAmount > 0)
-                InfoRow(label: 'Skidka', value: formatSom(order.discountAmount)),
-            ],
           ],
         ],
       ),
@@ -914,56 +1004,210 @@ class _HeaderCard extends StatelessWidget {
   }
 }
 
-class _ActionCard extends StatelessWidget {
-  const _ActionCard({
-    required this.tone,
-    required this.icon,
-    required this.title,
-    required this.message,
-    required this.children,
+/// "Mijoz qo'ng'iroq qildi" belgisi (oxirgi 24 soat).
+class _CallStrip extends StatelessWidget {
+  const _CallStrip({required this.call});
+
+  final CustomerCall call;
+
+  @override
+  Widget build(BuildContext context) {
+    const tone = StageTone.danger;
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+      decoration: BoxDecoration(
+        color: tone.soft(context),
+        borderRadius: BorderRadius.circular(Radii.md),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.phone_callback_rounded, color: tone.ink(context)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Mijoz qo\'ng\'iroq qildi · '
+                  '${UzDates.dateTime(UzDates.fromMillis(call.at))}',
+                  style: theme.textTheme.titleSmall
+                      ?.copyWith(color: tone.ink(context)),
+                ),
+                if (call.note.isNotEmpty)
+                  Text(
+                    '"${call.note}"',
+                    style: theme.textTheme.bodyMedium
+                        ?.copyWith(color: tone.ink(context)),
+                  ),
+                if (call.byName.isNotEmpty)
+                  Text(
+                    call.byName,
+                    style: theme.textTheme.bodySmall,
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Biriktirilgan dastavchik va uni o'zgartirish.
+class _CourierRow extends StatelessWidget {
+  const _CourierRow({
+    required this.order,
+    required this.me,
+    required this.canAssign,
+    required this.canTake,
+    required this.onAssign,
+    required this.onTake,
+    required this.onRelease,
   });
 
-  final StageTone tone;
-  final IconData icon;
-  final String title;
-  final String message;
-  final List<Widget> children;
+  final Order order;
+  final String me;
+  final bool canAssign;
+  final bool canTake;
+  final VoidCallback onAssign;
+  final VoidCallback onTake;
+  final VoidCallback onRelease;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final assigned = order.hasCourier;
+    final mine = order.courierId == me;
+    final tone = assigned ? StageTone.pickup : StageTone.neutral;
+
+    Widget? action;
+    if (canAssign) {
+      action = TextButton(
+        onPressed: onAssign,
+        child: Text(assigned ? 'O\'zgartirish' : 'Biriktirish'),
+      );
+    } else if (canTake && !assigned) {
+      action = FilledButton.tonal(
+        onPressed: onTake,
+        child: const Text('Men olaman'),
+      );
+    } else if (canTake && mine) {
+      action = TextButton(
+        onPressed: onRelease,
+        child: const Text('Bo\'shatish'),
+      );
+    }
+
     return AppCard(
-      color: tone.soft(context),
-      borderColor: tone.fill.withValues(alpha: 0.35),
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+      child: Row(
+        children: [
+          IconTile(icon: Icons.moped_rounded, tone: tone, size: 40, radius: 12),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Dastavchik', style: theme.textTheme.bodySmall),
+                Text(
+                  !assigned
+                      ? 'Biriktirilmagan'
+                      : mine
+                          ? '${order.courierName} (siz)'
+                          : order.courierName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: assigned ? null : context.colorTextSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (action != null) action,
+        ],
+      ),
+    );
+  }
+}
+
+/// Ko'zga yaqqol ko'rinadigan "Xizmat qo'shish" tugmasi.
+class _AddServiceButton extends StatelessWidget {
+  const _AddServiceButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return OutlinedButton.icon(
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size.fromHeight(54),
+        side: BorderSide(color: context.colorPrimaryInk, width: 1.4),
+        foregroundColor: context.colorPrimaryInk,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(Radii.md),
+        ),
+      ),
+      onPressed: onPressed,
+      icon: const Icon(Icons.add_circle_outline_rounded, size: 24),
+      label: const Text('Xizmat qo\'shish'),
+    );
+  }
+}
+
+/// Pastdagi amallar paneli: qisqa izoh va ikki tugma yonma-yon.
+class _ActionBar extends StatelessWidget {
+  const _ActionBar({
+    required this.note,
+    required this.noteTone,
+    required this.secondary,
+    required this.primary,
+  });
+
+  final String note;
+  final StageTone noteTone;
+  final Widget secondary;
+  final Widget primary;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+          Gap.page, 10, Gap.page, 12 + MediaQuery.paddingOf(context).bottom),
+      decoration: BoxDecoration(
+        color: context.colorSurface,
+        border: Border(top: BorderSide(color: context.colorBorder)),
+      ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Text(
+            note,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: noteTone == StageTone.neutral
+                  ? context.colorTextSecondary
+                  : noteTone.ink(context),
+              fontWeight: FontWeight.w600,
+              fontFeatures: AppFonts.tabular,
+            ),
+          ),
+          const SizedBox(height: 10),
           Row(
             children: [
-              Icon(icon, color: tone.ink(context)),
+              Expanded(
+                child: SizedBox(height: 52, child: secondary),
+              ),
               const SizedBox(width: 10),
               Expanded(
-                child: Text(
-                  title,
-                  style: theme.textTheme.titleSmall
-                      ?.copyWith(color: tone.ink(context)),
-                ),
+                child: SizedBox(height: 52, child: primary),
               ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Padding(
-            padding: const EdgeInsets.only(left: 34),
-            child: Text(message, style: theme.textTheme.bodySmall),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              for (var i = 0; i < children.length; i++) ...[
-                if (i > 0) const SizedBox(width: 8),
-                Expanded(child: children[i]),
-              ],
             ],
           ),
         ],

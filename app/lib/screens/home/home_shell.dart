@@ -1,12 +1,15 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 
+import '../../l10n/text.dart';
 import '../../models/app_user.dart';
 import '../../models/employee.dart';
 import '../../models/order.dart';
 import '../../models/work_section.dart';
+import '../../services/alert_center.dart';
 import '../../services/auth_service.dart';
+import '../../services/cash_center.dart';
 import '../../services/employee_service.dart';
 import '../../services/live_sections.dart';
 import '../../services/message_center.dart';
@@ -17,32 +20,38 @@ import '../../services/policy_service.dart';
 import '../../services/push_service.dart';
 import '../../services/session_service.dart';
 import '../../services/sound_service.dart';
+import '../../services/staff_directory.dart';
 import '../../services/warning_center.dart';
+import '../../theme/app_colors.dart';
 import '../../ui/app_nav_bar.dart';
 import '../../ui/sheets.dart';
 import '../../utils/date_utils.dart';
 import '../../utils/offline_write.dart';
 import '../../utils/order_change_detector.dart';
 import '../../utils/order_sections.dart';
+import '../../utils/uz_dates.dart';
 import '../../widgets/offline_banner.dart';
 import '../../widgets/stream_error_view.dart';
 import '../../widgets/subscription_banner.dart';
+import '../activity/my_work_screen.dart';
 import '../auth/login_screen.dart';
-import '../dashboard/dashboard_screen.dart';
 import '../delivery/yetgazma_screen.dart';
 import '../new_order/today_orders_screen.dart';
+import '../orders/order_detail_screen.dart';
 import '../packaging/packaging_screen.dart';
 import '../wash/wash_screen.dart';
 import '../warehouse/warehouse_screen.dart';
+import 'manager_home_screen.dart';
 
 /// Ilova qobig'i: pastki menyu va bo'limlar.
 ///
 ///  * Boshqaruvchida birinchi bo'lim — **Asosiy** (biznesning to'liq
-///    holati). Ilova har ochilganda shu sahifadan boshlanadi.
-///  * Xodimda — ish bo'limlari; ilova u vakolatli BIRINCHI bo'limda
-///    ochiladi. Vakolati yo'q bo'lim menyuda qulf belgisi bilan turadi va
-///    ichida "Sizda vakolat mavjud emas" ko'rinadi.
+///    holati, kassa va xodimlar).
+///  * Xodimda birinchi bo'lim — **Faoliyatim** (bugungi ishi va
+///    hisoblangan ish haqi); ilova shu sahifada ochiladi. Vakolati YO'Q
+///    bo'limlar menyuda umuman ko'rinmaydi (2026-12-09).
 ///  * "Omborxona" — "⋮" menyuda (qoidalarda o'chirilgan bo'lsa — yo'q).
+///  * Dastavchikda biriktirilgan buyurtmalar faqat o'ziga ko'rinadi.
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key, required this.session});
 
@@ -51,6 +60,10 @@ class HomeShell extends StatefulWidget {
   @override
   State<HomeShell> createState() => _HomeShellState();
 }
+
+/// Pastki menyudagi bo'lim kaliti.
+const _kHome = 'home';
+const _kMine = 'mine';
 
 class _HomeShellState extends State<HomeShell> {
   OrderService _orderService = OrderService();
@@ -73,14 +86,20 @@ class _HomeShellState extends State<HomeShell> {
   Object? _ordersError;
   var _loaded = false;
 
-  /// Tanlangan bo'lim (dashboard uchun `null`).
-  WorkSection? _current;
-  var _initialPicked = false;
+  /// Tanlangan bo'lim kaliti: [_kHome], [_kMine] yoki bo'lim kaliti.
+  String? _current;
 
   late final _changeDetector =
       OrderChangeDetector(currentActorId: widget.session.actorId);
 
   bool get _isManager => _user.isManager;
+
+  /// Faqat dastavchik (dispetcher emas) — biriktirilgan buyurtmalar
+  /// faqat o'ziga ko'rinadi.
+  bool get _courierOnly =>
+      !_isManager &&
+      _user.access.has(WorkSection.yetgazma) &&
+      !_user.access.has(WorkSection.yangi);
 
   @override
   void initState() {
@@ -97,6 +116,16 @@ class _HomeShellState extends State<HomeShell> {
     final employeeId = widget.session.employeeId;
     if (employeeId != null && employeeId.isNotEmpty) {
       WarningCenter.instance.start(employeeId);
+    }
+    // Kassa va qo'ldagi pul (bitta kichik tugun), "mijoz qo'ng'iroq
+    // qildi" xabarlari.
+    unawaited(CashCenter.instance.start(
+      actorId: widget.session.actorId,
+      isOwner: widget.session.isOwner,
+    ));
+    AlertCenter.instance.start(widget.session.actorId);
+    if (_isManager || _user.access.has(WorkSection.yangi)) {
+      StaffDirectory.instance.ensure();
     }
     _listenToOrders();
     _listenToEmployee();
@@ -121,8 +150,8 @@ class _HomeShellState extends State<HomeShell> {
   void _listenToOrders() {
     _ordersSub?.cancel();
     // Boshqaruvchiga bugun topshirilganlar ham kerak (bosh sahifadagi
-    // bugungi tushum). Xodimga — faqat faol buyurtmalar: ortiqcha so'rov
-    // yo'q.
+    // bugungi ko'rsatkichlar). Xodimga — faqat faol buyurtmalar: ortiqcha
+    // so'rov yo'q.
     final stream = _isManager
         ? _orderService.streamOperational()
         : _orderService.streamActiveOrders();
@@ -150,11 +179,12 @@ class _HomeShellState extends State<HomeShell> {
     final now = DateTime.now();
     final dayStart = startOfDay(now).millisecondsSinceEpoch;
     setState(() {
-      _sections = OrderSections.from(
+      final all = OrderSections.from(
         _orders,
         policies: PolicyCenter.instance.value,
         now: now,
       );
+      _sections = _courierOnly ? all.visibleToCourier(_user.id) : all;
       _todaysOrders = _orders.where((o) => o.createdAt >= dayStart).toList();
     });
     // "⋮" menyudan ochiladigan sahifalar (Omborxona) ham jonli bo'lsin.
@@ -193,6 +223,7 @@ class _HomeShellState extends State<HomeShell> {
             access.permissionKeys.join(',') !=
                 _user.access.permissionKeys.join(',')) {
           setState(() => _user = _user.withAccess(access));
+          _recompute();
           await SessionService().save(Session.employee(
             tenantId: widget.session.tenantId!,
             tenantName: widget.session.tenantName ?? '',
@@ -213,6 +244,9 @@ class _HomeShellState extends State<HomeShell> {
     await PolicyCenter.instance.stop();
     await PayrollCenter.instance.stop();
     await WarningCenter.instance.stop();
+    await CashCenter.instance.stop();
+    await AlertCenter.instance.stop();
+    await StaffDirectory.instance.stop();
     if (!mounted) return;
     showResult(context, reason, error: true);
     Navigator.of(context).pushAndRemoveUntil(
@@ -238,6 +272,14 @@ class _HomeShellState extends State<HomeShell> {
     WorkSection.yetgazma,
   ];
 
+  /// Ko'rinadigan bo'limlar: boshqaruvchida hammasi, xodimda — faqat
+  /// vakolatlilari (vakolatsiz bo'lim nomi ham ko'rinmaydi).
+  List<String> get _tabs => [
+        _isManager ? _kHome : _kMine,
+        for (final s in _tabSections)
+          if (_isManager || _user.access.has(s)) s.key,
+      ];
+
   int _badgeFor(WorkSection s) => switch (s) {
         WorkSection.yangi => 0,
         WorkSection.yuvish => _sections.wash.length,
@@ -246,18 +288,59 @@ class _HomeShellState extends State<HomeShell> {
         WorkSection.ombor => _sections.warehouse.length,
       };
 
-  Widget _screenFor(WorkSection s) => switch (s) {
-        WorkSection.yangi => TodayOrdersScreen(
-            sections: _sections,
-            user: _user,
-            todaysOrders: _todaysOrders,
-          ),
-        WorkSection.yuvish => WashScreen(sections: _sections, user: _user),
-        WorkSection.qadoqlash =>
-          PackagingScreen(sections: _sections, user: _user),
-        WorkSection.yetgazma => YetgazmaScreen(sections: _sections, user: _user),
-        WorkSection.ombor => WarehouseScreen(sections: _sections, user: _user),
-      };
+  Widget _screenFor(String key) {
+    if (key == _kHome) {
+      return ManagerHomeScreen(
+        user: _user,
+        sections: _sections,
+        operational: _orders,
+      );
+    }
+    if (key == _kMine) return MyWorkScreen(user: _user);
+    return switch (WorkSection.fromKey(key)!) {
+      WorkSection.yangi => TodayOrdersScreen(
+          sections: _sections,
+          user: _user,
+          todaysOrders: _todaysOrders,
+        ),
+      WorkSection.yuvish => WashScreen(sections: _sections, user: _user),
+      WorkSection.qadoqlash =>
+        PackagingScreen(sections: _sections, user: _user),
+      WorkSection.yetgazma => YetgazmaScreen(sections: _sections, user: _user),
+      WorkSection.ombor => WarehouseScreen(sections: _sections, user: _user),
+    };
+  }
+
+  NavDestination _destinationFor(String key) {
+    if (key == _kHome) {
+      return const NavDestination(
+        icon: Icons.space_dashboard_outlined,
+        selectedIcon: Icons.space_dashboard_rounded,
+        label: 'Asosiy',
+      );
+    }
+    if (key == _kMine) {
+      return const NavDestination(
+        icon: Icons.badge_outlined,
+        selectedIcon: Icons.badge_rounded,
+        label: 'Faoliyatim',
+      );
+    }
+    final s = WorkSection.fromKey(key)!;
+    return NavDestination(
+      icon: s.icon,
+      selectedIcon: s.selectedIcon,
+      label: s.shortLabel,
+      badge: _badgeFor(s),
+    );
+  }
+
+  void _openAlert(CallAlert alert) {
+    AlertCenter.instance.acknowledge(alert);
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => OrderDetailScreen(orderId: alert.orderId, user: _user),
+    ));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -270,65 +353,123 @@ class _HomeShellState extends State<HomeShell> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
-    const sections = _tabSections;
-    if (!_initialPicked) {
-      _initialPicked = true;
-      // Xodim — vakolatli birinchi bo'limda; boshqaruvchi — "Asosiy"da.
-      if (!_isManager) {
-        _current = sections.firstWhere(_user.access.has,
-            orElse: () => sections.first);
-      }
-    }
-    // Omborxona o'chirilgan bo'lsa va xodim u yerda turgan bo'lsa.
-    if (_current != null && !sections.contains(_current)) {
-      _current = _isManager ? null : sections.first;
-    }
+    final tabs = _tabs;
+    // Birinchi ochilishda — birinchi bo'lim (Asosiy / Faoliyatim).
+    // Vakolat olib qo'yilgan bo'lim tanlangan bo'lsa — ham.
+    if (_current == null || !tabs.contains(_current)) _current = tabs.first;
+    final index = tabs.indexOf(_current!);
 
-    final tabs = <WorkSection?>[if (_isManager) null, ...sections];
-    final index = tabs.indexOf(_current).clamp(0, tabs.length - 1);
+    final stack = IndexedStack(
+      index: index,
+      children: [for (final tab in tabs) _screenFor(tab)],
+    );
 
     return Scaffold(
-      body: Column(
-        children: [
-          const OfflineBanner(),
-          SubscriptionBanner(isOwner: widget.session.isOwner),
-          Expanded(
-            child: IndexedStack(
-              index: index,
-              children: [
-                for (final tab in tabs)
-                  tab == null
-                      ? DashboardScreen(
-                          user: _user,
-                          sections: _sections,
-                          onOpenSection: (s) => setState(() => _current = s),
-                        )
-                      : _screenFor(tab),
-              ],
-            ),
-          ),
-        ],
+      body: ValueListenableBuilder<List<CallAlert>>(
+        valueListenable: AlertCenter.instance,
+        builder: (context, _, __) {
+          final unseen = AlertCenter.instance.unseen;
+          final alert = unseen.isEmpty ? null : unseen.first;
+          return Column(
+            children: [
+              const OfflineBanner(),
+              SubscriptionBanner(isOwner: widget.session.isOwner),
+              if (alert != null)
+                _CallAlertBanner(
+                  alert: alert,
+                  more: unseen.length - 1,
+                  onOpen: () => _openAlert(alert),
+                  onDismiss: () => AlertCenter.instance.acknowledge(alert),
+                ),
+              // Xabar tepadagi tizim chizig'i ostini o'zi egallaydi —
+              // ichki sahifa sarlavhasi ikkinchi marta bo'sh joy
+              // qoldirmasin. Daraxt tuzilishi o'zgarmaydi (holat saqlanadi).
+              Expanded(
+                child: MediaQuery.removePadding(
+                  context: context,
+                  removeTop: alert != null,
+                  child: stack,
+                ),
+              ),
+            ],
+          );
+        },
       ),
       bottomNavigationBar: AppNavBar(
         currentIndex: index,
         onTap: (i) => setState(() => _current = tabs[i]),
-        destinations: [
-          for (final tab in tabs)
-            if (tab == null)
-              const NavDestination(
-                icon: Icons.space_dashboard_outlined,
-                selectedIcon: Icons.space_dashboard_rounded,
-                label: 'Asosiy',
-              )
-            else
-              NavDestination(
-                icon: tab.icon,
-                selectedIcon: tab.selectedIcon,
-                label: tab.shortLabel,
-                locked: !_user.access.has(tab),
-                badge: _user.access.has(tab) ? _badgeFor(tab) : 0,
+        destinations: [for (final tab in tabs) _destinationFor(tab)],
+      ),
+    );
+  }
+}
+
+/// "Mijoz qo'ng'iroq qildi" — ekran tepasidagi qizil xabar.
+class _CallAlertBanner extends StatelessWidget {
+  const _CallAlertBanner({
+    required this.alert,
+    required this.more,
+    required this.onOpen,
+    required this.onDismiss,
+  });
+
+  final CallAlert alert;
+  final int more;
+  final VoidCallback onOpen;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    const tone = StageTone.danger;
+    final top = MediaQuery.paddingOf(context).top;
+    final who = alert.customerName.isEmpty ? 'Mijoz' : alert.customerName;
+    return Material(
+      color: tone.soft(context),
+      child: InkWell(
+        onTap: onOpen,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(14, 8 + top, 6, 8),
+          child: Row(
+            children: [
+              Icon(Icons.phone_callback_rounded, color: tone.ink(context)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '№${alert.orderId} · $who qo\'ng\'iroq qildi',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        color: tone.ink(context),
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      [
+                        if (alert.note.isNotEmpty) '"${alert.note}"',
+                        UzDates.time(UzDates.fromMillis(alert.at)),
+                        if (alert.byName.isNotEmpty) alert.byName,
+                        if (more > 0) 'yana $more ta',
+                      ].join(' · '),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall
+                          ?.copyWith(color: tone.ink(context)),
+                    ),
+                  ],
+                ),
               ),
-        ],
+              TextButton(
+                onPressed: onDismiss,
+                style: TextButton.styleFrom(foregroundColor: tone.ink(context)),
+                child: const Text('Ko\'rdim'),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
