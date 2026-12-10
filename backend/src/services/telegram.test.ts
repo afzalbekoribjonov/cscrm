@@ -1,0 +1,90 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+
+import { parseAppBuild } from './viewer.js';
+import { createTelegramApi, TelegramError } from './telegram-api.js';
+import {
+  isValidWebhookSecret,
+  linksFor,
+  webhookSecret,
+  webhookUrl,
+} from './telegram.js';
+
+const TOKEN = '123456:SECRET-TOKEN-VALUE';
+
+describe('createTelegramApi', () => {
+  it("to'g'ri manzil va JSON tana; natija qaytadi", async () => {
+    let seen: { url: string; body: string } | null = null;
+    const api = createTelegramApi(TOKEN, async (url, init) => {
+      seen = { url, body: init.body };
+      return { status: 200, json: async () => ({ ok: true, result: { username: 'cscrm_bot' } }) };
+    });
+    const me = await api.call<{ username: string }>('getMe', { a: 1 });
+    assert.equal(me.username, 'cscrm_bot');
+    assert.equal(seen!.url, `https://api.telegram.org/bot${TOKEN}/getMe`);
+    assert.equal(seen!.body, '{"a":1}');
+  });
+
+  it("Telegram rad etsa — izohli xato, TOKENSIZ", async () => {
+    const api = createTelegramApi(TOKEN, async () => ({
+      status: 400,
+      json: async () => ({ ok: false, error_code: 400, description: 'Bad Request: chat not found' }),
+    }));
+    await assert.rejects(api.call('sendMessage'), (err: unknown) => {
+      assert.ok(err instanceof TelegramError);
+      assert.equal(err.code, 400);
+      assert.ok(err.message.includes('chat not found'));
+      assert.ok(!err.message.includes('SECRET-TOKEN'));
+      return true;
+    });
+  });
+
+  it('tarmoq xatosi — asl xato (manzili bilan) tashlanadi', async () => {
+    const api = createTelegramApi(TOKEN, async (url) => {
+      throw new Error(`connect ECONNREFUSED ${url}`);
+    });
+    await assert.rejects(api.call('getMe'), (err: unknown) => {
+      assert.ok(err instanceof TelegramError);
+      assert.ok(!String(err.message).includes('SECRET-TOKEN'));
+      assert.equal((err as Error & { cause?: unknown }).cause, undefined);
+      return true;
+    });
+  });
+});
+
+describe('webhook maxfiy kaliti', () => {
+  it("o'zini taniydi, boshqasini — yo'q", () => {
+    const secret = webhookSecret();
+    assert.match(secret, /^[A-Za-z0-9_-]{20,256}$/, 'Telegram talab qiladigan belgilar');
+    assert.ok(isValidWebhookSecret(secret));
+    assert.ok(!isValidWebhookSecret(`${secret}x`));
+    assert.ok(!isValidWebhookSecret('noto-g-ri'));
+    assert.ok(!isValidWebhookSecret(undefined));
+  });
+
+  it("mahalliy kompyuterda (Render manzili yo'q) webhook o'rnatilmaydi", () => {
+    assert.equal(webhookUrl(), null);
+  });
+});
+
+describe('linksFor', () => {
+  it('deep-link havolalari', () => {
+    const links = linksFor('cscrm_bot');
+    assert.equal(links.bot, 'https://t.me/cscrm_bot');
+    assert.equal(links.video('abc'), 'https://t.me/cscrm_bot?start=v_abc');
+    assert.equal(links.release, 'https://t.me/cscrm_bot?start=apk');
+    assert.equal(links.link('K'), 'https://t.me/cscrm_bot?start=link_K');
+  });
+});
+
+describe('parseAppBuild — x-app-build sarlavhasi', () => {
+  it('raqam — qabul; boshqasi — null', () => {
+    assert.equal(parseAppBuild('261210153'), 261210153);
+    assert.equal(parseAppBuild(' 42 '), 42);
+    assert.equal(parseAppBuild(undefined), null);
+    assert.equal(parseAppBuild(''), null);
+    assert.equal(parseAppBuild('0'), null);
+    assert.equal(parseAppBuild('12a'), null);
+    assert.equal(parseAppBuild('99999999999'), null);
+  });
+});

@@ -637,3 +637,110 @@ FAOL buyurtmalar + davr boshidan (o'tgan davrda — davr oxiridan yana 31
 kun ichida) topshirilganlar. Kvitansiyasiz eski yozuvlar joriy foizdan
 taxminiy ("≈") ko'rsatiladi. "Ishbayini ko'rsatish" o'chiq bo'lsa — faqat
 soni va ro'yxat, ulushlarsiz.
+
+---
+
+## Xabarlar auditoriyasi, Telegram bot, qoʻllanma videolari va yangi versiyalar (2026-12-10)
+
+Qoʻngʻiroq (🔔) endi uch narsani koʻrsatadi: CSCRM xabarlari, ilovadan
+foydalanish boʻyicha **qoʻllanma videolari** va (ilova eskirgan boʻlsa)
+**yangi versiya**. Xabar yuborishni hozircha faqat super-admin paneli
+qiladi (biznes egasining oʻz xodimlariga xabari — keyingi bosqich).
+
+### Kimga (auditoriya)
+
+| Guruh | Kim |
+|---|---|
+| `managers` — Boshqaruvchilar | biznes egasi (`role: owner`) |
+| `yangi` — Qabul, `yuvish`, `qadoqlash`, `yetgazma`, `ombor` | xodim, `employees/{id}/sections` dagi boʻlimlari boʻyicha |
+
+`'all'` — hammaga. Xabar va video bir nechta guruhga berilishi mumkin.
+Kim qaysi guruhda ekanini **server bazadan** aniqlaydi
+(`services/viewer.ts`), ilovaning soʻziga ishonilmaydi:
+
+* `/license/messages` — har soʻrovda; begona guruhdagi xabar va video
+  javobga umuman tushmaydi.
+* Push — token roʻyxatga olinganda (har ilova ochilishida) guruhlar
+  tokenga yoziladi (`push_tokens/{token}`: `groups`, `build`). Guruhi nomaʼlum (eski)
+  token faqat "Hammaga" xabarini oladi — begona boʻlimga bildirishnoma
+  ketmaydi. Boʻlim oʻzgarsa — keyingi ochilishda yangilanadi.
+
+### Koʻrinish va tugma
+
+* **Oddiy** — odatdagi karta. **Reklama** (`style: 'promo'`) — rangli
+  banner; ilova ochilganda eng yangi koʻrsatilmagan reklama **bir marta**
+  pastki oynada chiqadi (boshqa sahifa ochiq boʻlsa — keyingi safar).
+  Koʻrsatilganlar qurilmada (`promo_shown_ids`), u oʻqilgan hisoblanadi.
+* **Tugma** (`action`): `video` (qoʻllanma videosi), `release` (yangi
+  versiya), `link` (`https://` havola, yorligʻi bilan). Bazada video ID
+  saqlanadi, havolani server **har soʻrovda** quradi: video oʻchirilsa
+  yoki bot oʻchiq boʻlsa tugma oʻzi yoʻqoladi, xabar qoladi. Ilova ham
+  faqat `https://` ni ochadi (ikkinchi qavat).
+
+### Telegram bot
+
+Videolar va APK fayllari Telegram serverlarida turadi — bazada faqat
+`file_id`. Bot boshqa joyda ishlatilmaydi.
+
+| Narsa | Qayerda |
+|---|---|
+| Token | Render env `TELEGRAM_BOT_TOKEN` va lokal `backend/.env`. Kodda, git'da, loglarda yoʻq; xatolarda ham chiqmaydi |
+| Webhook | `POST /api/v1/telegram/webhook` (soʻrovlar cheklovidan oldin). Telegram `x-telegram-bot-api-secret-token` yuboradi = HMAC(`LICENSE_SIGNING_SECRET`, `telegram-webhook`); boshqasi — 401. Sarlavha loglarda yashiriladi |
+| Oʻrnatish | `initTelegram()` — faqat prod'da, servis ishga tushganda: `setWebhook` (`RENDER_EXTERNAL_URL`), buyruqlar, tavsif. Lokal server webhook'ni oʻgʻirlamaydi |
+| Maʼlumot | `telegram/` — faqat server (qoidalar: oʻqish/yozish yopiq): `admins/{tgId}`, `link_codes/{kod}`, `videos/{id}`, `releases/{id}` |
+
+**Bot boshqaruvchisi** (video va APK yuklay oladigan Telegram hisobi)
+paneldan bogʻlanadi: "Telegram hisobini bogʻlash" → bir martalik havola
+(`t.me/<bot>?start=link_<kod>`, 15 daqiqa, bir marta). Faqat
+`admins.manage` (bosh admin) — chunki bot boshqaruvchisi APK tarqatadi.
+
+**Kimga nima javob beradi.** Faqat shaxsiy chat. Oddiy foydalanuvchining
+yuborgan media/matni saqlanmaydi — salomlashish javobi.
+
+| Kirish | Javob |
+|---|---|
+| `/start v_<id>` (ilovadagi "Videoni koʻrish") | video, `protect_content` — uzatib, saqlab boʻlmaydi |
+| `/start apk` yoki "📲 Ilovani yuklab olish" | eng soʻnggi eʼlon qilingan APK (himoyasiz — oʻrnatish uchun) |
+| `/start link_<kod>` | boshqaruvchi qilib bogʻlaydi |
+| Boshqaruvchi video yuborsa | saqlanadi (izohning 1-qatori — nomi), eʼlon qilinmagan; havola qaytadi |
+| Boshqaruvchi APK yuborsa | versiya fayl nomi/izohidan (`1.1.0-261210143`); yangiroq boʻlsa "📣 Eʼlon qilish" tugmasi |
+
+Takroriy fayl (`file_unique_id`) qayta saqlanmaydi.
+
+### Qoʻllanma videolari
+
+Botga yuborilgan video panelda ("Telegram bot") — nomi, kimlar uchunligi
+tahrirlanadi va **eʼlon qilinadi**. Eʼlonda xabar ham yuborilishi mumkin
+("Videoni koʻrish" tugmasi bilan, oddiy yoki reklama). Ilovada:
+🔔 → "Qoʻllanma videolari" → roʻyxat (faqat oʻz guruhiga moslari).
+Kim koʻrgani yozilmaydi.
+
+### Yangi versiyalar
+
+1. `bash tool/build_apk.sh` — build raqami har safar oʻzi oshadi
+   (`yyMMddHH` + daqiqaning oʻnligi, masalan `261210143`; Android
+   chegarasi 2,1 mlrd ichida). Natija: `build/cscrm-<versiya>-<build>.apk`.
+2. Fayl Telegram ilovasidan botga yuboriladi. Bot API orqali yuklash
+   chegarasi 50 MB (APK ~60 MB) — shuning uchun server yuklamaydi;
+   `file_id` bilan qayta yuborishda chegara yoʻq.
+3. "Eʼlon qilish" (botdagi tugma yoki panel). Faqat oxirgi eʼlon
+   qilingandan **yangi** build eʼlon qilinadi.
+
+Ilova har soʻrovga `x-app-build` sarlavhasini qoʻshadi
+(`services/app_version.dart`). Server:
+
+* `/license/messages` javobidagi `release` — faqat build kichik boʻlsa;
+  ilova 🔔 tepasida "Yangi versiya — Yuklab olish" kartasini koʻrsatadi.
+* Eʼlon qilinganda push — faqat build'i kichik yoki nomaʼlum tokenlarga.
+* Sarlavhasiz (2026-12-10 dan oldingi) ilova uchun javobga matnli xabar
+  qoʻshiladi: "Telegram'da @bot ni oching" — u tugmani tushunmaydi.
+
+Shu imkoniyatli birinchi APK qoʻlda oʻrnatiladi; keyingilari bot orqali.
+
+### Qoʻngʻiroqdagi raqam
+
+Oʻqilmagan xabarlar + yangi videolar + yangi versiya. Video eʼloni
+xabari bilan kelsa (xabar tugmasi = video havolasi) — bir marta
+sanaladi. Koʻrildi belgilari qurilmada (`seen_message_ids`: xabar ID,
+`g:<video>`, `r:<versiya>`), hozirgilari roʻyxat boshida, jami 500 tagacha
+— bot vaqtincha javob bermasa ham videolar qayta "yangi" boʻlmaydi.

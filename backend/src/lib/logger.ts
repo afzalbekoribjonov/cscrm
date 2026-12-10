@@ -14,6 +14,8 @@ import type { LoggerOptions } from 'pino';
 export const REDACTED_PATHS = [
   'req.headers.authorization',
   'req.headers.cookie',
+  // Telegram webhook'ining maxfiy kaliti — har bir yangilanishda keladi.
+  'req.headers["x-telegram-bot-api-secret-token"]',
   'res.headers["set-cookie"]',
 ];
 

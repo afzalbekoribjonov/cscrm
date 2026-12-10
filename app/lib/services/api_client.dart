@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../config/app_config.dart';
+import 'app_version.dart';
 
 /// Serverdan kelgan, foydalanuvchiga ko'rsatish mumkin bo'lgan xatolik.
 class ApiException implements Exception {
@@ -50,6 +51,9 @@ class ApiClient {
 
   Future<Map<String, String>> _headers({bool withAuth = true}) async {
     final headers = <String, String>{'content-type': 'application/json'};
+    // Server "yangi versiya" haqidagi xabarni faqat eski ilovaga beradi.
+    final build = await AppVersion.build();
+    if (build != null) headers['x-app-build'] = '$build';
     if (!withAuth) return headers;
 
     final user = _auth.currentUser;

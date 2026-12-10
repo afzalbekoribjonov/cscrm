@@ -16,6 +16,15 @@
 # Shu sabab bu yerda yig'ishdan KEYIN tekshiruv ham bor: tayyor APK
 # ichida loyiha identifikatori bormi. Bo'lmasa skript yiqiladi va
 # kalitsiz APK tarqatilmaydi.
+#
+# BUILD RAQAMI (2026-12-10). Har yig'ishda o'zi oshadi: sana va vaqt —
+# `yyMMddHH` + daqiqaning o'nligi (masalan 2026-12-10 14:37 → 261210143).
+# Ilova bu raqamni serverga aytadi va server "yangi versiya" haqidagi
+# xabarni faqat undan eski ilovalarga yuboradi. Android ham faqat
+# kattaroq raqamli APK'ni ustidan o'rnatadi. Chegara: 2 100 000 000 —
+# bu sxema 2099-yilgacha yetadi. Qo'lda berish: BUILD_NUMBER=... bash ...
+#
+# Versiya nomi (1.1.0) — pubspec.yaml dagi `version:` dan.
 
 set -euo pipefail
 
@@ -35,8 +44,25 @@ if [ -z "$PROJECT_ID" ]; then
   exit 1
 fi
 
-echo "Yig'ilmoqda: $ENV_NAME ($PROJECT_ID)"
-flutter build apk --release --dart-define-from-file="$ENV_FILE"
+VERSION_NAME="$(sed -n 's/^version:[[:space:]]*\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\).*/\1/p' pubspec.yaml | head -n 1)"
+if [ -z "$VERSION_NAME" ]; then
+  echo "XATO: pubspec.yaml da 'version: X.Y.Z' topilmadi." >&2
+  exit 1
+fi
+
+# Bitta `date` chaqiruvi — soat almashinuvida raqam orqaga ketmasin.
+STAMP="$(date +%y%m%d%H%M)"
+BUILD_NUMBER="${BUILD_NUMBER:-${STAMP:0:8}$(( 10#${STAMP:8:2} / 10 ))}"
+if ! [[ "$BUILD_NUMBER" =~ ^[1-9][0-9]{0,9}$ ]] || [ "$BUILD_NUMBER" -gt 2100000000 ]; then
+  echo "XATO: build raqami noto'g'ri: $BUILD_NUMBER (1..2100000000)." >&2
+  exit 1
+fi
+
+echo "Yig'ilmoqda: $ENV_NAME ($PROJECT_ID) — CSCRM $VERSION_NAME ($BUILD_NUMBER)"
+flutter build apk --release \
+  --dart-define-from-file="$ENV_FILE" \
+  --build-name="$VERSION_NAME" \
+  --build-number="$BUILD_NUMBER"
 
 # --- Tekshiruv ---
 #
@@ -49,5 +75,16 @@ if ! grep -aq "$PROJECT_ID" "$APK"; then
   exit 1
 fi
 
-SIZE="$(du -m "$APK" | cut -f1)"
-echo "Tayyor: $APK (${SIZE} MB) — kalitlar joyida."
+# Bot versiyani fayl nomidan o'qiydi: cscrm-<versiya>-<build>.apk
+OUT="build/cscrm-${VERSION_NAME}-${BUILD_NUMBER}.apk"
+cp "$APK" "$OUT"
+
+SIZE="$(du -m "$OUT" | cut -f1)"
+echo "Tayyor: $OUT (${SIZE} MB) — kalitlar joyida."
+if [ "$ENV_NAME" = "prod" ]; then
+  echo
+  echo "Tarqatish:"
+  echo "  1. Faylni Telegram'da CSCRM botiga yuboring (izohiga yangiliklarni yozing)."
+  echo "  2. Bot javobidagi «Eʼlon qilish» tugmasini bosing — yoki panel → Telegram bot."
+  echo "     Eski ilovalarga bildirishnoma boradi, 🔔 da «Yuklab olish» chiqadi."
+fi

@@ -38,6 +38,7 @@ import '../activity/my_work_screen.dart';
 import '../auth/login_screen.dart';
 import '../delivery/yetgazma_screen.dart';
 import '../new_order/today_orders_screen.dart';
+import '../notifications/promo_sheet.dart';
 import '../orders/order_detail_screen.dart';
 import '../packaging/packaging_screen.dart';
 import '../wash/wash_screen.dart';
@@ -106,7 +107,10 @@ class _HomeShellState extends State<HomeShell> {
   void initState() {
     super.initState();
     // CSCRM xabarlari — qo'ng'iroq ustidagi raqam darhol to'g'ri bo'lsin.
-    MessageCenter.instance.refresh();
+    // Yangi "reklama" bo'lsa — bir marta pastki oynada ko'rsatiladi.
+    MessageCenter.instance.refresh().then((_) {
+      if (mounted) showPendingPromo(context);
+    });
     PushService.instance.start();
     OrderSyncService.instance.start();
     PolicyCenter.instance.start();

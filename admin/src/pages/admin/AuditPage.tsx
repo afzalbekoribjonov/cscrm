@@ -22,7 +22,8 @@ const GROUPS: { id: GroupId; label: string; match?: (a: AuditAction) => boolean 
   {
     id: 'content',
     label: 'Tarif va sozlamalar',
-    match: (a) => a.startsWith('plan.') || a.startsWith('broadcast.') || a === 'site.settings',
+    match: (a) =>
+      a.startsWith('plan.') || a.startsWith('broadcast.') || a.startsWith('bot.') || a === 'site.settings',
   },
 ];
 

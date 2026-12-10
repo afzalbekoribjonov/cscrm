@@ -89,3 +89,12 @@ services:
         sync: false
       - key: PAYMENT_TELEGRAM
         sync: false
+
+      # --- Telegram bot (qo'llanma videolari, yangi APK) ---
+      # BotFather bergan token. Faqat shu yerda (va lokal backend/.env
+      # da) — kodga, git'ga, loglarga tushmaydi. Bo'lmasa bot o'chiq:
+      # ilova va panel odatdagidek ishlaydi, faqat "Videoni ko'rish" va
+      # "Yuklab olish" tugmalari chiqmaydi. Webhook servis ishga
+      # tushganda o'zi o'rnatiladi (RENDER_EXTERNAL_URL — Render beradi).
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false

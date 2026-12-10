@@ -14,6 +14,8 @@ import { healthRouter, pingRouter } from './routes/health.js';
 import { licenseRouter } from './routes/license.js';
 import { siteRouter } from './routes/site.js';
 import { cabinetRouter } from './routes/cabinet.js';
+import { telegramRouter } from './routes/telegram.js';
+import { initTelegram } from './services/telegram.js';
 import { purgeExpiredArchives } from './services/tenant-admin.js';
 import { FIREBASE_CONNECT_SRC, mountWeb, resolveWebDir } from './web.js';
 
@@ -99,6 +101,10 @@ app.use(express.json({ limit: '1mb' }));
 // band paytda. Ikkala yo'l ham arzon va maxfiy ma'lumot qaytarmaydi.
 app.use('/api/v1', pingRouter);
 app.use('/api/v1', healthRouter);
+// Telegram webhook ham cheklovdan oldin: ko'p xodim bir vaqtda "Videoni
+// ko'rish" bossa, yangilanishlar Telegram'ning bir necha manzilidan
+// keladi. Himoya — maxfiy kalit (qarang: routes/telegram.ts).
+app.use('/api/v1', telegramRouter);
 
 app.use(
   '/api/',
@@ -158,6 +164,18 @@ if (env.isProd) {
   };
   setTimeout(runPurge, 60_000).unref();
   setInterval(runPurge, 6 * 60 * 60 * 1000).unref();
+
+  // Telegram bot: webhook, buyruqlar, tavsif. Mahalliy kompyuterda
+  // CHAQIRILMAYDI — webhook jonli botning xabarlarini o'ziga tortardi.
+  initTelegram()
+    .then((state) => {
+      // eslint-disable-next-line no-console
+      console.log(`[cscrm] telegram bot: ${state}`);
+    })
+    .catch((err: unknown) => {
+      // eslint-disable-next-line no-console
+      console.error('[cscrm] telegram botni sozlab boʻlmadi', err instanceof Error ? err.message : err);
+    });
 }
 
 // Render deploy paytida SIGTERM yuboradi: joriy so'rovlarni tugatib,

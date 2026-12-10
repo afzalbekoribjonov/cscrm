@@ -14,6 +14,8 @@ type IconProps = {
 };
 
 export type IconName =
+  | 'send'
+  | 'play'
   | 'orders'
   | 'people'
   | 'money'
@@ -138,6 +140,18 @@ const PATHS: Record<IconName, React.ReactNode> = {
     </>
   ),
   moon: <path d="M20 14.2A8.2 8.2 0 0 1 9.8 4a8.2 8.2 0 1 0 10.2 10.2Z" />,
+  send: (
+    <>
+      <path d="M21 3.5 3.5 10.6l6.4 2.5L19 6.2l-7.2 8.4 6 5.9L21 3.5Z" />
+      <path d="m9.9 13.1.4 5.9 2.6-3.6" />
+    </>
+  ),
+  play: (
+    <>
+      <rect x="3" y="5" width="18" height="14" rx="3" />
+      <path d="m10.2 9.2 4.6 2.8-4.6 2.8z" />
+    </>
+  ),
   download: (
     <>
       <path d="M12 3v11" />

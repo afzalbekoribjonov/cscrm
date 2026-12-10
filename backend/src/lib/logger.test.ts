@@ -42,6 +42,15 @@ describe('logger — maxfiy sarlavhalar', () => {
     assert.ok(!lines.join('').includes('abc123'));
   });
 
+  it('Telegram webhook kaliti ham yashiriladi', () => {
+    const { lines, stream } = capture();
+    const log = pino(loggerOptions(true), stream);
+
+    log.info({ req: { headers: { 'x-telegram-bot-api-secret-token': 'tg-secret-42' } } }, 'webhook');
+
+    assert.ok(!lines.join('').includes('tg-secret-42'));
+  });
+
   it('oddiy sarlavhalar o\'zgarmaydi — tahlil uchun kerak', () => {
     const { lines, stream } = capture();
     const log = pino(loggerOptions(true), stream);

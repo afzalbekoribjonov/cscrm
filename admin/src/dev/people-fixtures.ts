@@ -169,10 +169,44 @@ export function createPeopleStore() {
 /** Xabarlar, tarif narxlari, sayt sozlamalari — xotirada. */
 export function createContentStore(basePlans: { id: string; price: number }[]) {
   const now = Date.now();
-  let broadcasts = [
-    { id: 'b1', title: 'Yangi imkoniyat: qarzdorlar hisoboti', body: 'Endi qarzdor mijozlar ro\'yxatini bir bosishda ko\'rasiz.', kind: 'yangilik', createdAt: now - 2 * DAY, expiresAt: null },
-    { id: 'b2', title: 'Texnik ishlar', body: 'Yakshanba 02:00–03:00 da ilova qisqa vaqt ishlamasligi mumkin.', kind: 'eslatma', createdAt: now - 12 * DAY, expiresAt: now - 5 * DAY },
+  let broadcasts: Record<string, unknown>[] = [
+    { id: 'b0', title: 'Yangi qoʻllanma: buyurtma qabul qilish', body: 'Ilovadan foydalanish boʻyicha yangi video.', kind: 'yangilik', createdAt: now - 3_600_000, expiresAt: null, audience: ['yangi', 'managers'], style: 'promo', action: { type: 'video', videoId: 'v1' } },
+    { id: 'b1', title: 'Yangi imkoniyat: qarzdorlar hisoboti', body: 'Endi qarzdor mijozlar ro\'yxatini bir bosishda ko\'rasiz.', kind: 'yangilik', createdAt: now - 2 * DAY, expiresAt: null, audience: 'all' },
+    { id: 'b2', title: 'Texnik ishlar', body: 'Yakshanba 02:00–03:00 da ilova qisqa vaqt ishlamasligi mumkin.', kind: 'eslatma', createdAt: now - 12 * DAY, expiresAt: now - 5 * DAY, audience: 'all' },
   ];
+  const botUrl = 'https://t.me/cscrm_namuna_bot';
+  let admins = [{ id: 111, name: 'Bosh admin', username: 'cscrm_admin', linkedAt: now - 4 * DAY }];
+  let videos: {
+    id: string;
+    title: string;
+    audience: string | string[];
+    published: boolean;
+    publishedAt: number | null;
+    createdAt: number;
+    duration: number;
+    size: number;
+  }[] = [
+    { id: 'v1', title: 'Buyurtma qabul qilish', audience: ['yangi', 'managers'], published: true, publishedAt: now - 3_600_000, createdAt: now - 2 * DAY, duration: 154, size: 18_400_000 },
+    { id: 'v2', title: 'Yuvish bosqichini yakunlash', audience: ['yuvish'], published: true, publishedAt: now - DAY, createdAt: now - 3 * DAY, duration: 97, size: 11_200_000 },
+    { id: 'v3', title: 'Kassa va oy yopish', audience: 'all', published: false, publishedAt: null, createdAt: now - 20 * 60_000, duration: 421, size: 52_800_000 },
+  ];
+  let releases: {
+    id: string;
+    version: string;
+    build: number;
+    notes: string;
+    fileName: string;
+    size: number;
+    createdAt: number;
+    publishedAt: number | null;
+  }[] = [
+    { id: 'r2', version: '1.1.0', build: 261210143, notes: 'Qoʻllanma videolari va yangi versiya haqida xabar.', fileName: 'cscrm-1.1.0-261210143.apk', size: 61_300_000, createdAt: now - 30 * 60_000, publishedAt: null },
+    { id: 'r1', version: '1.0.0', build: 1, notes: '', fileName: 'cscrm-1.0.0-1.apk', size: 59_100_000, createdAt: now - 9 * DAY, publishedAt: now - 9 * DAY },
+  ];
+  const latestBuild = () =>
+    releases
+      .filter((r) => r.publishedAt !== null)
+      .reduce<number | null>((m, r) => (m === null || r.build > m ? r.build : m), null);
   const prices = new Map<string, number>();
   let settings = { downloadUrl: 'https://example.uz/cscrm.apk', version: '1.4.0', sizeMb: 54.5, note: 'Tezroq ishlaydi', updatedAt: now - 3 * DAY };
 
@@ -181,7 +215,59 @@ export function createContentStore(basePlans: { id: string; price: number }[]) {
     if (pathname === `${base}/broadcasts`) {
       if (method === 'GET') return { ok: true, broadcasts };
       if (method === 'POST') {
-        broadcasts = [{ id: `b${Date.now()}`, title: String(body.title), body: String(body.body), kind: String(body.kind), createdAt: Date.now(), expiresAt: (body.expiresAt as number) ?? null }, ...broadcasts];
+        broadcasts = [{ id: `b${Date.now()}`, title: String(body.title), body: String(body.body), kind: String(body.kind), createdAt: Date.now(), expiresAt: (body.expiresAt as number) ?? null, audience: body.audience ?? 'all', style: body.style ?? 'normal', action: body.action }, ...broadcasts];
+        return { ok: true };
+      }
+    }
+    if (pathname === `${base}/bot` && method === 'GET') {
+      return {
+        ok: true,
+        status: { configured: true, username: 'cscrm_namuna_bot', botUrl, webhook: { ok: true, pending: 0, lastError: null, lastErrorAt: null } },
+        admins,
+        videos: videos.map((v) => ({ ...v, url: `${botUrl}?start=v_${v.id}` })),
+        releases,
+        latestBuild: latestBuild(),
+        canLink: true,
+      };
+    }
+    if (pathname === `${base}/bot/link` && method === 'POST') {
+      return { ok: true, url: `${botUrl}?start=link_namuna`, expiresAt: Date.now() + 15 * 60_000 };
+    }
+    const ba = pathname.match(/^\/api\/v1\/admin\/bot\/admins\/([^/]+)$/);
+    if (ba && method === 'DELETE') {
+      admins = admins.filter((x) => String(x.id) !== ba[1]);
+      return { ok: true };
+    }
+    const bv = pathname.match(/^\/api\/v1\/admin\/bot\/videos\/([^/]+)$/);
+    if (bv) {
+      if (method === 'DELETE') {
+        videos = videos.filter((x) => x.id !== bv[1]);
+        return { ok: true };
+      }
+      if (method === 'PATCH') {
+        videos = videos.map((x) =>
+          x.id !== bv[1]
+            ? x
+            : {
+                ...x,
+                ...(typeof body.title === 'string' ? { title: body.title } : {}),
+                ...(body.audience ? { audience: body.audience as string | string[] } : {}),
+                ...(typeof body.published === 'boolean'
+                  ? { published: body.published, publishedAt: body.published ? x.publishedAt ?? Date.now() : x.publishedAt }
+                  : {}),
+              },
+        );
+        return { ok: true, announced: Boolean(body.announce) };
+      }
+    }
+    const br = pathname.match(/^\/api\/v1\/admin\/bot\/releases\/([^/]+)(\/publish)?$/);
+    if (br) {
+      if (method === 'POST' && br[2]) {
+        releases = releases.map((x) => (x.id === br[1] ? { ...x, publishedAt: Date.now() } : x));
+        return { ok: true, sent: 37 };
+      }
+      if (method === 'DELETE') {
+        releases = releases.filter((x) => x.id !== br[1]);
         return { ok: true };
       }
     }

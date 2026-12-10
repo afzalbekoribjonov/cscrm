@@ -1,6 +1,11 @@
 import { getMessaging } from 'firebase-admin/messaging';
 
 import { db } from '../lib/firebase.js';
+import {
+  audienceMatches,
+  type Audience,
+  type AudienceGroup,
+} from './audience.js';
 
 /**
  * Push bildirishnomalar (FCM).
@@ -19,6 +24,15 @@ export interface PushToken {
   uid: string;
   platform: string;
   updatedAt: number;
+  /**
+   * Foydalanuvchi qaysi guruhlarga kiradi (boshqaruvchi, bo'limlar) —
+   * ro'yxatga olishda SERVER aniqlaydi. Ilova har ochilganda tokenni
+   * qayta yuboradi, shuning uchun vakolat o'zgarsa bu ham yangilanadi.
+   * Eski yozuvlarda yo'q.
+   */
+  groups?: Record<string, true>;
+  /** Ilova build raqami. Eski ilovalar yubormaydi. */
+  build?: number;
 }
 
 /** FCM bitta so'rovda shuncha qurilmani qabul qiladi. */
@@ -45,6 +59,8 @@ export async function registerToken(params: {
   uid: string;
   platform: string;
   now: number;
+  groups?: AudienceGroup[];
+  build?: number | null;
 }): Promise<void> {
   if (!isValidToken(params.token)) return;
 
@@ -54,7 +70,25 @@ export async function registerToken(params: {
     platform: params.platform,
     updatedAt: params.now,
   };
+  if (params.groups && params.groups.length > 0) {
+    record.groups = Object.fromEntries(params.groups.map((g) => [g, true]));
+  }
+  if (typeof params.build === 'number') record.build = params.build;
   await db().ref(`push_tokens/${params.token}`).set(record);
+}
+
+/**
+ * Token shu auditoriyaga kiradimi.
+ *
+ * Guruhlari noma'lum (eski) token faqat "hammaga"ga kiradi: tanlangan
+ * guruhga yuborilgan bildirishnoma begonaga borib, ilovada esa xabar
+ * ko'rinmasa — chalkash. Bunday token ilova keyingi ochilishida
+ * guruhlari bilan qayta yoziladi.
+ */
+export function tokenInAudience(token: PushToken, audience: Audience): boolean {
+  if (audience === 'all') return true;
+  if (!token.groups) return false;
+  return audienceMatches(audience, Object.keys(token.groups));
 }
 
 /** Chiqishda chaqiriladi — qurilmaga endi xabar bormasin. */
@@ -78,13 +112,37 @@ export async function sendToAll(params: {
   body: string;
   data?: Record<string, string>;
 }): Promise<{ sent: number; failed: number; removed: number }> {
+  return sendPush(params);
+}
+
+/** Faqat auditoriyadagi qurilmalarga. */
+export async function sendToAudience(
+  audience: Audience,
+  params: { title: string; body: string; data?: Record<string, string> },
+): Promise<{ sent: number; failed: number; removed: number }> {
+  return sendPush({ ...params, filter: (t) => tokenInAudience(t, audience) });
+}
+
+/**
+ * Qurilmalarga xabar yuboradi; [filter] berilsa — faqat mos kelganlariga.
+ */
+export async function sendPush(params: {
+  title: string;
+  body: string;
+  data?: Record<string, string>;
+  filter?: (token: PushToken) => boolean;
+}): Promise<{ sent: number; failed: number; removed: number }> {
   const result = { sent: 0, failed: 0, removed: 0 };
 
   let tokens: string[];
   try {
     const snap = await db().ref('push_tokens').get();
     if (!snap.exists()) return result;
-    tokens = Object.keys(snap.val() as Record<string, PushToken>);
+    const all = snap.val() as Record<string, PushToken>;
+    tokens = Object.keys(all).filter(
+      (key) => !params.filter || params.filter(all[key]!),
+    );
+    if (tokens.length === 0) return result;
   } catch {
     return result;
   }

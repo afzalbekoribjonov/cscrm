@@ -44,6 +44,23 @@ const schema = z.object({
   PAYMENT_PHONE: z.string().default(''),
   PAYMENT_EMAIL: z.string().default(''),
   PAYMENT_TELEGRAM: z.string().default(''),
+  // --- Telegram bot (qo'llanma videolari va APK versiyalari) ---
+  /**
+   * BotFather bergan token. Bo'sh bo'lsa bot o'chiq: xabarlarda video va
+   * "yuklab olish" tugmalari chiqmaydi, qolgan hammasi ishlayveradi.
+   * Token FAQAT shu yerda (Render sozlamasi / .env) — kodda, gitda va
+   * ilovada hech qachon bo'lmaydi.
+   */
+  TELEGRAM_BOT_TOKEN: z.string().default(''),
+  /**
+   * Webhook manzilining asosi (`https://...`). Berilmasa Render o'zi
+   * beradigan `RENDER_EXTERNAL_URL` olinadi. Ikkalasi ham bo'lmasa
+   * (mahalliy kompyuter) webhook O'RNATILMAYDI — mahalliy server jonli
+   * botning xabarlarini o'ziga tortib olmasligi kerak.
+   */
+  TELEGRAM_WEBHOOK_BASE: z.string().url().optional(),
+  RENDER_EXTERNAL_URL: z.string().url().optional(),
+
   /** To'lov qanday tasdiqlanishi haqida qisqa izoh. */
   PAYMENT_NOTE: z
     .string()

@@ -1593,3 +1593,81 @@ a.ui-stat:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .cab-card__number { grid-column: 1; font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: var(--fs-20); font-weight: var(--fw-bold); letter-spacing: 0.04em; overflow-wrap: anywhere; }
 .cab-card__holder { grid-column: 1; font-size: var(--fs-13); color: var(--text-muted); }
 .cab-card .ui-icon-btn { grid-column: 2; grid-row: 1 / span 3; }
+
+/* ---------------------------------------------------------------- */
+/* Xabar auditoriyasi, reklama ko'rinishi, Telegram bot sahifasi      */
+/* ---------------------------------------------------------------- */
+
+.ui-audience { display: grid; gap: var(--space-2); margin: 0; padding: 0; border: 0; min-width: 0; }
+.ui-audience__groups {
+  display: grid;
+  gap: var(--space-2) var(--space-4);
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  padding-inline-start: var(--space-4);
+  border-inline-start: 2px solid var(--border);
+}
+.ui-audience__groups[aria-disabled='true'] { opacity: 0.55; }
+
+/* Ilovadagi "reklama" banneri — oldindan ko'rish. Ilovadagi ranglar bilan bir xil. */
+.ui-promo {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+  padding: var(--space-5) var(--space-4);
+  border-radius: var(--radius);
+  background: linear-gradient(135deg, #0b5fff 0%, #00a6e6 100%);
+  color: #ffffff;
+  box-shadow: 0 10px 24px -16px rgba(11, 95, 255, 0.9);
+}
+.ui-promo__eyebrow {
+  margin: 0;
+  padding: 2px var(--space-2);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+  font-size: var(--fs-12);
+  font-weight: var(--fw-heavy);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.ui-promo__title { margin: 0; font-size: var(--fs-18, 1.125rem); font-weight: var(--fw-heavy); overflow-wrap: anywhere; }
+.ui-promo__body { margin: 0; font-size: var(--fs-14); line-height: var(--lh-normal); white-space: pre-line; overflow-wrap: anywhere; color: rgba(255, 255, 255, 0.92); }
+.ui-promo__cta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+  padding: var(--space-2) var(--space-4);
+  border-radius: 999px;
+  background: #ffffff;
+  color: #0a4bcc;
+  font-size: var(--fs-14);
+  font-weight: var(--fw-bold);
+}
+.ui-preview__cta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--brand);
+  border-radius: 999px;
+  color: var(--brand-ink);
+  font-size: var(--fs-13);
+  font-weight: var(--fw-bold);
+}
+
+/* Bot sahifasi: video va versiyalar qatori */
+.ui-media { display: grid; margin: 0; padding: 0; list-style: none; }
+.ui-media > li {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4) 0;
+}
+.ui-media > li + li { border-top: 1px solid var(--border); }
+.ui-media > li:first-child { padding-top: 0; }
+.ui-media__head { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.ui-media__title { margin: 0; font-weight: var(--fw-bold); overflow-wrap: anywhere; }
+.ui-media__meta { margin: 0; font-size: var(--fs-13); color: var(--text-muted); }
+.ui-media__notes { margin: 0; font-size: var(--fs-14); white-space: pre-line; overflow-wrap: anywhere; }
+.ui-media__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.ui-steps { margin: 0; padding-inline-start: 1.25rem; display: grid; gap: var(--space-2); font-size: var(--fs-14); }
+.ui-steps code { font-size: var(--fs-13); }

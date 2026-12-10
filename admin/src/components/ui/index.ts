@@ -8,7 +8,7 @@
  * Barcha komponentlarni jonli ko'rish: `npm run dev` → /ui-kit.html
  */
 export { Badge, type Tone } from './Badge';
-export { Button, ButtonLink, type ButtonSize, type ButtonVariant } from './Button';
+export { Button, ButtonLink, ExternalButton, type ButtonSize, type ButtonVariant } from './Button';
 export { Card, DescriptionList } from './Card';
 export { ChartCard, type ChartStatus } from './ChartCard';
 export { Checkbox } from './Checkbox';

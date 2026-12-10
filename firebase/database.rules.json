@@ -82,6 +82,11 @@
         "tenantId"
       ]
     },
+    "telegram": {
+      "//": "Telegram bot: qo'llanma videolari va APK versiyalari (`file_id`), bot boshqaruvchilari, bir martalik bog'lash kodlari. Ilova bularni `/license/messages` orqali — faqat havola ko'rinishida oladi. Bog'lash kodi bilan bot boshqaruvchisi bo'lish mumkin, shuning uchun mijozga BUTUNLAY berk.",
+      ".read": false,
+      ".write": false
+    },
     "tenant_archive": {
       "//": "Arxivdagi bizneslar: qachon, kim, nega, qachon o'chiriladi. Mijozga BUTUNLAY berk — arxivlangan biznes buni 'to'xtatilgan' holat orqali ko'radi.",
       ".read": false,

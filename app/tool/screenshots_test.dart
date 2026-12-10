@@ -18,6 +18,11 @@ import 'package:cscrm/screens/payroll/employee_payroll_screen.dart';
 import 'package:cscrm/screens/payroll/payroll_screen.dart';
 import 'package:cscrm/screens/payroll/payroll_settings_screen.dart';
 import 'package:cscrm/screens/warnings/warnings_screen.dart';
+import 'package:cscrm/models/system_message.dart';
+import 'package:cscrm/screens/notifications/guides_screen.dart';
+import 'package:cscrm/screens/notifications/notifications_screen.dart';
+import 'package:cscrm/screens/notifications/promo_sheet.dart';
+import 'package:cscrm/services/message_center.dart';
 import 'package:cscrm/services/warning_center.dart';
 import 'package:cscrm/ui/range_picker.dart';
 import 'package:cscrm/screens/admin/debtors_screen.dart';
@@ -603,6 +608,94 @@ void main() {
           categories: Stream.value(ExpenseCategory.defaults),
           handAllowed: false,
         )), size: const Size(390, 900));
+
+    // Qo'ng'iroq (2026-12-10): yangi versiya, qo'llanma videolari,
+    // reklama banneri, tugmali xabarlar.
+    final ms = sampleNow.millisecondsSinceEpoch;
+    const bot = 'https://t.me/cscrm_bot';
+    final promo = SystemMessage(
+      id: 'm2',
+      title: 'Yangi qoʻllanma: buyurtma qabul qilish',
+      body: 'Ilovadan foydalanish boʻyicha qisqa video — 3 daqiqada '
+          'yangi buyurtmani toʻgʻri qabul qilishni oʻrganing.',
+      kind: 'yangilik',
+      createdAt: ms - 3600000,
+      style: 'promo',
+      action: const MessageAction(
+          type: 'video', label: 'Videoni koʻrish', url: '$bot?start=v_v1'),
+    );
+    void seedMessages() => MessageCenter.instance.debugSet(
+          messages: [
+            promo,
+            SystemMessage(
+              id: 'm1',
+              title: 'Texnik ishlar',
+              body: 'Yakshanba 02:00–03:00 da ilova qisqa vaqt '
+                  'ishlamasligi mumkin.',
+              kind: 'eslatma',
+              createdAt: ms - 2 * 86400000,
+              action: const MessageAction(
+                  type: 'link', label: 'Batafsil', url: 'https://cscrm.uz'),
+            ),
+            SystemMessage(
+              id: 'm0',
+              title: 'Yangi imkoniyat: qarzdorlar hisoboti',
+              body: 'Endi qarzdor mijozlar roʻyxatini bir bosishda koʻrasiz.',
+              kind: 'yangilik',
+              createdAt: ms - 6 * 86400000,
+            ),
+          ],
+          guides: [
+            GuideVideo(
+                id: 'v1',
+                title: 'Buyurtma qabul qilish',
+                url: '$bot?start=v_v1',
+                publishedAt: ms - 3600000,
+                duration: 154),
+            GuideVideo(
+                id: 'v2',
+                title: 'Yuvish bosqichini yakunlash va qadoqlashga oʻtkazish',
+                url: '$bot?start=v_v2',
+                publishedAt: ms - 3 * 86400000,
+                duration: 97),
+            GuideVideo(
+                id: 'v3',
+                title: 'Kassa',
+                url: '$bot?start=v_v3',
+                publishedAt: ms - 9 * 86400000,
+                duration: 3725),
+          ],
+          release: AppRelease(
+            id: 'r2',
+            version: '1.1.0',
+            build: 261210143,
+            notes: 'Qoʻllanma videolari, yangi versiya haqida xabar va '
+                'tezroq ishlash.',
+            url: '$bot?start=apk',
+            publishedAt: ms - 1800000,
+          ),
+          seen: {'m0', 'g:v3'},
+        );
+    seedMessages();
+    await shot('xabarlar', const NotificationsScreen(), size: _tall);
+    seedMessages();
+    await shot('xabarlar-tun', const NotificationsScreen(),
+        size: _tall, dark: true);
+    seedMessages();
+    await shot('xabarlar-tor', const NotificationsScreen(),
+        size: const Size(320, 1500));
+    seedMessages();
+    ScriptController.instance.value = UzScript.cyrillic;
+    await shot('kirill-xabarlar', const NotificationsScreen(), size: _tall);
+    ScriptController.instance.value = UzScript.latin;
+    seedMessages();
+    await shot('qollanma', const GuidesScreen(fresh: {'g:v1', 'g:v2'}));
+    await shot('reklama-oyna', _SheetHarness((c) => showAppSheet<void>(
+          c,
+          (_) => PromoSheet(message: promo),
+        )));
+    MessageCenter.instance.debugSet();
+
     PolicyCenter.instance.value = BusinessPolicies.defaults;
     CashCenter.instance.debugSet(owner: true);
     PayrollCenter.instance.debugSet(PayrollRates.empty, isReady: false);

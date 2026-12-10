@@ -40,6 +40,7 @@ const PAGES: string[] = [
   '/admin-preview.html?yol=/admin/audit',
   '/admin-preview.html?yol=/admin/access',
   '/admin-preview.html?yol=/admin/broadcasts',
+  '/admin-preview.html?yol=/admin/bot',
   '/admin-preview.html?yol=/admin/plans',
   '/admin-preview.html?yol=/admin/settings',
   '/cabinet-preview.html',

@@ -8,6 +8,7 @@ import type { Permission } from '@/lib/permissions';
 
 import { AccessPage } from './AccessPage';
 import { AuditPage } from './AuditPage';
+import { BotPage } from './BotPage';
 import { BroadcastsPage } from './BroadcastsPage';
 import { DashboardPage } from './DashboardPage';
 import { PaymentRequestsPage } from './PaymentRequestsPage';
@@ -51,6 +52,7 @@ export const NAV: NavItem[][] = [
   ],
   [
     { to: '/admin/broadcasts', label: 'Xabarlar', icon: 'bell', permission: 'broadcasts.manage' },
+    { to: '/admin/bot', label: 'Telegram bot', icon: 'send', permission: 'broadcasts.manage' },
     { to: '/admin/plans', label: 'Tariflar', icon: 'money', permission: 'plans.manage' },
     { to: '/admin/settings', label: 'Sozlamalar', icon: 'settings', permission: 'settings.manage' },
   ],
@@ -111,6 +113,7 @@ export function adminRoutes() {
       <Route path="audit" element={<Guard permission="audit.read"><AuditPage /></Guard>} />
       <Route path="access" element={<Guard permission="admins.manage"><AccessPage /></Guard>} />
       <Route path="broadcasts" element={<Guard permission="broadcasts.manage"><BroadcastsPage /></Guard>} />
+      <Route path="bot" element={<Guard permission="broadcasts.manage"><BotPage /></Guard>} />
       <Route path="plans" element={<Guard permission="plans.manage"><PlansPage /></Guard>} />
       <Route path="settings" element={<Guard permission="settings.manage"><SettingsPage /></Guard>} />
       <Route path="*" element={<Navigate to="/admin" replace />} />

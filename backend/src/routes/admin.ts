@@ -15,12 +15,17 @@ import {
   listTenants,
   setSuspended,
 } from '../services/admin.js';
+import { audienceLabel, parseAudience } from '../services/audience.js';
 import {
+  audienceOf,
   createBroadcast,
   deleteBroadcast,
   listBroadcasts,
 } from '../services/broadcast.js';
-import { sendToAll } from '../services/push.js';
+import { latestPublished } from '../services/bot-store.js';
+import { sendToAudience } from '../services/push.js';
+import { botStore, telegramEnabled } from '../services/telegram.js';
+import { adminBotRouter } from './admin-bot.js';
 import {
   plansWithPrices,
   resetPlanPrice,
@@ -80,6 +85,7 @@ adminRouter.get('/me', (req, res) => {
 });
 
 adminRouter.use(peopleRouter);
+adminRouter.use(adminBotRouter);
 
 /**
  * Menyudagi hisoblagichlar — har bir panel sahifasida ko'rinadi.
@@ -491,6 +497,20 @@ const broadcastBody = z.object({
   kind: z.enum(['yangilik', 'eslatma', 'taklif']).default('yangilik'),
   /** Muddat (ms). Berilmasa xabar muddatsiz turadi. */
   expiresAt: z.number().int().positive().nullable().optional(),
+  /** `'all'` yoki guruhlar: `managers`, `yangi`, `yuvish`, ... */
+  audience: z.union([z.literal('all'), z.array(z.string()).min(1).max(10)]).default('all'),
+  style: z.enum(['normal', 'promo']).default('normal'),
+  action: z
+    .discriminatedUnion('type', [
+      z.object({ type: z.literal('video'), videoId: z.string().min(1).max(40) }),
+      z.object({ type: z.literal('release') }),
+      z.object({
+        type: z.literal('link'),
+        url: z.string().min(1).max(500),
+        label: z.string().max(30).optional(),
+      }),
+    ])
+    .optional(),
 });
 
 /** Barcha bizneslarga yuboriladigan xabarlar ro'yxati (muddati o'tgani ham). */
@@ -498,9 +518,10 @@ adminRouter.get(
   '/broadcasts',
   requirePermission('broadcasts.manage'),
   asyncRoute(async (_req, res) => {
+    const broadcasts = await listBroadcasts({ now: Date.now(), activeOnly: false });
     res.json({
       ok: true,
-      broadcasts: await listBroadcasts({ now: Date.now(), activeOnly: false }),
+      broadcasts: broadcasts.map((b) => ({ ...b, audience: audienceOf(b) })),
     });
   }),
 );
@@ -518,6 +539,23 @@ adminRouter.post(
       );
     }
 
+    const audience = parseAudience(parsed.data.audience);
+    if (audience === null) {
+      throw ApiError.badRequest('Kimlarga yuborilishini belgilang.');
+    }
+    const action = parsed.data.action;
+    if (action?.type === 'video' || action?.type === 'release') {
+      if (!telegramEnabled()) {
+        throw ApiError.badRequest('Telegram bot sozlanmagan — video va yuklab olish tugmasi ishlamaydi.');
+      }
+      if (action.type === 'video' && !(await botStore().getVideo(action.videoId))) {
+        throw ApiError.badRequest('Tanlangan video topilmadi.');
+      }
+      if (action.type === 'release' && !latestPublished(await botStore().listReleases())) {
+        throw ApiError.badRequest('Hali eʼlon qilingan versiya yoʻq.');
+      }
+    }
+
     const result = await createBroadcast({
       title: parsed.data.title,
       body: parsed.data.body,
@@ -525,14 +563,17 @@ adminRouter.post(
       ...(parsed.data.expiresAt !== undefined
         ? { expiresAt: parsed.data.expiresAt }
         : {}),
+      audience,
+      style: parsed.data.style,
+      ...(action ? { action } : {}),
       byUid: req.user!.uid,
       now: Date.now(),
     });
 
     // Push — QO'SHIMCHA yetkazish yo'li. Ishlamasa ham xabar bazada
     // saqlangan va ilova ochilganda baribir ko'rinadi, shuning uchun
-    // bu yerda xatolik javobni buzmaydi.
-    const push = await sendToAll({
+    // bu yerda xatolik javobni buzmaydi. Faqat auditoriyaga.
+    const push = await sendToAudience(audience, {
       title: result.broadcast.title,
       body: result.broadcast.body,
       data: { type: 'broadcast', id: result.id },
@@ -542,7 +583,7 @@ adminRouter.post(
       at: Date.now(),
       action: 'broadcast.create',
       actor: actorOf(req),
-      note: result.broadcast.title,
+      note: `${result.broadcast.title} — ${audienceLabel(audience)}`,
     });
 
     res.status(201).json({ ok: true, ...result, push });

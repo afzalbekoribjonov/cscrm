@@ -145,3 +145,31 @@ export function ButtonLink({
     </Link>
   );
 }
+
+/**
+ * Tashqi havola (yangi oynada) — tugma ko'rinishida. `ButtonLink`
+ * ilova ichidagi sahifalar uchun; bu esa Telegram kabi tashqi manzilga.
+ */
+export function ExternalButton({
+  href,
+  variant,
+  size = 'md',
+  icon,
+  iconEnd = 'external',
+  block,
+  className,
+  children,
+}: Look & { href: string; className?: string; children?: ReactNode }) {
+  return (
+    <a
+      className={buttonClass({ variant, size, block }, className)}
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      <Content icon={icon} iconEnd={iconEnd} size={size}>
+        {children}
+      </Content>
+    </a>
+  );
+}

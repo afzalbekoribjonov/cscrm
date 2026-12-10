@@ -177,6 +177,10 @@ export const rules = {
 
     push_tokens: backendOnly('Qurilma FCM tokenlari.', { '.indexOn': ['tenantId'] }),
 
+    telegram: backendOnly(
+      "Telegram bot: qo'llanma videolari va APK versiyalari (`file_id`), bot boshqaruvchilari, bir martalik bog'lash kodlari. Ilova bularni `/license/messages` orqali — faqat havola ko'rinishida oladi. Bog'lash kodi bilan bot boshqaruvchisi bo'lish mumkin, shuning uchun mijozga BUTUNLAY berk.",
+    ),
+
     tenant_archive: backendOnly(
       "Arxivdagi bizneslar: qachon, kim, nega, qachon o'chiriladi. Mijozga BUTUNLAY berk — arxivlangan biznes buni 'to'xtatilgan' holat orqali ko'radi.",
     ),

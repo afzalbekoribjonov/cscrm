@@ -1,5 +1,6 @@
 import { db } from '../lib/firebase.js';
 import { ApiError } from '../middleware/error.js';
+import { audienceFromDb, audienceToDb, type Audience } from './audience.js';
 
 /**
  * CSCRM'dan barcha bizneslarga yuboriladigan xabarlar.
@@ -17,6 +18,18 @@ import { ApiError } from '../middleware/error.js';
 
 export type BroadcastKind = 'yangilik' | 'eslatma' | 'taklif';
 
+/**
+ * `promo` — "reklama" ko'rinishi: ilovada rangli banner va ilova
+ * ochilganda bir marta chiqadigan oyna. `normal` — oddiy karta.
+ */
+export type BroadcastStyle = 'normal' | 'promo';
+
+/** Xabardagi tugma. Havola SERVERDA yasaladi — ilova bot nomini bilmaydi. */
+export type BroadcastAction =
+  | { type: 'video'; videoId: string }
+  | { type: 'release' }
+  | { type: 'link'; url: string; label?: string };
+
 export interface Broadcast {
   title: string;
   body: string;
@@ -25,10 +38,40 @@ export interface Broadcast {
   createdBy: string;
   /** Muddati o'tgach ilovada ko'rsatilmaydi. `null` — muddatsiz. */
   expiresAt: number | null;
+  /** Bazadagi ko'rinish (qarang: `audience.ts`). Eski xabarlarda yo'q — hammaga. */
+  audience?: 'all' | Record<string, true>;
+  style?: BroadcastStyle;
+  action?: BroadcastAction;
+}
+
+/** Ilovadagi tugma: matni va havolasi. */
+export interface PublicAction {
+  type: BroadcastAction['type'];
+  label: string;
+  url: string;
 }
 
 /** Ilovaga ketadigan ko'rinish — ichki maydonlarsiz. */
-export type PublicBroadcast = Omit<Broadcast, 'createdBy'> & { id: string };
+export interface PublicBroadcast {
+  id: string;
+  title: string;
+  body: string;
+  kind: BroadcastKind;
+  createdAt: number;
+  expiresAt: number | null;
+  style: BroadcastStyle;
+  action: PublicAction | null;
+}
+
+export function audienceOf(b: Pick<Broadcast, 'audience'>): Audience {
+  return audienceFromDb(b.audience);
+}
+
+export const ACTION_LABELS = {
+  video: 'Videoni koʻrish',
+  release: 'Yuklab olish',
+  link: 'Batafsil',
+} as const;
 
 /**
  * Xabarni mijozga beriladigan ko'rinishga keltiradi.
@@ -39,7 +82,14 @@ export type PublicBroadcast = Omit<Broadcast, 'createdBy'> & { id: string };
  * `credentials.ts` → `isVerifiedOwner`). Shuning uchun ro'yxatdan
  * olib tashlanadi — ichki maydon qo'shilsa ham tashqariga chiqmaydi.
  */
-export function toPublicBroadcast(b: Broadcast & { id: string }): PublicBroadcast {
+export function toPublicBroadcast(
+  b: Broadcast & { id: string },
+  /**
+   * Tugmaning havolasi. Berilmasa yoki `null` qaytarsa (bot o'chiq,
+   * video o'chirilgan) — tugma chiqmaydi, xabarning o'zi qoladi.
+   */
+  resolveAction?: (action: BroadcastAction) => PublicAction | null,
+): PublicBroadcast {
   return {
     id: b.id,
     title: b.title,
@@ -47,11 +97,41 @@ export function toPublicBroadcast(b: Broadcast & { id: string }): PublicBroadcas
     kind: b.kind,
     createdAt: b.createdAt,
     expiresAt: b.expiresAt ?? null,
+    style: b.style === 'promo' ? 'promo' : 'normal',
+    action: b.action && resolveAction ? resolveAction(b.action) : null,
   };
 }
 
 const MAX_TITLE = 120;
 const MAX_BODY = 2000;
+const MAX_URL = 500;
+const MAX_LABEL = 30;
+
+/**
+ * Tugmani tekshiradi. Havola faqat `https://` — ilova uni tashqi
+ * ilovada ochadi, `intent:`/`javascript:` kabi sxemalar xavfli.
+ */
+export function cleanAction(action: BroadcastAction | undefined): BroadcastAction | undefined {
+  if (!action) return undefined;
+  if (action.type === 'release') return { type: 'release' };
+  if (action.type === 'video') {
+    const videoId = action.videoId.trim();
+    if (!/^[A-Za-z0-9_-]{1,40}$/.test(videoId)) throw ApiError.badRequest('Videoni tanlang.');
+    return { type: 'video', videoId };
+  }
+  const url = action.url.trim();
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    throw ApiError.badRequest('Havola notoʻgʻri.');
+  }
+  if (parsed.protocol !== 'https:' || url.length > MAX_URL) {
+    throw ApiError.badRequest('Havola https:// bilan boshlanishi kerak.');
+  }
+  const label = action.label?.trim().slice(0, MAX_LABEL);
+  return { type: 'link', url, ...(label ? { label } : {}) };
+}
 
 /** Ilova bir marta o'qiydigan eng ko'p xabar soni. */
 const FEED_LIMIT = 50;
@@ -61,6 +141,9 @@ export async function createBroadcast(params: {
   body: string;
   kind: BroadcastKind;
   expiresAt?: number | null;
+  audience?: Audience;
+  style?: BroadcastStyle;
+  action?: BroadcastAction;
   byUid: string;
   now: number;
 }): Promise<{ id: string; broadcast: Broadcast }> {
@@ -70,6 +153,7 @@ export async function createBroadcast(params: {
   if (title.length === 0) throw ApiError.badRequest('Sarlavhani yozing.');
   if (body.length === 0) throw ApiError.badRequest('Xabar matnini yozing.');
 
+  const action = cleanAction(params.action);
   const broadcast: Broadcast = {
     title: title.slice(0, MAX_TITLE),
     body: body.slice(0, MAX_BODY),
@@ -77,6 +161,9 @@ export async function createBroadcast(params: {
     createdAt: params.now,
     createdBy: params.byUid,
     expiresAt: params.expiresAt ?? null,
+    audience: audienceToDb(params.audience ?? 'all'),
+    style: params.style === 'promo' ? 'promo' : 'normal',
+    ...(action ? { action } : {}),
   };
 
   const id = db().ref('broadcasts').push().key!;

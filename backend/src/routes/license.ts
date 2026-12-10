@@ -5,7 +5,8 @@ import { env } from '../config/env.js';
 import { parseCards } from '../lib/card.js';
 import { requireAuth, requireTenant } from '../middleware/auth.js';
 import { ApiError, asyncRoute } from '../middleware/error.js';
-import { listBroadcasts, toPublicBroadcast } from '../services/broadcast.js';
+import { listBroadcasts } from '../services/broadcast.js';
+import { buildMessages } from '../services/messages.js';
 import { evaluate, loadLicense, signed } from '../services/license.js';
 import { plansWithPrices } from '../services/plan-prices.js';
 import {
@@ -14,6 +15,8 @@ import {
   toOwnerPaymentRequest,
 } from '../services/payment-request.js';
 import { registerToken, removeToken } from '../services/push.js';
+import { botLinks, botStore, telegramEnabled } from '../services/telegram.js';
+import { loadViewerGroups, parseAppBuild } from '../services/viewer.js';
 
 export const licenseRouter: Router = Router();
 
@@ -146,11 +149,12 @@ licenseRouter.get(
 );
 
 /**
- * CSCRM'dan kelgan xabarlar.
+ * CSCRM'dan kelgan xabarlar, qo'llanma videolari va yangi versiya.
  *
  * Ilovadagi qo'ng'iroq ostidagi "Xabarlar" bo'limi shu yerdan
- * oziqlanadi. Xodimga ham ochiq: xabar biznesning o'ziga emas,
- * ilovadan foydalanayotgan hammaga tegishli.
+ * oziqlanadi. Har kim faqat O'ZIGA mo'ljallanganini oladi: auditoriya
+ * (boshqaruvchilar, bo'limlar) serverda, bazadagi vakolat bo'yicha
+ * tekshiriladi.
  *
  * Muddati o'tgan xabarlar bu yerda KO'RSATILMAYDI - eskirgan e'lon
  * ro'yxatni to'ldirib turmasin.
@@ -160,12 +164,25 @@ licenseRouter.get(
   requireAuth,
   asyncRoute(async (req, res) => {
     // Tenant tekshiruvi: xabar faqat tizimga bog'langan hisoblarga.
-    requireTenant(req);
+    const { tenantId, claims } = requireTenant(req);
+    const bot = telegramEnabled();
+    const [broadcasts, groups, links, videos, releases] = await Promise.all([
+      listBroadcasts({ now: Date.now(), activeOnly: true }),
+      loadViewerGroups(tenantId, claims),
+      bot ? botLinks() : Promise.resolve(null),
+      bot ? botStore().listVideos().catch(() => []) : Promise.resolve([]),
+      bot ? botStore().listReleases().catch(() => []) : Promise.resolve([]),
+    ]);
     res.json({
       ok: true,
-      messages: (
-        await listBroadcasts({ now: Date.now(), activeOnly: true })
-      ).map(toPublicBroadcast),
+      ...buildMessages({
+        broadcasts,
+        videos,
+        releases,
+        groups,
+        links,
+        appBuild: parseAppBuild(req.header('x-app-build')),
+      }),
     });
   }),
 );
@@ -185,7 +202,7 @@ licenseRouter.post(
   '/push-token',
   requireAuth,
   asyncRoute(async (req, res) => {
-    const { tenantId, uid } = requireTenant(req);
+    const { tenantId, uid, claims } = requireTenant(req);
     const parsed = pushTokenBody.safeParse(req.body);
     if (!parsed.success) throw ApiError.badRequest('Token noto\'g\'ri.');
 
@@ -195,6 +212,9 @@ licenseRouter.post(
       tenantId,
       uid,
       now: Date.now(),
+      // Kimga qaysi bildirishnoma borishini server o'zi aniqlaydi.
+      groups: await loadViewerGroups(tenantId, claims),
+      build: parseAppBuild(req.header('x-app-build')),
     });
 
     res.json({ ok: true });
