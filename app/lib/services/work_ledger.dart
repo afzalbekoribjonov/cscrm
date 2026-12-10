@@ -154,13 +154,32 @@ class LedgerBatch {
     _add(day, employeeId, 'deliverPay', pay);
   }
 
-  /// Olib kelgan buyurtmasi topshirildi: yakuniy summa va ulush.
+  /// Buyurtma sexga olib kelindi (2026-12-10 dan — QABUL QILINGANDA;
+  /// undan oldin olib kelinganlar uchun — topshirilganda): summa va ulush.
   void pickup(String day, String employeeId, String name,
       {required double sum, required double pay}) {
     _name(day, employeeId, name);
     _addExt(day, employeeId, 'pickupN', 1);
     _addExt(day, employeeId, 'pickupSum', sum);
     _addExt(day, employeeId, 'pickupPay', pay);
+  }
+
+  /// Olib kelish ulushi tuzatildi: narx aniqlandi yoki o'zgardi (soni
+  /// o'zgarmaydi). Kvitansiya kuni o'tgan oyda bo'lsa — farq BUGUNGA.
+  void revisePickup(OrderShare before, OrderShare after,
+      {required String today}) {
+    final day = effectiveDay(before.day, today);
+    _name(day, after.by, after.name);
+    _addExt(day, after.by, 'pickupSum', after.sum - before.sum);
+    _addExt(day, after.by, 'pickupPay', after.pay - before.pay);
+  }
+
+  /// Olib kelingan buyurtma o'chirildi — yozilgan ulush qaytariladi.
+  void unpickup(OrderShare c, {required String today}) {
+    final day = effectiveDay(c.day, today);
+    _addExt(day, c.by, 'pickupN', monthOfDay(day) == monthOfDay(c.day) ? -1 : 0);
+    _addExt(day, c.by, 'pickupSum', -c.sum);
+    _addExt(day, c.by, 'pickupPay', -c.pay);
   }
 
   /// Buyurtma yaratildi (eski qat'iy rejimda — ulush ham).
@@ -298,6 +317,10 @@ class WorkLedger {
 
   /// Qoidalar yangilangan va maosh tugunlari ochiq.
   bool get enabled => _center.ready.value && _target != null;
+
+  /// Kengaytirilgan maydonlar (olib kelish, oylik nusxa) ham yoziladi —
+  /// 2026-12 qoidalari joylangan.
+  bool get extended => enabled && CashCenter.instance.ready.value;
 
   PayrollRates get rates => _center.value;
 

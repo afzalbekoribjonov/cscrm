@@ -314,11 +314,11 @@ final sampleWorkDays = <String, Map<String, WorkTally>>{
             }),
         'e3': _tally('Sardor Aliyev',
             deliverN: 5 + i,
-            deliverSum: 1250000 + i * 80000.0,
+            deliverSum: 1248000 + i * 80000.0,
             createN: 2,
             createPay: 6000,
             pickupN: 4,
-            pickupSum: 980000),
+            pickupSum: 984000),
       },
 };
 
@@ -341,6 +341,7 @@ const samplePayrollRates = PayrollRates(
     'p3': ProductRate(washSmall: 5000, washLarge: 9000, packSmall: 1000, packLarge: 2000),
   },
   courierPct: 5,
+  pickupPct: 3,
   dispatcherMode: DispatcherMode.fixed,
   dispatcherValue: 3000,
 );
@@ -736,7 +737,229 @@ class SampleMyWorkSources implements MyWorkSources {
 
   @override
   Stream<List<Product>> products() => Stream.value(sampleProducts);
+
+  @override
+  Stream<List<Order>> orders(DateRange range) =>
+      Stream.value(sampleMyWorkOrders);
 }
+
+// ---------------------------------------------------------------------------
+// "Faoliyatim" ro'yxatlari (2026-12-10): BUGUNGI ish kvitansiyalari bilan
+// buyurtmalar — namunaviy ish hisobiga (sampleWorkDays, bugun) mos:
+//  * Sardor (e3): 4 ta olib keldi (984 000, 3%; bittasining narxi hali
+//    aniqlanmagan), yana biri 2026-12-10 dan oldingi tartibda; 5 marta
+//    topshirdi (4 ta buyurtma, 1 248 000, 5%); 2 ta buyurtma qabul qildi.
+//  * Jasur (e2): 18 ta yuvdi (124,5 m²; bittasi o'lchanmagan), 1 tasi
+//    qayta yuvishga qaytdi (ushlanma 9 000, jarima 20 000).
+
+String get _todayKey => dayKey(sampleNow);
+
+/// Bugun, [minutes] daqiqa oldin (yarim tundan oldinga o'tmaydi).
+int _todayAgo(int minutes) {
+  final start = startOfDay(sampleNow).millisecondsSinceEpoch + 60000;
+  final at = sampleNow.millisecondsSinceEpoch - minutes * 60000;
+  return at < start ? start : at;
+}
+
+Map<String, Object?> _shareOf(String by, String name, double sum, double pct,
+        {int? at}) =>
+    {
+      'by': by,
+      'name': name,
+      'day': _todayKey,
+      'sum': sum,
+      'pay': (sum * pct / 100).roundToDouble(),
+      if (pct > 0) 'pct': pct,
+      if (at != null) 'at': at,
+    };
+
+Map<String, Object?> _washOf(double m2, {String pid = 'p1'}) => {
+      'by': 'e2',
+      'name': 'Jasur Toshmatov',
+      'day': _todayKey,
+      'pay': m2 * 1500,
+      if (m2 > 0) 'unit': 'm2',
+      if (m2 > 0) 'qty': m2,
+      'pid': pid,
+      if (m2 > 0) 'price': m2 * 12000,
+    };
+
+Map<String, Object?> _gilamOf(
+  int order,
+  int n,
+  ItemStatus status, {
+  double m2 = 0,
+  String name = 'Gilam',
+  Map<String, Object?>? wash,
+  Map<String, Object?>? rewashed,
+  int? handedAt,
+}) =>
+    {
+      'itemId': '$order/$n',
+      'productId': 'p1',
+      'productName': name,
+      'hajm': m2 > 0 ? '${m2.toStringAsFixed(m2 % 1 == 0 ? 0 : 1)} m²' : '',
+      'price': m2 * 12000,
+      'createdBy': 'e1',
+      'status': status.key,
+      if (m2 > 0) 'unit': 'm2',
+      if (m2 > 0) 'quantity': m2,
+      if (wash != null) 'washCredit': wash,
+      if (rewashed != null) 'rewashedCredit': rewashed,
+      if (handedAt != null) ...{
+        'handedAt': handedAt,
+        'handedBy': 'e3',
+        'handedByName': 'Sardor Aliyev',
+      },
+    };
+
+Order _myOrder(
+  int id,
+  String customer,
+  OrderStatus status,
+  List<Map<String, Object?>> items, {
+  String createdBy = 'e1',
+  int? createdAt,
+  int? pickedUpAt,
+  int? deliveredAt,
+  Map<String, Object?>? pickupCredit,
+  List<Map<String, Object?>> deliverCredits = const [],
+  bool createCredit = false,
+}) {
+  final total = items.fold<double>(0, (a, i) => a + (i['price'] as double));
+  return Order.fromMap('$id', {
+    'customerName': customer,
+    'customerPhone': '998901234${id % 1000}'.padRight(12, '0'),
+    'address': 'Farg\'ona',
+    'deliveryType': DeliveryType.olibKelish.key,
+    'status': status.key,
+    'active': status != OrderStatus.yetgazildi,
+    'createdBy': createdBy,
+    'createdByName': createdBy == 'e3' ? 'Sardor Aliyev' : 'Malika',
+    'createdAt': createdAt ?? _ago(days: 1, hours: id % 5),
+    'items': {for (var i = 0; i < items.length; i++) '${i + 1}': items[i]},
+    'totalPrice': total,
+    if (pickedUpAt != null) ...{
+      'pickedUpAt': pickedUpAt,
+      'pickedUpBy': 'e3',
+      'pickedUpByName': 'Sardor Aliyev',
+    },
+    if (deliveredAt != null) ...{
+      'deliveredAt': deliveredAt,
+      'deliveredBy': 'e3',
+      'deliveredByName': 'Sardor Aliyev',
+      'paymentMethod': 'Naqd pul',
+      'paymentAmount': total,
+    },
+    if (pickupCredit != null) 'pickupCredit': pickupCredit,
+    if (deliverCredits.isNotEmpty)
+      'deliverCredits': {
+        for (var i = 0; i < deliverCredits.length; i++) 'k$id$i': deliverCredits[i],
+      },
+    if (createCredit)
+      'createCredit': {
+        'by': createdBy,
+        'day': _todayKey,
+        'pay': 3000,
+        'mode': DispatcherMode.fixed.key,
+      },
+  });
+}
+
+final sampleMyWorkOrders = <Order>[
+  // --- Sardor: olib keldi (bugun) ---
+  _myOrder(1290, 'Gulnora Qodirova', OrderStatus.yuvishda, [
+    _gilamOf(1290, 1, ItemStatus.navbatda, m2: 14),
+    _gilamOf(1290, 2, ItemStatus.navbatda, m2: 12),
+  ],
+      createdBy: 'e3',
+      createdAt: _todayAgo(300),
+      createCredit: true,
+      pickedUpAt: _todayAgo(250),
+      pickupCredit: _shareOf('e3', 'Sardor Aliyev', 312000, 3)),
+  _myOrder(1291, 'Bekzod Nazarov', OrderStatus.yuvishda, [
+    _gilamOf(1291, 1, ItemStatus.yuvilmoqda, m2: 18),
+    _gilamOf(1291, 2, ItemStatus.navbatda, m2: 14),
+    _gilamOf(1291, 3, ItemStatus.navbatda, name: 'Palos'),
+  ],
+      pickedUpAt: _todayAgo(200),
+      pickupCredit: _shareOf('e3', 'Sardor Aliyev', 384000, 3)),
+  _myOrder(1292, 'Hilola Rahimova', OrderStatus.yuvishda, [
+    _gilamOf(1292, 1, ItemStatus.navbatda, m2: 24),
+  ],
+      pickedUpAt: _todayAgo(140),
+      pickupCredit: _shareOf('e3', 'Sardor Aliyev', 288000, 3)),
+  _myOrder(1293, 'Anvar aka', OrderStatus.yuvishda, [
+    _gilamOf(1293, 1, ItemStatus.navbatda),
+    _gilamOf(1293, 2, ItemStatus.navbatda, name: 'Adyol'),
+  ],
+      createdBy: 'e3',
+      createdAt: _todayAgo(120),
+      createCredit: true,
+      pickedUpAt: _todayAgo(60),
+      pickupCredit: _shareOf('e3', 'Sardor Aliyev', 0, 3)),
+  // 2026-12-10 dan oldingi tartib: ulush topshirilganda yoziladi.
+  _myOrder(1294, 'Bobur Ergashev', OrderStatus.yuvishda, [
+    _gilamOf(1294, 1, ItemStatus.navbatda, m2: 10),
+  ], pickedUpAt: _todayAgo(320)),
+
+  // --- Sardor: topshirdi (bugun) ---
+  _myOrder(1310, 'Jamshid', OrderStatus.yetgazildi, [
+    _gilamOf(1310, 1, ItemStatus.tayyor, m2: 7, handedAt: _todayAgo(330)),
+  ],
+      deliveredAt: _todayAgo(330),
+      deliverCredits: [
+        _shareOf('e3', 'Sardor Aliyev', 84000, 5, at: _todayAgo(330)),
+      ]),
+  _myOrder(1311, 'Kamola Saidova', OrderStatus.yetgazildi, [
+    _gilamOf(1311, 1, ItemStatus.tayyor, m2: 12, handedAt: _todayAgo(240)),
+    _gilamOf(1311, 2, ItemStatus.tayyor, m2: 18, handedAt: _todayAgo(90)),
+  ],
+      deliveredAt: _todayAgo(90),
+      deliverCredits: [
+        _shareOf('e3', 'Sardor Aliyev', 144000, 5, at: _todayAgo(240)),
+        _shareOf('e3', 'Sardor Aliyev', 216000, 5, at: _todayAgo(90)),
+      ]),
+  _myOrder(1312, 'Rustam Karimov', OrderStatus.yetgazildi, [
+    _gilamOf(1312, 1, ItemStatus.tayyor, m2: 20, handedAt: _todayAgo(150)),
+    _gilamOf(1312, 2, ItemStatus.tayyor, m2: 16, handedAt: _todayAgo(150)),
+  ],
+      deliveredAt: _todayAgo(150),
+      deliverCredits: [
+        _shareOf('e3', 'Sardor Aliyev', 432000, 5, at: _todayAgo(150)),
+      ]),
+  _myOrder(1313, 'Zuhra opa', OrderStatus.yetgazildi, [
+    _gilamOf(1313, 1, ItemStatus.tayyor, m2: 31, handedAt: _todayAgo(35)),
+  ],
+      deliveredAt: _todayAgo(35),
+      deliverCredits: [
+        _shareOf('e3', 'Sardor Aliyev', 372000, 5, at: _todayAgo(35)),
+      ]),
+
+  // --- Jasur: yuvdi (bugun) — 16 ta o'lchangan, 1 ta o'lchanmagan,
+  // 1 tasi qayta yuvishga qaytdi ---
+  for (final (id, customer, sizes) in const [
+    (1301, 'Ozoda Mirzayeva', [8.0, 6.0, 9.5]),
+    (1302, 'Sherzod', [7.0, 5.0, 10.0]),
+    (1303, 'Nargiza Usmonova', [6.5, 8.0, 7.5]),
+    (1304, 'Ulug\'bek', [9.0, 6.0, 7.0]),
+    (1305, 'Dildora', [8.5, 6.0, 7.0]),
+  ])
+    _myOrder(id, customer, OrderStatus.yuvishda, [
+      for (var n = 0; n < sizes.length; n++)
+        _gilamOf(id, n + 1, ItemStatus.qadoqlashda,
+            m2: sizes[n], wash: _washOf(sizes[n])),
+    ]),
+  _myOrder(1306, 'Laziz Abdullayev', OrderStatus.yuvishda, [
+    _gilamOf(1306, 1, ItemStatus.qadoqlashda, m2: 7.5, wash: _washOf(7.5)),
+    _gilamOf(1306, 2, ItemStatus.qadoqlashda, name: 'Parda', wash: _washOf(0)),
+    _gilamOf(1306, 3, ItemStatus.qaytaYuvildi, m2: 6, rewashed: {
+      ..._washOf(6),
+      'rday': _todayKey,
+      'fine': 20000,
+    }),
+  ]),
+];
 
 final sampleCashBalance = CashBalance(
   kassa: const CashPair(naqd: 4250000, karta: 1870000),

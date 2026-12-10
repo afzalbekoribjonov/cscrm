@@ -5,12 +5,15 @@ import 'package:flutter/material.dart' hide Text;
 import '../../l10n/text.dart';
 import '../../models/app_user.dart';
 import '../../models/cash.dart';
+import '../../models/order.dart';
 import '../../models/payroll.dart';
 import '../../models/product.dart';
 import '../../models/staff_permission.dart';
 import '../../models/work_section.dart';
 import '../../services/cash_center.dart';
 import '../../services/ledger_reader.dart';
+import '../../services/order_service.dart';
+import '../../services/payroll_center.dart';
 import '../../services/payroll_service.dart';
 import '../../services/policy_service.dart';
 import '../../services/product_service.dart';
@@ -20,6 +23,7 @@ import '../../ui/range_picker.dart';
 import '../../ui/sheets.dart';
 import '../../ui/surfaces.dart';
 import '../../utils/money.dart';
+import '../../utils/my_work_stats.dart';
 import '../../utils/service_tally.dart';
 import '../../utils/uz_dates.dart';
 import '../../widgets/hand_limit_note.dart';
@@ -28,6 +32,7 @@ import '../../widgets/service_lines.dart';
 import '../../widgets/warning_action.dart';
 import '../expenses/expense_form.dart';
 import '../home/app_menu.dart';
+import 'my_work_list_screen.dart';
 
 /// "Faoliyatim" uchun ma'lumot manbalari (sinovda — namunaviy).
 abstract interface class MyWorkSources {
@@ -35,6 +40,10 @@ abstract interface class MyWorkSources {
   Stream<StaffPay?> staff(String employeeId);
   Stream<PayrollSelf> self(String employeeId, String month);
   Stream<List<Product>> products();
+
+  /// Ro'yxatlar uchun buyurtmalar: FAOL + davr boshidan beri topshirilgan
+  /// (qarang: [OrderService.streamMyWork]).
+  Stream<List<Order>> orders(DateRange range);
 }
 
 class FirebaseMyWorkSources implements MyWorkSources {
@@ -42,6 +51,7 @@ class FirebaseMyWorkSources implements MyWorkSources {
 
   late final _ledger = LedgerReader();
   late final _payroll = PayrollService();
+  late final _orders = OrderService();
 
   @override
   Stream<WorkTally> work(String employeeId, DateRange range) =>
@@ -57,14 +67,24 @@ class FirebaseMyWorkSources implements MyWorkSources {
 
   @override
   Stream<List<Product>> products() => ProductService().streamProducts();
+
+  @override
+  Stream<List<Order>> orders(DateRange range) =>
+      _orders.streamMyWork(range.from, range.to);
 }
 
 /// "Faoliyatim" — har bir xodimning birinchi (asosiy) sahifasi.
 ///
 /// Tepada — kun nomi, sana va soat; kalendar (odatda "Bugun"). Pastda —
-/// xodim vakolatli bo'limlar bo'yicha bajargan ishi va uning ostida
-/// hisoblangan ish haqi. Bir odam bir necha ish qilsa — hammasi
-/// alohida-alohida ko'rinadi.
+/// xodimning HAR BIR KASBI bo'yicha alohida karta: bosiladigan
+/// ko'rsatkichlar ("Olib keldim", "Yetgazdim", "Yuvdim"...) va "Jami
+/// ishbayi". Ko'rsatkich bosilsa — tanlangan davrdagi buyurtmalar va har
+/// biridan qancha ulush tushgani ([MyWorkListScreen]). Bir necha kasbda
+/// ishlovchida har kasb alohida, shu davrda ishi borlari birinchi.
+///
+/// Summalar — ish hisobidan (`work_days`, maosh shundan hisoblanadi);
+/// soni va ro'yxatlar — buyurtmalarning o'zidagi kvitansiyalardan
+/// ([buildWorkLists]).
 class MyWorkScreen extends StatefulWidget {
   const MyWorkScreen({
     super.key,
@@ -90,6 +110,7 @@ class _MyWorkScreenState extends State<MyWorkScreen> {
   StreamSubscription<StaffPay?>? _staffSub;
   StreamSubscription<PayrollSelf>? _selfSub;
   StreamSubscription<List<Product>>? _productsSub;
+  StreamSubscription<List<Order>>? _ordersSub;
 
   WorkTally? _work;
   WorkTally? _month;
@@ -98,6 +119,12 @@ class _MyWorkScreenState extends State<MyWorkScreen> {
   PayrollSelf? _self;
   Object? _error;
   Map<String, String> _names = const {};
+
+  List<Order>? _orders;
+  Object? _ordersError;
+
+  /// Ro'yxatlar — ochiq ro'yxat ekrani ham shundan jonli yangilanadi.
+  final _lists = ValueNotifier<WorkLists?>(null);
 
   String get _me => widget.user.id;
   DateTime get _now => widget.now ?? DateTime.now();
@@ -111,6 +138,8 @@ class _MyWorkScreenState extends State<MyWorkScreen> {
     super.initState();
     // "Ishbayini xodimga ko'rsatish" o'zgarsa ekran darhol yangilanadi.
     PolicyCenter.instance.addListener(_onPolicies);
+    // Foizlar o'zgarsa — eski (kvitansiyasiz) yozuvlarning taxmini ham.
+    PayrollCenter.instance.addListener(_rebuildLists);
     _staffSub = _src.staff(_me).listen(
           (s) => setState(() {
             _staff = s;
@@ -119,7 +148,8 @@ class _MyWorkScreenState extends State<MyWorkScreen> {
           onError: (Object _) => setState(() => _staffLoaded = true),
         );
     _productsSub = _src.products().listen(
-          (list) => setState(() => _names = {for (final p in list) p.id: p.name}),
+          (list) =>
+              setState(() => _names = {for (final p in list) p.id: p.name}),
           onError: (Object _) {},
         );
     final month = DateTime(_now.year, _now.month);
@@ -139,20 +169,27 @@ class _MyWorkScreenState extends State<MyWorkScreen> {
   @override
   void dispose() {
     PolicyCenter.instance.removeListener(_onPolicies);
+    PayrollCenter.instance.removeListener(_rebuildLists);
     _workSub?.cancel();
     _monthSub?.cancel();
     _staffSub?.cancel();
     _selfSub?.cancel();
     _productsSub?.cancel();
+    _ordersSub?.cancel();
+    _lists.dispose();
     super.dispose();
   }
 
   void _load() {
     _workSub?.cancel();
+    _ordersSub?.cancel();
     setState(() {
       _work = null;
       _error = null;
+      _orders = null;
+      _ordersError = null;
     });
+    _lists.value = null;
     _workSub = _src.work(_me, _range).listen(
           (w) => setState(() {
             _work = w;
@@ -160,6 +197,27 @@ class _MyWorkScreenState extends State<MyWorkScreen> {
           }),
           onError: (Object e) => setState(() => _error = e),
         );
+    _ordersSub = _src.orders(_range).listen(
+      (list) {
+        _orders = list;
+        _ordersError = null;
+        _rebuildLists();
+      },
+      onError: (Object e) => setState(() => _ordersError = e),
+    );
+  }
+
+  void _rebuildLists() {
+    final orders = _orders;
+    if (orders == null || !mounted) return;
+    _lists.value = buildWorkLists(
+      orders,
+      me: _me,
+      from: _range.from,
+      to: _range.to,
+      rates: PayrollCenter.instance.value,
+    );
+    setState(() {});
   }
 
   Set<PieceKind> get _kinds {
@@ -176,13 +234,36 @@ class _MyWorkScreenState extends State<MyWorkScreen> {
     };
   }
 
+  /// Shu ish uchun ulush ko'rsatiladimi: qoida yoqilgan va maosh turi
+  /// shu ishni o'z ichiga oladi.
+  bool _paid(PieceKind kind, {required bool showPay}) =>
+      showPay && _kinds.contains(kind);
+
+  void _openList(WorkListKind kind, {required bool showShares}) {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => MyWorkListScreen(
+        kind: kind,
+        lists: _lists,
+        range: _range,
+        user: widget.user,
+        showShares: showShares,
+        now: widget.now,
+      ),
+    ));
+  }
+
   @override
   Widget build(BuildContext context) {
     final showPay = PolicyCenter.instance.value.showPiecePay;
     final theme = Theme.of(context);
     final access = widget.user.access;
     final work = _work;
+    final lists = _lists.value;
     final bottom = MediaQuery.paddingOf(context).bottom;
+    // Ish hisobi va ro'yxatlar BIRGA ko'rsatiladi — sonlar sakramasin.
+    // Ro'yxat o'qilmasa (aloqa) — faqat ish hisobi bilan.
+    final loading = (work == null && _error == null) ||
+        (lists == null && _ordersError == null);
 
     return Scaffold(
       appBar: AppBar(
@@ -229,23 +310,39 @@ class _MyWorkScreenState extends State<MyWorkScreen> {
               _MyHandCard(user: widget.user),
               const SizedBox(height: 14),
             ],
-            if (_error != null)
+            if (loading)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 40),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else if (work == null && lists == null)
               const AppCard(
                 child: Text(
                   'Ish hisobi hozircha o\'qilmadi. Internetni tekshiring '
                   'yoki birozdan keyin qayta oching.',
                 ),
               )
-            else if (work == null)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 40),
-                child: Center(child: CircularProgressIndicator()),
-              )
             else ...[
-              ..._workCards(work, showPay: showPay),
+              if (work == null)
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 14),
+                  child: _Notice(
+                    'Ish hisobi o\'qilmadi — summalar keyinroq ko\'rinadi.',
+                  ),
+                ),
+              if (lists == null)
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 14),
+                  child: _Notice(
+                    'Buyurtmalar ro\'yxati o\'qilmadi — faqat jami sonlar '
+                    'ko\'rsatilmoqda.',
+                  ),
+                ),
+              ..._roleCards(work ?? WorkTally(), lists,
+                  showPay: showPay && work != null),
               // "Ishxonam qoidalari": ishbayi xodimga ko'rsatilmasa —
               // faqat bajargan ishi, summalarsiz.
-              if (showPay) ...[
+              if (showPay && work != null && _showEarned) ...[
                 const SizedBox(height: 4),
                 _EarnedCard(
                   work: work,
@@ -253,6 +350,10 @@ class _MyWorkScreenState extends State<MyWorkScreen> {
                   configured: _staff != null || !_staffLoaded,
                   range: _range,
                   now: _now,
+                  pending: lists == null ||
+                          !_paid(PieceKind.courier, showPay: showPay)
+                      ? 0
+                      : WorkRowTotals.of(lists.pickedUp).pending,
                 ),
               ],
             ],
@@ -272,86 +373,696 @@ class _MyWorkScreenState extends State<MyWorkScreen> {
     );
   }
 
-  List<Widget> _workCards(WorkTally w, {required bool showPay}) {
-    final access = widget.user.access;
-    final cards = <Widget>[];
-    void add(Widget card) {
-      cards
-        ..add(card)
-        ..add(const SizedBox(height: 14));
-    }
+  /// Faqat qat'iy oylikdagi xodimda (ishbayisiz) davr ishbayi kartasi
+  /// keraksiz — oylik "maosh" kartasida.
+  bool get _showEarned => _staff == null || _kinds.isNotEmpty;
 
+  List<Widget> _roleCards(WorkTally w, WorkLists? l, {required bool showPay}) {
+    final access = widget.user.access;
+    final roles = <_Role>[];
+
+    // --- Buyurtma qabul qilish (dispetcher) ---
     if (access.has(WorkSection.yangi)) {
-      add(_WorkCard(
+      final pay = _paid(PieceKind.dispatch, showPay: showPay);
+      final created = l == null ? null : WorkRowTotals.of(l.created);
+      final dispatched = l == null ? null : WorkRowTotals.of(l.dispatched);
+      final waiting = l == null
+          ? 0
+          : l.created.where((r) => r.state != ShareState.credited).length;
+      roles.add(_Role(
+        kind: PieceKind.dispatch,
         title: 'Buyurtma qabul qilish',
         icon: Icons.support_agent_rounded,
         tone: StageTone.info,
-        showPay: showPay,
-        pay: w.dispatcherPay,
-        lines: [
-          _Line('Qabul qilgan buyurtmalarim', '${w.createN} ta'),
-          if (w.dispatchN > 0)
-            _Line('Shulardan topshirilgani', '${w.dispatchN} ta'),
+        tiles: [
+          _Tile(
+            label: 'Qabul qildim',
+            count: created?.count ?? w.createN,
+            money: pay && w.createPay > 0 ? _plus(w.createPay) : null,
+            notes: [
+              if (waiting > 0)
+                pay && (created?.expected ?? 0) > 0
+                    ? _Note(
+                        _expected(created!.expected),
+                        StageTone.info,
+                        Icons.hourglass_bottom_rounded,
+                      )
+                    : _Note(
+                        '$waiting tasi topshirilishi kutilmoqda',
+                        StageTone.info,
+                        Icons.hourglass_bottom_rounded,
+                      ),
+            ],
+            list: WorkListKind.created,
+          ),
+          _Tile(
+            label: 'Topshirildi',
+            count: dispatched?.count ?? w.dispatchN,
+            money: pay ? _plus(w.dispatchPay) : null,
+            list: WorkListKind.dispatched,
+          ),
         ],
+        total: pay ? w.dispatcherPay : null,
+        unpaid: _unpaid(PieceKind.dispatch, showPay: showPay),
       ));
     }
-    if (access.has(WorkSection.yuvish)) {
-      add(_WorkCard(
-        title: 'Yuvish',
-        icon: Icons.local_laundry_service_rounded,
-        tone: StageTone.washing,
-        showPay: showPay,
-        pay: w.washNet,
-        lines: [
-          _Line('Yuvdim', '${w.washN} ta'),
-          if (w.rewashN > 0)
-            _Line('Qayta yuvishga qaytdi', '${w.rewashN} ta',
-                tone: StageTone.danger),
-          // Jarima (qoida bo'yicha) — ishbayi yashirilsa ham ko'rinadi.
-          if (w.rewashFine > 0)
-            _Line('Qayta yuvish jarimasi', '−${formatSom(w.rewashFine)}',
-                tone: StageTone.danger),
-        ],
-        services: serviceRows(w.washBy, names: _names, value: piecePaySum),
-        fallback: w.wash.label(separator: '  |  '),
-      ));
-    }
-    if (access.has(WorkSection.qadoqlash)) {
-      add(_WorkCard(
-        title: 'Qadoqlash',
-        icon: Icons.inventory_2_rounded,
-        tone: StageTone.packaging,
-        showPay: showPay,
-        pay: w.packPay,
-        lines: [_Line('Qadoqladim', '${w.packN} ta')],
-        services: serviceRows(w.packBy, names: _names, value: piecePaySum),
-        fallback: w.pack.label(separator: '  |  '),
-      ));
-    }
+
+    // --- Yetkazish (dastavchik): olib keldim / yetgazdim ---
     if (access.has(WorkSection.yetgazma) || access.has(WorkSection.ombor)) {
-      add(_WorkCard(
+      final pay = _paid(PieceKind.courier, showPay: showPay);
+      // Olib kelish ulushi umuman belgilanmagan bo'lsa — faqat soni.
+      final pickupPay = pay &&
+          (PayrollCenter.instance.value.pickupPct > 0 || w.pickupPay != 0);
+      final picked = l == null ? null : WorkRowTotals.of(l.pickedUp);
+      final delivered = l == null ? null : WorkRowTotals.of(l.delivered);
+      final pickedCount = picked?.count ?? w.pickupN;
+      final pending = pickupPay ? picked?.pending ?? 0 : 0;
+      // Hammasining narxi hali aniqlanmagan — summa o'rnida "tez orada".
+      final allPending = pending > 0 && w.pickupPay == 0;
+      final expected = picked?.expected ?? 0;
+      roles.add(_Role(
+        kind: PieceKind.courier,
         title: 'Yetkazish',
         icon: Icons.moped_rounded,
         tone: StageTone.pickup,
-        showPay: showPay,
-        pay: w.courierPay,
-        lines: [
-          _Line('Topshirdim', '${w.deliverN} marta'),
-          if (w.deliverSum > 0) _Line('Topshirilgan summa', formatSom(w.deliverSum)),
-          if (w.pickupN > 0)
-            _Line('Olib kelganlarim topshirildi', '${w.pickupN} ta'),
+        tiles: [
+          if (access.has(WorkSection.yetgazma) || pickedCount > 0)
+            _Tile(
+              label: 'Olib keldim',
+              count: pickedCount,
+              money: !pickupPay
+                  ? null
+                  : allPending
+                      ? 'tez orada'
+                      : _plus(w.pickupPay),
+              moneyTone: allPending ? StageTone.warning : StageTone.success,
+              notes: [
+                if (pending > 0 && !allPending)
+                  _Note('$pending tasi tez orada', StageTone.warning,
+                      Icons.schedule_rounded),
+                if (pickupPay && expected > 0)
+                  _Note(_expected(expected), StageTone.info,
+                      Icons.hourglass_bottom_rounded),
+              ],
+              list: WorkListKind.pickedUp,
+            ),
+          _Tile(
+            label: 'Yetgazdim',
+            count: delivered?.count ?? w.deliverN,
+            money: pay ? _plus(w.deliverPay) : null,
+            list: WorkListKind.delivered,
+          ),
         ],
+        total: pay ? w.courierPay : null,
+        totalNote: pending > 0
+            ? '$pending ta buyurtmaning narxi aniqlangach ulushi qo\'shiladi'
+            : null,
+        unpaid: _unpaid(PieceKind.courier, showPay: showPay),
       ));
     }
-    if (cards.isEmpty) {
-      add(const AppCard(
-        child: Text(
-          'Sizga hali birorta bo\'lim biriktirilmagan. Boshqaruvchiga '
-          'murojaat qiling.',
+
+    // --- Yuvish ---
+    if (access.has(WorkSection.yuvish)) {
+      final pay = _paid(PieceKind.wash, showPay: showPay);
+      final washed = l == null ? null : WorkRowTotals.of(l.washed);
+      final pending = washed?.pending ?? 0;
+      roles.add(_Role(
+        kind: PieceKind.wash,
+        title: 'Yuvish',
+        icon: Icons.local_laundry_service_rounded,
+        tone: StageTone.washing,
+        tiles: [
+          _Tile(
+            label: 'Yuvdim',
+            count: washed?.count ?? w.washN,
+            money: pay ? _plus(w.washPay) : null,
+            notes: [
+              if (pay && pending > 0)
+                _Note('$pending tasi tez orada', StageTone.warning,
+                    Icons.schedule_rounded),
+            ],
+            list: WorkListKind.washed,
+          ),
+          if (w.rewashN > 0 ||
+              w.rewashFine > 0 ||
+              (l?.rewashed.isNotEmpty ?? false))
+            _Tile(
+              label: 'Qayta yuvish',
+              count: l?.rewashed.length ?? w.rewashN,
+              money:
+                  pay && w.rewashPay > 0 ? '−${formatSom(w.rewashPay)}' : null,
+              moneyTone: StageTone.danger,
+              notes: [
+                // Jarima (qoida bo'yicha) — ishbayi yashirilsa ham ko'rinadi.
+                if (w.rewashFine > 0)
+                  _Note('Jarima −${formatSom(w.rewashFine)}', StageTone.danger,
+                      Icons.gavel_rounded),
+              ],
+              list: WorkListKind.rewash,
+            ),
+        ],
+        services: serviceRows(w.washBy, names: _names, value: piecePaySum),
+        fallback: w.wash.label(separator: '  |  '),
+        total: pay ? w.washNet : null,
+        unpaid: _unpaid(PieceKind.wash, showPay: showPay),
+      ));
+    }
+
+    // --- Qadoqlash ---
+    if (access.has(WorkSection.qadoqlash)) {
+      final pay = _paid(PieceKind.pack, showPay: showPay);
+      roles.add(_Role(
+        kind: PieceKind.pack,
+        title: 'Qadoqlash',
+        icon: Icons.inventory_2_rounded,
+        tone: StageTone.packaging,
+        tiles: [
+          _Tile(
+            label: 'Qadoqladim',
+            count: l == null ? w.packN : WorkRowTotals.of(l.packed).count,
+            money: pay ? _plus(w.packPay) : null,
+            list: WorkListKind.packed,
+          ),
+        ],
+        services: serviceRows(w.packBy, names: _names, value: piecePaySum),
+        fallback: w.pack.label(separator: '  |  '),
+        total: pay ? w.packPay : null,
+        unpaid: _unpaid(PieceKind.pack, showPay: showPay),
+      ));
+    }
+
+    if (roles.isEmpty) {
+      return const [
+        AppCard(
+          child: Text(
+            'Sizga hali birorta bo\'lim biriktirilmagan. Boshqaruvchiga '
+            'murojaat qiling.',
+          ),
+        ),
+        SizedBox(height: 14),
+      ];
+    }
+
+    // Bir necha kasbda: shu davrda ishi borlari birinchi (tartib saqlanadi).
+    final ordered = [
+      ...roles.where((r) => r.active),
+      ...roles.where((r) => !r.active),
+    ];
+    return [
+      for (final r in ordered) ...[
+        _RoleCard(
+          role: r,
+          showSums: showPay,
+          onOpen: l == null
+              ? null
+              : (kind) => _openList(
+                    kind,
+                    showShares: _paid(r.kind, showPay: showPay),
+                  ),
+        ),
+        const SizedBox(height: 14),
+      ],
+    ];
+  }
+
+  /// Ishbayi ko'rsatiladi, lekin maosh turi bu ishni o'z ichiga olmaydi.
+  bool _unpaid(PieceKind kind, {required bool showPay}) =>
+      showPay && _staff != null && !_kinds.contains(kind);
+}
+
+/// "≈ 3 600 so'm kutilmoqda" — tor plitkada so'z o'rtasidan bo'linmaydi:
+/// "≈ 3 600" birga, "so'm" undan keyin oddiy probel bilan.
+String _expected(double v) => '≈\u00a0${formatMoney(v)} so\'m kutilmoqda';
+
+/// Manfiy summa haqiqiy minus belgisi bilan: "−20 000 so'm".
+String _money(double v) => v < 0 ? '−${formatSom(-v)}' : formatSom(v);
+
+String _plus(double v) => v < 0 ? '−${formatSom(-v)}' : '+${formatSom(v)}';
+
+// ---------------------------------------------------------------------------
+
+class _Note {
+  const _Note(this.text, this.tone, [this.icon]);
+  final String text;
+  final StageTone tone;
+  final IconData? icon;
+}
+
+/// Bosiladigan ko'rsatkich: nomi, soni, ulushi va izohlar.
+class _Tile {
+  const _Tile({
+    required this.label,
+    required this.count,
+    required this.list,
+    this.money,
+    this.moneyTone = StageTone.success,
+    this.notes = const [],
+  });
+
+  final String label;
+  final int count;
+  final WorkListKind list;
+
+  /// "+24 000 so'm", "tez orada" yoki null (ulush ko'rsatilmaydi).
+  final String? money;
+  final StageTone moneyTone;
+  final List<_Note> notes;
+}
+
+/// Bitta kasb kartasi ma'lumoti.
+class _Role {
+  _Role({
+    required this.kind,
+    required this.title,
+    required this.icon,
+    required this.tone,
+    required this.tiles,
+    this.services = const [],
+    this.fallback = '',
+    this.total,
+    this.totalNote,
+    this.unpaid = false,
+  });
+
+  final PieceKind kind;
+  final String title;
+  final IconData icon;
+  final StageTone tone;
+  final List<_Tile> tiles;
+  final List<ServiceRow> services;
+  final String fallback;
+
+  /// "Jami ishbayi" — null bo'lsa ko'rsatilmaydi.
+  final double? total;
+  final String? totalNote;
+
+  /// Maosh turi bu ishni o'z ichiga olmaydi (ishbayi hisoblanmaydi).
+  final bool unpaid;
+
+  bool get active => tiles.any((t) => t.count > 0) || (total ?? 0) != 0;
+}
+
+class _RoleCard extends StatelessWidget {
+  const _RoleCard({
+    required this.role,
+    required this.showSums,
+    required this.onOpen,
+  });
+
+  final _Role role;
+
+  /// Xizmatlar bo'yicha summalar ko'rsatiladimi.
+  final bool showSums;
+
+  /// Ko'rsatkich bosilganda (ro'yxat hali o'qilmagan bo'lsa — null).
+  final void Function(WorkListKind kind)? onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tiles = role.tiles;
+    final rows = <Widget>[];
+    for (var i = 0; i < tiles.length; i += 2) {
+      final a = tiles[i];
+      final b = i + 1 < tiles.length ? tiles[i + 1] : null;
+      if (rows.isNotEmpty) rows.add(const SizedBox(height: 10));
+      rows.add(IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: _tile(a)),
+            if (b != null) ...[
+              const SizedBox(width: 10),
+              Expanded(child: _tile(b)),
+            ],
+          ],
         ),
       ));
     }
-    return cards;
+    final total = role.total;
+    return AppCard(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              IconTile(icon: role.icon, tone: role.tone, size: 36, radius: 10),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  role.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleMedium,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          ...rows,
+          if (role.services.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            ServiceLines(rows: role.services, dense: true, showSums: showSums),
+          ] else if (role.fallback.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Text(role.fallback, style: theme.textTheme.bodyMedium),
+          ],
+          if (total != null) ...[
+            const Divider(height: 22),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Jami ishbayi',
+                    style: theme.textTheme.titleSmall,
+                  ),
+                ),
+                Text(
+                  _money(total),
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: total < 0
+                        ? StageTone.danger.ink(context)
+                        : StageTone.success.ink(context),
+                    fontWeight: FontWeight.w800,
+                    fontFeatures: AppFonts.tabular,
+                  ),
+                ),
+              ],
+            ),
+            if (role.totalNote != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  role.totalNote!,
+                  style: theme.textTheme.bodySmall
+                      ?.copyWith(color: StageTone.warning.ink(context)),
+                ),
+              ),
+          ] else if (role.unpaid) ...[
+            const SizedBox(height: 10),
+            Text(
+              'Bu ish uchun ishbayi belgilanmagan',
+              style: theme.textTheme.bodySmall
+                  ?.copyWith(color: context.colorTextSecondary),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _tile(_Tile t) => _StatTile(
+        tile: t,
+        onTap: onOpen == null ? null : () => onOpen!(t.list),
+      );
+}
+
+class _StatTile extends StatelessWidget {
+  const _StatTile({required this.tile, this.onTap});
+
+  final _Tile tile;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final secondary = context.colorTextSecondary;
+    return Material(
+      color: context.colorSurfaceMuted,
+      borderRadius: BorderRadius.circular(Radii.md),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 8, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                tile.label,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelLarge?.copyWith(color: secondary),
+              ),
+              const SizedBox(height: 2),
+              Row(
+                children: [
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        '${tile.count} ta',
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          fontFeatures: AppFonts.tabular,
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (onTap != null)
+                    Icon(Icons.chevron_right_rounded,
+                        size: 22, color: secondary),
+                ],
+              ),
+              if (tile.money != null)
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    tile.money!,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      // Nol — kulrang (ish bor, ulush yo'q).
+                      color: tile.money == _plus(0)
+                          ? secondary
+                          : tile.moneyTone.ink(context),
+                      fontWeight: FontWeight.w700,
+                      fontFeatures: AppFonts.tabular,
+                    ),
+                  ),
+                ),
+              for (final n in tile.notes)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (n.icon != null) ...[
+                        Padding(
+                          padding: const EdgeInsets.only(top: 1),
+                          child: Icon(n.icon,
+                              size: 14, color: n.tone.ink(context)),
+                        ),
+                        const SizedBox(width: 4),
+                      ],
+                      Expanded(
+                        child: Text(
+                          n.text,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: n.tone == StageTone.neutral
+                                ? secondary
+                                : n.tone.ink(context),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Kichik ogohlantirish satri (ma'lumotning bir qismi o'qilmadi).
+class _Notice extends StatelessWidget {
+  const _Notice(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      decoration: BoxDecoration(
+        color: StageTone.warning.soft(context),
+        borderRadius: BorderRadius.circular(Radii.sm),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.cloud_off_rounded,
+              size: 18, color: StageTone.warning.ink(context)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              text,
+              style: theme.textTheme.bodySmall
+                  ?.copyWith(color: StageTone.warning.ink(context)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Tanlangan davrda hisoblangan ish haqi (ishbayi) — bir necha kasbda
+/// ishlovchida kasblar bo'yicha taqsimoti bilan.
+class _EarnedCard extends StatelessWidget {
+  const _EarnedCard({
+    required this.work,
+    required this.kinds,
+    required this.configured,
+    required this.range,
+    required this.now,
+    this.pending = 0,
+  });
+
+  final WorkTally work;
+  final Set<PieceKind> kinds;
+  final bool configured;
+  final DateRange range;
+  final DateTime now;
+
+  /// Narxi hali aniqlanmagan olib kelishlar soni.
+  final int pending;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final ink = StageTone.success.ink(context);
+    // Qayta yuvish jarimasi ham ayiriladi ("Ishxonam qoidalari").
+    final total = work.piecePay(kinds) - work.rewashFine;
+    final parts = <(String, double)>[
+      if (kinds.contains(PieceKind.dispatch) && work.dispatcherPay != 0)
+        ('Qabul qilish', work.dispatcherPay),
+      if (kinds.contains(PieceKind.courier) && work.courierPay != 0)
+        ('Yetkazish', work.courierPay),
+      if (kinds.contains(PieceKind.wash) && work.washNet != 0)
+        ('Yuvish', work.washNet),
+      if (kinds.contains(PieceKind.pack) && work.packPay != 0)
+        ('Qadoqlash', work.packPay),
+      if (work.rewashFine > 0) ('Qayta yuvish jarimasi', -work.rewashFine),
+    ];
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      decoration: BoxDecoration(
+        color: StageTone.success.soft(context),
+        borderRadius: BorderRadius.circular(Radii.lg),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          LayoutBuilder(builder: (context, c) {
+            final title = Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Hisoblangan ish haqi',
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: ink,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Text(
+                  configured
+                      ? range.label(now: now)
+                      : '${range.label(now: now)} · maosh turi hali belgilanmagan',
+                  style: theme.textTheme.bodySmall?.copyWith(color: ink),
+                ),
+              ],
+            );
+            final amount = Text(
+              _money(total),
+              style: theme.textTheme.headlineSmall?.copyWith(
+                color: ink,
+                fontWeight: FontWeight.w800,
+                fontFeatures: AppFonts.tabular,
+              ),
+            );
+            // Tor ekranda (yoki katta shriftda) — summa sarlavha ostida.
+            if (c.maxWidth < 300) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  title,
+                  const SizedBox(height: 4),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: amount,
+                  ),
+                ],
+              );
+            }
+            return Row(
+              children: [
+                Expanded(child: title),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: amount,
+                    ),
+                  ),
+                ),
+              ],
+            );
+          }),
+          // Bir necha kasb (yoki jarima) bo'lsa — nimadan yig'ilgani.
+          if (parts.length >= 2) ...[
+            const SizedBox(height: 8),
+            for (final p in parts)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        p.$1,
+                        style: theme.textTheme.bodySmall?.copyWith(color: ink),
+                      ),
+                    ),
+                    Text(
+                      _money(p.$2),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: p.$2 < 0 ? StageTone.danger.ink(context) : ink,
+                        fontWeight: FontWeight.w700,
+                        fontFeatures: AppFonts.tabular,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+          if (pending > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Row(
+                children: [
+                  Icon(Icons.schedule_rounded,
+                      size: 14, color: StageTone.warning.ink(context)),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(
+                      'Yana $pending ta buyurtma ulushi — tez orada',
+                      style: theme.textTheme.bodySmall
+                          ?.copyWith(color: StageTone.warning.ink(context)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
   }
 }
 
@@ -414,14 +1125,19 @@ class _ClockHeaderState extends State<_ClockHeader> {
                   ),
                 ),
                 const SizedBox(height: 2),
-                Text(
-                  '${UzDates.dayMonth(now)}, ${now.year}-yil',
-                  style: theme.textTheme.bodyLarge
-                      ?.copyWith(color: Colors.white.withValues(alpha: 0.88)),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    '${UzDates.dayMonth(now)}, ${now.year}-yil',
+                    style: theme.textTheme.bodyLarge
+                        ?.copyWith(color: Colors.white.withValues(alpha: 0.88)),
+                  ),
                 ),
               ],
             ),
           ),
+          const SizedBox(width: 12),
           Text(
             UzDates.time(now),
             style: theme.textTheme.displaySmall?.copyWith(
@@ -477,13 +1193,12 @@ class _MyHandCard extends StatelessWidget {
                   Row(
                     children: [
                       Expanded(
-                        child: _Mini(
-                            label: 'Naqd', value: formatSom(m.naqd)),
+                        child: _Mini(label: 'Naqd', value: formatSom(m.naqd)),
                       ),
                       const SizedBox(width: 8),
                       Expanded(
-                        child: _Mini(
-                            label: 'Kartada', value: formatSom(m.karta)),
+                        child:
+                            _Mini(label: 'Kartada', value: formatSom(m.karta)),
                       ),
                     ],
                   ),
@@ -525,23 +1240,23 @@ class _MyHandCard extends StatelessWidget {
                   // karta pulidan, yoki shaxsiy pulidan. Faqat "O'z pulidan
                   // chiqim" vakolati bilan (2026-12-10).
                   if (user.access.can(StaffPermission.handExpense)) ...[
-                  const SizedBox(height: 10),
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                        minimumSize: const Size.fromHeight(46)),
-                    onPressed: () async {
-                      final saved = await showExpenseForm(
-                        context,
-                        userId: user.id,
-                        userName: user.name,
-                      );
-                      if (saved == true && context.mounted) {
-                        showResult(context, 'Chiqim yozildi');
-                      }
-                    },
-                    icon: const Icon(Icons.remove_circle_outline_rounded),
-                    label: const Text('Chiqim qilish'),
-                  ),
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(46)),
+                      onPressed: () async {
+                        final saved = await showExpenseForm(
+                          context,
+                          userId: user.id,
+                          userName: user.name,
+                        );
+                        if (saved == true && context.mounted) {
+                          showResult(context, 'Chiqim yozildi');
+                        }
+                      },
+                      icon: const Icon(Icons.remove_circle_outline_rounded),
+                      label: const Text('Chiqim qilish'),
+                    ),
                   ],
                 ],
               ),
@@ -587,189 +1302,6 @@ class _Mini extends StatelessWidget {
   }
 }
 
-class _Line {
-  const _Line(this.label, this.value, {this.tone});
-  final String label;
-  final String value;
-  final StageTone? tone;
-}
-
-class _WorkCard extends StatelessWidget {
-  const _WorkCard({
-    required this.title,
-    required this.icon,
-    required this.tone,
-    required this.pay,
-    required this.lines,
-    this.showPay = true,
-    this.services = const [],
-    this.fallback = '',
-  });
-
-  final String title;
-  final IconData icon;
-  final StageTone tone;
-  final double pay;
-
-  /// Ishbayi summalari ko'rsatiladimi ("Ishxonam qoidalari").
-  final bool showPay;
-  final List<_Line> lines;
-  final List<ServiceRow> services;
-  final String fallback;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return AppCard(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              IconTile(icon: icon, tone: tone, size: 36, radius: 10),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleMedium,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          for (final l in lines)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 3),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      l.label,
-                      style: theme.textTheme.bodyLarge?.copyWith(
-                        color: l.tone?.ink(context),
-                      ),
-                    ),
-                  ),
-                  Text(
-                    l.value,
-                    style: theme.textTheme.bodyLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: l.tone?.ink(context),
-                      fontFeatures: AppFonts.tabular,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          if (services.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            ServiceLines(rows: services, dense: true, showSums: showPay),
-          ] else if (fallback.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text(fallback, style: theme.textTheme.bodyMedium),
-          ],
-          if (showPay) ...[
-          const Divider(height: 20),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Ishbayi',
-                  style: theme.textTheme.bodyMedium
-                      ?.copyWith(color: context.colorTextSecondary),
-                ),
-              ),
-              Text(
-                formatSom(pay),
-                style: theme.textTheme.titleMedium?.copyWith(
-                  color: StageTone.success.ink(context),
-                  fontWeight: FontWeight.w800,
-                  fontFeatures: AppFonts.tabular,
-                ),
-              ),
-            ],
-          ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-/// Tanlangan davrda hisoblangan ish haqi (ishbayi).
-class _EarnedCard extends StatelessWidget {
-  const _EarnedCard({
-    required this.work,
-    required this.kinds,
-    required this.configured,
-    required this.range,
-    required this.now,
-  });
-
-  final WorkTally work;
-  final Set<PieceKind> kinds;
-  final bool configured;
-  final DateRange range;
-  final DateTime now;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    // Qayta yuvish jarimasi ham ayiriladi ("Ishxonam qoidalari").
-    final total = work.piecePay(kinds) - work.rewashFine;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-      decoration: BoxDecoration(
-        color: StageTone.success.soft(context),
-        borderRadius: BorderRadius.circular(Radii.lg),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Hisoblangan ish haqi',
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    color: StageTone.success.ink(context),
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                Text(
-                  configured
-                      ? range.label(now: now)
-                      : '${range.label(now: now)} · maosh turi hali belgilanmagan',
-                  style: theme.textTheme.bodySmall
-                      ?.copyWith(color: StageTone.success.ink(context)),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Flexible(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerRight,
-              child: Text(
-                formatSom(total),
-                style: theme.textTheme.headlineSmall?.copyWith(
-                  color: StageTone.success.ink(context),
-                  fontWeight: FontWeight.w800,
-                  fontFeatures: AppFonts.tabular,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 /// Joriy oy: hisoblangan, avans, bonus/jarima, berilgan va qolgan.
 class _MonthCard extends StatelessWidget {
   const _MonthCard({
@@ -794,7 +1326,8 @@ class _MonthCard extends StatelessWidget {
     final accrued = fixed + piece + self.adjustments - work.rewashFine;
     final remaining = accrued - self.paid;
 
-    Widget row(String label, double v, {StageTone? tone, bool strong = false}) =>
+    Widget row(String label, double v,
+            {StageTone? tone, bool strong = false}) =>
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 4),
           child: Row(

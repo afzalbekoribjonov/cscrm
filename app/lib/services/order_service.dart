@@ -334,6 +334,28 @@ class OrderService implements OrderWriter {
         .map((event) => _parse(event.snapshot));
   }
 
+  /// "Faoliyatim" ro'yxatlari uchun: FAOL buyurtmalar + [from] dan beri
+  /// topshirilganlar.
+  ///
+  /// Davrda bajarilgan har qanday ish (olib kelish, yuvish, qadoqlash,
+  /// topshirish) shu ikki to'plamdan biriga tushadi: buyurtma hali
+  /// topshirilmagan yoki o'sha ishdan KEYIN topshirilgan.
+  ///
+  /// Yuklama: joriy davr uchun — davrdagi topshirishlar; o'tgan davr
+  /// uchun — davr oxiridan yana [_myWorkSlack] ichida topshirilganlar
+  /// ham (butun "hozirgacha" emas). Undan ham keyin topshirilgan (masalan
+  /// omborda uzoq turgan) buyurtma o'tgan davr RO'YXATIGA tushmasligi
+  /// mumkin — summalar baribir ish hisobidan (`work_days`) olinadi.
+  Stream<List<Order>> streamMyWork(DateTime from, DateTime to) {
+    return combineLatest2(
+      streamActiveOrders(),
+      streamOrdersDeliveredBetween(from, to.add(_myWorkSlack)),
+      _mergeById,
+    );
+  }
+
+  static const _myWorkSlack = Duration(days: 31);
+
   /// Qarzi qolgan buyurtmalar.
   ///
   /// `debtAmount` bo'yicha indeks: 0 dan katta qiymatlar. Qarzi yo'q va
@@ -663,7 +685,25 @@ class OrderService implements OrderWriter {
     final accepted = order.status == OrderStatus.olibKelish &&
         toStatus == OrderStatus.yuvishda;
 
+    // Olib kelish ulushi — QABUL QILINGANDA (2026-12-10). Narx ma'lum
+    // bo'lsa darhol yoziladi; o'lchanmagan bo'lsa 0 ("tez orada") va narx
+    // aniqlanganda tuzatiladi ([_revisePickup]), topshirishda esa yakuniy
+    // narx bilan solishtiriladi ([markDelivered]).
+    final pickupSum = order.totalPrice > 0 ? order.totalPrice : 0.0;
+    final pickup = accepted && order.pickupShare == null && _ledger.extended
+        ? OrderShare(
+            by: byEmployeeId,
+            name: byName,
+            day: dayKey(DateTime.now()),
+            sum: pickupSum,
+            pay: _ledger.rates.pickupPay(pickupSum),
+            pct: _ledger.rates.pickupPct,
+          )
+        : null;
+
     await awaitOrQueue(_scope.root.update({
+      if (pickup != null)
+        'orders/${order.id}/pickupCredit': pickup.toMap(),
       'orders/${order.id}/status': toStatus.key,
       if (deadline != null && order.deadline == null)
         'orders/${order.id}/deadline': deadline.millisecondsSinceEpoch,
@@ -713,6 +753,36 @@ class OrderService implements OrderWriter {
         note: 'Oldindan to\'lov',
       );
     }
+    if (pickup != null) {
+      _ledger.commit(LedgerBatch()
+        ..pickup(pickup.day, pickup.by, pickup.name,
+            sum: pickup.sum, pay: pickup.pay));
+    }
+  }
+
+  /// Narx o'zgargan bo'lsa — olib kelish ulushi yangi narxga moslanadi.
+  ///
+  /// Tranzaksiya ICHIDA, `totalPrice` hisoblangandan keyin chaqiriladi;
+  /// o'zgargan bo'lsa (avvalgi, yangi) qaytaradi — ish hisobiga
+  /// `onCommitted` da yoziladi. Topshirilgan buyurtma bu yerda
+  /// tuzatilmaydi: yakuniy narx [markDelivered] da solishtiriladi.
+  (OrderShare, OrderShare)? _revisePickup(Map<String, dynamic> map) {
+    if (!_ledger.extended) return null;
+    if (map['status'] == OrderStatus.yetgazildi.key) return null;
+    final before = OrderShare.fromMap(map['pickupCredit']);
+    if (before == null) return null;
+    final total = (map['totalPrice'] as num?)?.toDouble() ?? 0;
+    final sum = total > 0 ? total : 0.0;
+    if (sum == before.sum) return null;
+    final after = before.revised(sum);
+    map['pickupCredit'] = after.toMap();
+    return (before, after);
+  }
+
+  void _commitPickupRevision((OrderShare, OrderShare)? r) {
+    if (r == null) return;
+    _ledger.commit(LedgerBatch()
+      ..revisePickup(r.$1, r.$2, today: dayKey(DateTime.now())));
   }
 
   /// Oldindan to'lov tarix yozuvi. Tushum hisoboti uni O'Z KUNIDA
@@ -849,6 +919,21 @@ class OrderService implements OrderWriter {
               // olinadi. Kvitansiya o'chiriladi — ikki marta olinmaydi.
               reversed = ItemCredit.fromMap(updated['washCredit']);
               updated.remove('washCredit');
+              // Qaytarilgan kvitansiya saqlanadi (2026-12-10): xodimning
+              // "Faoliyatim" ro'yxati asl yuvishni ham, ushlanmani ham
+              // hisobdagidek ko'rsatadi.
+              final back = reversed;
+              if (back != null) {
+                // Jarima ish hisobiga faqat kengaytirilgan rejimda yoziladi
+                // ([LedgerBatch.fine]) — kvitansiyada ham shunday.
+                final fine =
+                    _ledger.extended ? _policies().rewashFineAmount : 0.0;
+                updated['rewashedCredit'] = {
+                  ...back.toMap(),
+                  'rday': today,
+                  if (fine > 0) 'fine': fine,
+                };
+              }
             case ItemStatus.navbatda:
             case ItemStatus.yuvilmoqda:
               break;
@@ -1063,6 +1148,10 @@ class OrderService implements OrderWriter {
     // Dastavchik ulushi — AYNAN topshirilgan xizmatlar narxidan.
     var handedSum = 0.0;
     final today = dayKey(DateTime.now());
+    // Ulush kvitansiyasi buyurtmada ham saqlanadi (2026-12-10). Kalit
+    // tranzaksiyadan TASHQARIDA: qayta urinishda ham bitta yozuv.
+    final shareKey = _newHistoryKey();
+    OrderShare? deliverShare;
 
     // `markDelivered` bilan bir xil yo'l: aloqa sust bo'lsa ham mijoz
     // eshigi oldida ish to'xtamasin — o'zgarish qurilmada darhol
@@ -1098,6 +1187,24 @@ class OrderService implements OrderWriter {
       applied = amount <= 0 ? 0 : (amount > open ? open : amount);
       if (applied > 0) map['prepaidAmount'] = prepaid + applied;
 
+      deliverShare = null;
+      if (_ledger.enabled) {
+        final rates = _ledger.rates;
+        final share = OrderShare(
+          by: byEmployeeId,
+          name: byName,
+          day: today,
+          sum: handedSum,
+          pay: rates.courierPay(handedSum),
+          pct: rates.courierPct,
+        );
+        deliverShare = share;
+        map['deliverCredits'] = {
+          ...asFirebaseMap(map['deliverCredits']),
+          shareKey: {...share.toMap(), 'at': ServerValue.timestamp},
+        };
+      }
+
       map['items'] = all;
       map.addAll(_lastAction(byEmployeeId));
       return Transaction.success(map);
@@ -1116,7 +1223,8 @@ class OrderService implements OrderWriter {
       if (!_ledger.enabled) return;
       _ledger.commit(LedgerBatch()
         ..deliver(today, byEmployeeId, byName,
-            sum: handedSum, pay: _ledger.rates.courierPay(handedSum)));
+            sum: handedSum,
+            pay: deliverShare?.pay ?? _ledger.rates.courierPay(handedSum)));
     });
 
     if (handed.isEmpty) return;
@@ -1149,10 +1257,13 @@ class OrderService implements OrderWriter {
   }) async {
     if (items.isEmpty) return;
     final ref = _scope.ref('orders/$orderId');
+    (OrderShare, OrderShare)? pickupRevision;
     // Tranzaksiya server bilan ishlaydi (bir vaqtda ikki xodim xizmat
     // qo'shsa kalitlar to'qnashmasligi uchun) - aloqa bo'lmasa uzoq
     // kutmay, tushunarli xatolik bilan qaytamiz.
     await awaitOrFail(ref.runTransaction((current) {
+      // Har urinishda qaytadan: oxirgi (qabul qilingan) urinish hisoblanadi.
+      pickupRevision = null;
       if (current == null) return Transaction.success(current);
       final map = Map<String, dynamic>.from(current as Map);
       final existingItems = asFirebaseMap(map['items']);
@@ -1179,8 +1290,10 @@ class OrderService implements OrderWriter {
       map['items'] = newItemsMap;
       map['totalPrice'] = totalPrice;
       map['itemCount'] = newItemsMap.length;
+      pickupRevision = _revisePickup(map);
       return Transaction.success(map);
     }));
+    _commitPickupRevision(pickupRevision);
 
     await awaitOrQueue(_scope
         .ref('order_history/${_newHistoryKey()}')
@@ -1216,6 +1329,7 @@ class OrderService implements OrderWriter {
     void Function()? onCommitted,
   }) async {
     final ref = _scope.ref('orders/$orderId');
+    (OrderShare, OrderShare)? pickupRevision;
 
     await _transact(ref, (current) {
       // Buyurtma o'chirilgan bo'lsa qayta yaratib yubormaymiz.
@@ -1230,9 +1344,14 @@ class OrderService implements OrderWriter {
       map['totalPrice'] = sumItemPrices(items);
       map['itemCount'] = items.length;
       map.addAll(_lastAction(byEmployeeId));
+      // Narx o'zgarishi (o'lchash, xizmat o'chirish) olib kelish ulushiga.
+      pickupRevision = _revisePickup(map);
 
       return Transaction.success(map);
-    }, onCommitted: onCommitted);
+    }, onCommitted: () {
+      _commitPickupRevision(pickupRevision);
+      onCommitted?.call();
+    });
 
     // Tarix ALOHIDA yoziladi: tranzaksiya faqat o'z tuguni ichiga yoza
     // oladi, tarix esa endi boshqa tugunda. Nazariy jihatdan tranzaksiya
@@ -1450,6 +1569,13 @@ class OrderService implements OrderWriter {
     var pickerId = '';
     var pickerName = '';
     CreateCredit? createCredit;
+    // Ulush kvitansiyalari (2026-12-10) — tranzaksiya ichida aniqlanadi.
+    final shareKey = _newHistoryKey();
+    var deliverPay = 0.0;
+    OrderShare? dispatchShare;
+    OrderShare? pickupBefore;
+    OrderShare? pickupAfter;
+    OrderShare? pickupLegacy;
 
     await _transact(_scope.ref('orders/${order.id}'), (current) {
       if (current == null) return Transaction.abort();
@@ -1475,6 +1601,75 @@ class OrderService implements OrderWriter {
       // Olib kelgan dastavchik (faqat "Olib kelish" turidagi buyurtmada).
       pickerId = map['pickedUpBy'] as String? ?? '';
       pickerName = map['pickedUpByName'] as String? ?? '';
+
+      // Ulush kvitansiyalari: topshirish, olib kelish (yakuniy narx bilan
+      // solishtiriladi) va dispetcher. Ish hisobiga AYNAN shular yoziladi.
+      final rates = _ledger.rates;
+      deliverPay = rates.courierPay(deliverSum);
+      dispatchShare = null;
+      pickupBefore = null;
+      pickupAfter = null;
+      pickupLegacy = null;
+      if (_ledger.enabled) {
+        map['deliverCredits'] = {
+          ...asFirebaseMap(map['deliverCredits']),
+          shareKey: {
+            ...OrderShare(
+              by: byEmployeeId,
+              name: byName,
+              day: today,
+              sum: deliverSum,
+              pay: deliverPay,
+              pct: rates.courierPct,
+            ).toMap(),
+            'at': ServerValue.timestamp,
+          },
+        };
+        final paidAtCreation = createCredit != null &&
+            createCredit!.mode == DispatcherMode.fixed &&
+            createCredit!.pay > 0;
+        if (!paidAtCreation && creatorId.isNotEmpty) {
+          final pay = rates.dispatchPay(orderTotal);
+          if (pay > 0 || rates.dispatcherValue > 0) {
+            final share = OrderShare(
+              by: creatorId,
+              name: creatorName,
+              day: today,
+              sum: orderTotal,
+              pay: pay,
+              pct: rates.dispatcherMode == DispatcherMode.percent
+                  ? rates.dispatcherValue
+                  : 0,
+            );
+            dispatchShare = share;
+            map['dispatchCredit'] = share.toMap();
+          }
+        }
+      }
+      if (_ledger.extended) {
+        final stored = OrderShare.fromMap(map['pickupCredit']);
+        if (stored != null) {
+          // Qabul qilinganda yozilgan — yakuniy narxga moslanadi.
+          if (stored.sum != orderTotal) {
+            final revised = stored.revised(orderTotal);
+            pickupBefore = stored;
+            pickupAfter = revised;
+            map['pickupCredit'] = revised.toMap();
+          }
+        } else if (pickerId.isNotEmpty && rates.pickupPct > 0) {
+          // 2026-12-10 dan OLDIN olib kelingan — ulush shu yerda.
+          final share = OrderShare(
+            by: pickerId,
+            name: pickerName,
+            day: today,
+            sum: orderTotal,
+            pay: rates.pickupPay(orderTotal),
+            pct: rates.pickupPct,
+          );
+          pickupLegacy = share;
+          map['pickupCredit'] = share.toMap();
+        }
+      }
       // Bo'lib topshirishda oldindan olingan pul — mijozdan faqat qolgan
       // qismi so'raladi va farq (qarz/skidka) shu qoldiqdan hisoblanadi.
       final prepaid = (map['prepaidAmount'] as num?)?.toDouble() ?? 0;
@@ -1544,27 +1739,28 @@ class OrderService implements OrderWriter {
         );
       }
       if (!_ledger.enabled) return;
-      final rates = _ledger.rates;
       final batch = LedgerBatch()
         ..deliver(today, byEmployeeId, byName,
-            sum: deliverSum, pay: rates.courierPay(deliverSum));
-      // Olib kelish ulushi — olib kelgan dastavchikka, yakuniy narxdan.
-      if (pickerId.isNotEmpty && rates.pickupPct > 0) {
-        batch.pickup(today, pickerId, pickerName,
-            sum: orderTotal, pay: rates.pickupPay(orderTotal));
+            sum: deliverSum, pay: deliverPay);
+      // Olib kelish ulushi — olib kelgan dastavchikka: qabul qilinganda
+      // yozilgani yakuniy narxga tuzatiladi; eski buyurtmada — shu yerda.
+      final before = pickupBefore;
+      final after = pickupAfter;
+      if (before != null && after != null) {
+        batch.revisePickup(before, after, today: today);
+      }
+      final legacy = pickupLegacy;
+      if (legacy != null) {
+        batch.pickup(today, legacy.by, legacy.name,
+            sum: legacy.sum, pay: legacy.pay);
       }
       // Dispetcher ulushi — TOPSHIRILGANDA (qat'iy yoki foiz). 2026-12
       // dan oldin yaratilganda "har buyurtmaga N so'm" olgan buyurtma
       // uchun IKKINCHI marta yozilmaydi.
-      final paidAtCreation = createCredit != null &&
-          createCredit!.mode == DispatcherMode.fixed &&
-          createCredit!.pay > 0;
-      if (!paidAtCreation && creatorId.isNotEmpty) {
-        final pay = rates.dispatchPay(orderTotal);
-        if (pay > 0 || rates.dispatcherValue > 0) {
-          batch.dispatch(today, creatorId, creatorName,
-              sum: orderTotal, pay: pay);
-        }
+      final dispatch = dispatchShare;
+      if (dispatch != null) {
+        batch.dispatch(today, dispatch.by, dispatch.name,
+            sum: dispatch.sum, pay: dispatch.pay);
       }
       _ledger.commit(batch);
     });
@@ -1767,11 +1963,17 @@ class OrderService implements OrderWriter {
   /// (bo'lsa) qaytarib olinadi — o'chirilgan buyurtma uchun to'lanmaydi.
   Future<void> deleteOrder(Order order) async {
     await awaitOrQueue(_scope.ref('orders/${order.id}').remove());
+    final today = dayKey(DateTime.now());
+    final batch = LedgerBatch();
     final credit = order.createCredit;
-    if (credit != null) {
-      _ledger.commit(
-          LedgerBatch()..uncreate(credit, today: dayKey(DateTime.now())));
+    if (credit != null) batch.uncreate(credit, today: today);
+    // Olib kelish ulushi qabul qilinganda yozilgan — buyurtma bekor
+    // qilinsa qaytariladi (tushum bo'lmaydi).
+    final pickup = order.pickupShare;
+    if (pickup != null && _ledger.extended) {
+      batch.unpickup(pickup, today: today);
     }
+    _ledger.commit(batch);
   }
 
   /// Buyurtmaning asosiy ma'lumotlarini tahrirlaydi (mahsulotlar, holat va

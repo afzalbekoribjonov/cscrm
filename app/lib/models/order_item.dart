@@ -24,6 +24,9 @@ class OrderItem {
     this.handedByName = '',
     this.washCredit,
     this.packCredit,
+    this.rewashedCredit,
+    this.rewashedDay = '',
+    this.rewashedFine = 0,
   });
 
   factory OrderItem.fromMap(String key, Map<dynamic, dynamic> map) {
@@ -70,6 +73,9 @@ class OrderItem {
       handedByName: map['handedByName'] as String? ?? '',
       washCredit: ItemCredit.fromMap(map['washCredit']),
       packCredit: ItemCredit.fromMap(map['packCredit']),
+      rewashedCredit: ItemCredit.fromMap(map['rewashedCredit']),
+      rewashedDay: _rewashed(map, 'rday') as String? ?? '',
+      rewashedFine: (_rewashed(map, 'fine') as num?)?.toDouble() ?? 0,
     );
   }
 
@@ -114,6 +120,13 @@ class OrderItem {
   /// Kim qadoqlagani va unga yozilgan ishbayi.
   final ItemCredit? packCredit;
 
+  /// Qayta yuvishga qaytganda qaytarib olingan (oxirgi) yuvish
+  /// kvitansiyasi (2026-12-10): asl yuvish o'z kunida, ushlanma va jarima
+  /// [rewashedDay] da — "Faoliyatim" ro'yxati ish hisobi bilan bir xil.
+  final ItemCredit? rewashedCredit;
+  final String rewashedDay;
+  final double rewashedFine;
+
   /// Hajm matni kiritilganmi (narx hisoblangan).
   bool get isMeasured => hajm.isNotEmpty;
 
@@ -142,4 +155,9 @@ class OrderItem {
         if (handedBy.isNotEmpty) 'handedBy': handedBy,
         if (handedByName.isNotEmpty) 'handedByName': handedByName,
       };
+}
+
+Object? _rewashed(Map<dynamic, dynamic> map, String key) {
+  final raw = map['rewashedCredit'];
+  return raw is Map ? raw[key] : null;
 }

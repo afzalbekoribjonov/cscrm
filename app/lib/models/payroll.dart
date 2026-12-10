@@ -932,3 +932,82 @@ class CreateCredit {
   Map<String, Object?> toMap() =>
       {'by': by, 'day': day, 'pay': pay, 'mode': mode.key};
 }
+
+/// Buyurtma darajasidagi ulush kvitansiyasi (2026-12-10): olib kelish
+/// (`pickupCredit`), har bir topshirish (`deliverCredits/{kalit}`) va
+/// dispetcher (`dispatchCredit`).
+///
+/// Ish hisobiga (`work_days`) yozilgan summaning AYNAN nusxasi —
+/// "Faoliyatim"dagi ro'yxat har bir buyurtmadan qancha ulush tushganini
+/// hisob bilan bir xil ko'rsatadi, tuzatish va qaytarish ham shundan.
+class OrderShare {
+  const OrderShare({
+    required this.by,
+    required this.name,
+    required this.day,
+    required this.sum,
+    required this.pay,
+    this.pct = 0,
+    this.at = 0,
+  });
+
+  static OrderShare? fromMap(Object? raw) {
+    if (raw is! Map) return null;
+    final by = raw['by'] as String? ?? '';
+    final day = raw['day'] as String? ?? '';
+    if (by.isEmpty || day.length != 8) return null;
+    double n(Object? v) => v is num && v.isFinite ? v.toDouble() : 0;
+    return OrderShare(
+      by: by,
+      name: raw['name'] as String? ?? '',
+      day: day,
+      sum: n(raw['sum']),
+      pay: n(raw['pay']),
+      pct: n(raw['pct']),
+      at: (raw['at'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  /// [sum] dan [pct] foiz — so'mga yaxlitlangan ([PayrollRates] kabi).
+  static double payOf(double sum, double pct) {
+    final v = sum * pct / 100;
+    return v.isFinite ? v.roundToDouble() : 0;
+  }
+
+  final String by;
+  final String name;
+
+  /// Ish hisobiga yozilgan kun ("20261210").
+  final String day;
+
+  /// Ulush hisoblangan summa (buyurtma narxi yoki topshirilgan xizmatlar).
+  final double sum;
+  final double pay;
+
+  /// Ish bajarilgan paytdagi foiz — keyingi tuzatishlar ham shu foizdan.
+  final double pct;
+
+  /// Topshirish lahzasi (ms) — faqat topshirish kvitansiyasida.
+  final int at;
+
+  /// Narx o'zgardi — yangi summa, o'sha foiz.
+  OrderShare revised(double newSum) => OrderShare(
+        by: by,
+        name: name,
+        day: day,
+        sum: newSum,
+        pay: payOf(newSum, pct),
+        pct: pct,
+        at: at,
+      );
+
+  Map<String, Object?> toMap() => {
+        'by': by,
+        if (name.isNotEmpty) 'name': name,
+        'day': day,
+        'sum': sum,
+        'pay': pay,
+        if (pct > 0) 'pct': pct,
+        if (at > 0) 'at': at,
+      };
+}

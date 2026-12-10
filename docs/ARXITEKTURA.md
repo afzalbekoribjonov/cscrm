@@ -593,3 +593,47 @@ yoqadi/o'chiradi) va to'rt vakolat (xodim kartasida beriladi).
 Qoidalar joylanmaguncha yangi qoidalar saqlanmaydi (standartdagilari
 saqlanadi), jarima va kassir imkoniyati ishlamaydi — ilova avvalgidek
 ishlayveradi.
+
+## Faoliyatim: kasblar bo'yicha ko'rsatkichlar va ulush kvitansiyalari (2026-12-10)
+
+Foydalanuvchi talabi: dastavchik olib kelgan buyurtmasini "Faoliyatim"da
+DARHOL ko'rsin ("Olib keldim", "Yetgazdim", "Jami ishbayi"); narxi keyin
+aniqlansa — "tez orada"; ko'rsatkich bosilsa tanlangan davrdagi
+buyurtmalar va har biridan qancha ulush qolgani; boshqa kasblar va bir
+necha kasbda ishlovchilar uchun ham shunday.
+
+**Olib kelish ulushi vaqti o'zgardi.** Ilgari u buyurtma TOPSHIRILGANDA
+yozilardi (shuning uchun bugun olib kelingani "Faoliyatim"da ko'rinmasdi).
+Endi:
+
+1. Sexga qabul qilinganda ("Olib kelish → Yuvishda") — o'sha paytdagi
+   narxdan yoziladi (o'lchanmagan bo'lsa 0, ro'yxatda "tez orada");
+2. narx o'zgarsa (o'lchash, xizmat qo'shish/o'chirish) — farq o'sha kunga
+   (oy yopilgan bo'lsa — bugunga) tuzatiladi;
+3. topshirishda yakuniy narx bilan yana solishtiriladi;
+4. buyurtma o'chirilsa — qaytariladi.
+
+Foiz QABUL QILINGAN paytdagisi (kvitansiyada saqlanadi). 2026-12-10 dan
+oldin olib kelinganlar uchun ulush avvalgidek topshirishda yoziladi.
+
+| Narsa | Qayerda | Izoh |
+|---|---|---|
+| Olib kelish kvitansiyasi | `orders/{id}/pickupCredit` `{by, name, day, sum, pay, pct}` | `work_days` ga yozilganning aynan nusxasi; tuzatishlar shu bilan hisoblanadi |
+| Topshirish kvitansiyalari | `orders/{id}/deliverCredits/{kalit}` `{by, name, day, sum, pay, pct, at}` | Har bir topshirish (bo'lib topshirish ham) alohida |
+| Dispetcher kvitansiyasi | `orders/{id}/dispatchCredit` | Topshirilganda (avvalgidek), endi buyurtmada ham saqlanadi |
+| Qayta yuvishda qaytarilgan | `items/{k}/rewashedCredit` `{…, rday, fine}` | Asl yuvish o'z kunida, ushlanma va jarima qaytarilgan kunda ko'rinadi |
+
+Qoidalar o'zgarmaydi: `orders` ichidagi maydonlar tekshirilmaydi,
+`work_days` maydonlari manfiy tuzatishni qabul qiladi.
+
+**Ekran.** Har kasb — alohida karta, bosiladigan ko'rsatkichlar bilan:
+Buyurtma qabul qilish (Qabul qildim / Topshirildi), Yetkazish (Olib keldim
+/ Yetgazdim), Yuvish (Yuvdim / Qayta yuvish), Qadoqlash (Qadoqladim) va
+"Jami ishbayi". Bir necha kasbda — shu davrda ishi borlari birinchi;
+pastdagi "Hisoblangan ish haqi" kasblar bo'yicha taqsimot bilan.
+Summalar — ish hisobidan (`work_days`, maosh shundan), soni va ro'yxatlar
+— buyurtmalardagi kvitansiyalardan (`buildWorkLists`). Ro'yxat uchun:
+FAOL buyurtmalar + davr boshidan (o'tgan davrda — davr oxiridan yana 31
+kun ichida) topshirilganlar. Kvitansiyasiz eski yozuvlar joriy foizdan
+taxminiy ("≈") ko'rsatiladi. "Ishbayini ko'rsatish" o'chiq bo'lsa — faqat
+soni va ro'yxat, ulushlarsiz.

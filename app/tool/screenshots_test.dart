@@ -38,6 +38,10 @@ import 'package:cscrm/models/staff_access.dart';
 import 'package:cscrm/models/work_section.dart';
 import 'package:cscrm/models/expense.dart';
 import 'package:cscrm/screens/activity/my_work_screen.dart';
+import 'package:cscrm/screens/activity/my_work_list_screen.dart';
+import 'package:cscrm/services/payroll_center.dart';
+import 'package:cscrm/models/payroll.dart';
+import 'package:cscrm/utils/my_work_stats.dart';
 import 'package:cscrm/models/business_policies.dart';
 import 'package:cscrm/screens/customers/customers_screen.dart';
 import 'package:cscrm/screens/orders/widgets/prepayment_sheet.dart';
@@ -447,11 +451,56 @@ void main() {
 
     // Xodim ko'rinishi: kassaga yozolmaydi, qo'lidagi puldan sarflaydi.
     CashCenter.instance.debugSet(owner: false, hand: sampleCashBalance.hands['e3']);
+    // Foizlar — eski (kvitansiyasiz) yozuvning taxmini shundan.
+    PayrollCenter.instance.debugSet(samplePayrollRates, isReady: false);
     await shot('faoliyatim-dastavchik', MyWorkScreen(
       user: _courier,
       sources: myWork,
       now: sampleNow,
     ), size: _tall);
+    // Ko'rsatkich bosilganda ochiladigan ro'yxatlar (2026-12-10).
+    WorkLists listsOf(String me, DateRange range) => buildWorkLists(
+          sampleMyWorkOrders,
+          me: me,
+          from: range.from,
+          to: range.to,
+          rates: samplePayrollRates,
+        );
+    final todayRange = DateRange.today(now: sampleNow);
+    final weekRange = DateRange(sampleNow.subtract(const Duration(days: 6)), sampleNow);
+    for (final (name, kind, user, range) in <(String, WorkListKind, AppUser, DateRange)>[
+      ('faoliyatim-olib-keldim', WorkListKind.pickedUp, _courier, todayRange),
+      ('faoliyatim-yetgazdim', WorkListKind.delivered, _courier, todayRange),
+      ('faoliyatim-qabul-qildim', WorkListKind.created, _courier, todayRange),
+      ('faoliyatim-yuvdim', WorkListKind.washed, _washer, todayRange),
+      ('faoliyatim-qayta-yuvish', WorkListKind.rewash, _washer, todayRange),
+      ('faoliyatim-yetgazdim-hafta', WorkListKind.delivered, _courier, weekRange),
+    ]) {
+      await shot(name, MyWorkListScreen(
+        kind: kind,
+        lists: ValueNotifier(listsOf(user.id, range)),
+        range: range,
+        user: user,
+        showShares: true,
+        now: sampleNow,
+      ), size: _tall);
+    }
+    await shot('faoliyatim-olib-keldim-tor', _BigText(MyWorkListScreen(
+      kind: WorkListKind.pickedUp,
+      lists: ValueNotifier(listsOf('e3', todayRange)),
+      range: todayRange,
+      user: _courier,
+      showShares: true,
+      now: sampleNow,
+    )), size: const Size(320, 1100));
+    await shot('faoliyatim-bosh', MyWorkListScreen(
+      kind: WorkListKind.dispatched,
+      lists: ValueNotifier(listsOf('e3', todayRange)),
+      range: todayRange,
+      user: _courier,
+      showShares: true,
+      now: sampleNow,
+    ), size: const Size(390, 700));
     await shot('faoliyatim-yuvuvchi', MyWorkScreen(
       user: _washer,
       sources: myWork,
@@ -556,6 +605,7 @@ void main() {
         )), size: const Size(390, 900));
     PolicyCenter.instance.value = BusinessPolicies.defaults;
     CashCenter.instance.debugSet(owner: true);
+    PayrollCenter.instance.debugSet(PayrollRates.empty, isReady: false);
 
     for (final width in [320.0, 390.0]) {
       await shot('menyu-${width.toInt()}', Scaffold(

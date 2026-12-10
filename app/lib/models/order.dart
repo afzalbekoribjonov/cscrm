@@ -72,6 +72,9 @@ class Order {
     this.pickupLat,
     this.pickupLng,
     this.createCredit,
+    this.pickupShare,
+    this.dispatchShare,
+    this.deliverShares = const [],
     this.courierId = '',
     this.courierName = '',
     this.courierAt,
@@ -127,6 +130,9 @@ class Order {
       pickupLat: (map['pickupLat'] as num?)?.toDouble(),
       pickupLng: (map['pickupLng'] as num?)?.toDouble(),
       createCredit: CreateCredit.fromMap(map['createCredit']),
+      pickupShare: OrderShare.fromMap(map['pickupCredit']),
+      dispatchShare: OrderShare.fromMap(map['dispatchCredit']),
+      deliverShares: _shares(map['deliverCredits']),
       courierId: map['courierId'] as String? ?? '',
       courierName: map['courierName'] as String? ?? '',
       courierAt: (map['courierAt'] as num?)?.toInt(),
@@ -230,6 +236,13 @@ class Order {
   /// yoqilgandan keyin yaratilganlarda). Buyurtma o'chirilsa qaytariladi.
   final CreateCredit? createCredit;
 
+  /// Ulush kvitansiyalari (2026-12-10) — ish hisobidagining nusxasi:
+  /// olib kelish (narx aniq bo'lishi bilan yoziladi, o'zgarsa tuzatiladi),
+  /// dispetcher (topshirilganda) va har bir topshirish (to'liq yoki bo'lib).
+  final OrderShare? pickupShare;
+  final OrderShare? dispatchShare;
+  final List<OrderShare> deliverShares;
+
   /// Biriktirilgan dastavchik: olib kelish bosqichida — olib keladigan,
   /// tayyor bo'lgach — topshiradigan. Bo'sh — biriktirilmagan (hamma
   /// dastavchikka ko'rinadi).
@@ -284,4 +297,14 @@ class CustomerCall {
   final int at;
   final String byName;
   final String note;
+}
+
+/// `deliverCredits` → topshirish tartibida.
+List<OrderShare> _shares(Object? raw) {
+  final out = <OrderShare>[
+    for (final v in asFirebaseMap(raw).values)
+      if (OrderShare.fromMap(v) case final s?) s,
+  ];
+  out.sort((a, b) => a.at.compareTo(b.at));
+  return out;
 }
