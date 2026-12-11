@@ -155,7 +155,7 @@ Barcha yo'llar `/api/v1` ostida. Avtorizatsiya: `Authorization: Bearer <ID token
 | GET | `/license/status` | kirgan | obuna holati (imzolangan) |
 | POST | `/license/payment-request` | ega | "men to'ladim" xabari |
 | GET | `/license/payment-request` | kirgan | so'rov holati (xodimga ham) |
-| POST | `/employees` | ega | xodim qo'shish |
+| POST | `/employees` | ega | xodim qo'shish — vakolatlari va (ixtiyoriy) maosh turi bilan, bitta atomik yozuvda |
 | POST | `/employees/:id/pin` | ega | PIN almashtirish (8–12 raqam) |
 | GET | `/employees/pin-status` | ega | "Eski PIN"li xodimlar ID'lari |
 | DELETE | `/employees/:id` | ega | xodimni o'chirish |
@@ -806,3 +806,23 @@ Firebase Auth va bazaga; `frame-ancestors 'none'`. Shuningdek HSTS,
 **Cheklov:** obuna bloki hozircha ilovada (mijozda) — veb-kodni o'zgartirgan
 odam uni chetlab o'tishi mumkin. Bazaning o'zida to'sish — keyingi alohida
 bosqich (foydalanuvchi qarori, 2026-12-11).
+
+---
+
+## Xodim yaratish va vakolat berish (2026-12-11)
+
+Foydalanuvchi talabi: familiya olib tashlanadi, yaratishda maosh ham
+belgilanadi, vakolatlar har bosishda Firebase'ga yozilmaydi — keraklisi
+tanlanib, **bitta tugma** bilan saqlanadi.
+
+| Qism | Qanday |
+|---|---|
+| Yangi xodim | Bitta sahifa, uch bosqich: ma'lumotlar (ism, telefon, PIN), vakolatlar, maosh (ixtiyoriy). `POST /employees` — `firstName`, `phone`, `pin`, `sections[]`, `permissions[]`, `pay?` → xodim, PIN hashi, telefon indeksi va `payroll_staff/{e}` **bitta** multi-path yozuvda |
+| Familiya | So'ralmaydi va yangi xodimga yozilmaydi. Eski yozuvdagisi ko'rsatishda ism bilan qo'shiladi (`fullName`); ism tahrirlanganda ikkalasi bitta ism bo'lib saqlanadi (`lastName` o'chiriladi). Eski ilova yuborsa — server qabul qiladi |
+| Maosh | `pay` shakli `StaffPay.toMap()` va qoidadagi `payroll_staff` bilan bir xil (`backend/src/services/staff-pay.ts`). Javobda `pay: true` — eski server bu maydonni jim tashlab yuborsa, ilova maoshni o'zi yozadi |
+| Vakolatlarni o'zgartirish | Xodim sahifasida qisqa karta → «Vakolatlar» ekrani. Belgilar faqat ekranda o'zgaradi, «Saqlash» — **bitta** `update` (`sections/{k}`, `permissions/{k}`: berilgani `true`, olingani o'chiriladi; ilovaga noma'lum kalitlarga tegilmaydi). Saqlanmagan o'zgarish bilan chiqishda so'raladi |
+| Tez tanlash | Lavozim andozalari (`models/access_preset.dart`): Yuvuvchi, Qadoqlovchi, Dastavchik, Dispetcher, Kassir, Menejer. Faqat boshlang'ich tanlov — bazaga andoza nomi emas, belgilarning o'zi yoziladi |
+| Tartib | Qo'shimcha vakolatlar guruhlarda (`PermissionGroup`): Buyurtmalar, Mijozlar, Pul va hisobot. Pulga yoki qaytarib bo'lmaydigan o'zgarishga tegadiganlari «Muhim» belgili |
+| Moslashuv | Matnlar qisqartirilmaydi (tor ekran, katta shrift, kirill); 640 px dan keng ekranda guruhlar ikki ustunda, kontent eni 760 px gacha |
+| Xato kodlari | `phone_taken`, `invalid_phone`, `weak_pin`, `invalid_pay`, `invalid_name` — xato tegishli maydon ostida ko'rsatiladi |
+

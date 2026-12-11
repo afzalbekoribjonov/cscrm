@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { requireAuth, requireTenant } from '../middleware/auth.js';
 import { ApiError, asyncRoute } from '../middleware/error.js';
 import { PIN_RULE_MESSAGE } from '../services/pin.js';
+import { staffPaySchema } from '../services/staff-pay.js';
 import {
   changeOwnPin,
   createEmployee,
@@ -40,6 +41,9 @@ const dbKey = z
   .regex(/^[a-z0-9_-]+$/, 'Faqat kichik harf, raqam, _ va - ishlatiladi.');
 
 const createBody = z.object({
+  // Xodimning ismi (bitta maydon). Familiya 2026-12-11 dan so'ralmaydi
+  // va saqlanmaydi; `lastName` faqat ESKI ilovalar yuborgani uchun qabul
+  // qilinadi.
   firstName: z.string().min(1).max(60),
   lastName: z.string().max(60).default(''),
   phone: z.string().min(7).max(20),
@@ -48,6 +52,8 @@ const createBody = z.object({
   pin: z.string().min(1).max(32),
   sections: z.array(dbKey).max(20).default([]),
   permissions: z.array(dbKey).max(40).default([]),
+  // Ixtiyoriy: maosh turi — xodim bilan birga, bitta yozuvda saqlanadi.
+  pay: staffPaySchema.optional(),
 });
 
 employeesRouter.post(
@@ -57,6 +63,18 @@ employeesRouter.post(
     const { tenantId, uid } = requireTenant(req, 'owner');
     const parsed = createBody.safeParse(req.body);
     if (!parsed.success) {
+      const payIssue = parsed.error.issues.find((i) => i.path[0] === 'pay');
+      if (payIssue) {
+        // O'zimizning xabarimiz (masalan "Oylik summani kiriting.") —
+        // zod'ning inglizcha matni foydalanuvchiga chiqmaydi.
+        throw new ApiError(
+          400,
+          payIssue.code === 'custom'
+            ? payIssue.message
+            : 'Maosh ma\'lumotlari noto\'g\'ri.',
+          'invalid_pay',
+        );
+      }
       throw ApiError.badRequest(
         'Xodim ma\'lumotlarini to\'liq kiriting.',
         parsed.error.flatten().fieldErrors,

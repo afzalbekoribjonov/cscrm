@@ -21,6 +21,7 @@ import {
   secretPath,
   weakPinEmployees,
 } from './pin-store.js';
+import { type StaffPayInput, staffPayProblem, staffPayRecord } from './staff-pay.js';
 
 /**
  * Tenant ID - o'qishga qulay, adashtirmaydigan alifbo (0/O, 1/I/l yo'q).
@@ -183,12 +184,44 @@ export async function syncOwnerClaims(uid: string): Promise<AppClaims> {
 interface CreateEmployeeInput {
   tenantId: string;
   firstName: string;
-  lastName: string;
+  /** Faqat ESKI ilovalardan keladi — yangisi familiya so'ramaydi. */
+  lastName?: string;
   phone: string;
   pin: string;
   sections: string[];
   permissions: string[];
+  /** Ixtiyoriy maosh turi — xodim bilan bitta yozuvda saqlanadi. */
+  pay?: StaffPayInput;
   createdBy: string;
+}
+
+/**
+ * Yangi xodim yozuvi (sof funksiya — sinovda tekshiriladi).
+ *
+ * Familiya 2026-12-11 dan saqlanmaydi: bo'sh bo'lsa kalit umuman
+ * yozilmaydi. Eski ilova yuborsa — yoziladi (ko'rsatishda ism bilan
+ * qo'shiladi).
+ */
+export function newEmployeeRecord(input: {
+  firstName: string;
+  lastName?: string;
+  phone: string;
+  sections: string[];
+  permissions: string[];
+  createdBy: string;
+  now: number;
+}): EmployeeRecord {
+  const lastName = (input.lastName ?? '').trim();
+  return {
+    firstName: input.firstName.trim(),
+    ...(lastName ? { lastName } : {}),
+    phone: input.phone,
+    active: true,
+    createdAt: input.now,
+    createdBy: input.createdBy,
+    sections: Object.fromEntries(input.sections.map((s) => [s, true])),
+    permissions: Object.fromEntries(input.permissions.map((p) => [p, true])),
+  };
 }
 
 /**
@@ -196,15 +229,26 @@ interface CreateEmployeeInput {
  *
  * Ilovada emas, SHU YERDA - chunki PIN bcrypt bilan hash'lanishi va
  * telefon indeksi (mijozga berk tugun) yangilanishi kerak.
+ *
+ * Vakolatlar va (berilgan bo'lsa) maosh turi ham SHU yozuvda — egasi
+ * hammasini tanlab, bitta tugmani bosadi; bazaga bitta atomik yozuv
+ * ketadi.
  */
 export async function createEmployee(
   input: CreateEmployeeInput,
-): Promise<{ employeeId: string }> {
+): Promise<{ employeeId: string; pay: boolean }> {
+  if (!input.firstName.trim()) {
+    throw new ApiError(400, 'Xodimning ismini kiriting.', 'invalid_name');
+  }
   const pinProblem = newPinProblem(input.pin);
-  if (pinProblem) throw ApiError.badRequest(pinProblem);
+  if (pinProblem) throw new ApiError(400, pinProblem, 'weak_pin');
+  if (input.pay) {
+    const payProblem = staffPayProblem(input.pay);
+    if (payProblem) throw new ApiError(400, payProblem, 'invalid_pay');
+  }
   const phone = normalizePhone(input.phone);
   if (phone.length !== 12) {
-    throw ApiError.badRequest('Telefon raqamini to\'liq kiriting.');
+    throw new ApiError(400, 'Telefon raqamini to\'liq kiriting.', 'invalid_phone');
   }
 
   const profileSnap = await db().ref(`tenants/${input.tenantId}/profile`).get();
@@ -218,20 +262,24 @@ export async function createEmployee(
     .equalTo(phone)
     .get();
   if (existing.exists()) {
-    throw ApiError.badRequest('Bu telefon raqamli xodim allaqachon mavjud.');
+    throw new ApiError(
+      400,
+      'Bu telefon raqamli xodim allaqachon mavjud.',
+      'phone_taken',
+    );
   }
 
   const employeeId = newEmployeeId();
-  const record: EmployeeRecord = {
-    firstName: input.firstName.trim(),
-    lastName: input.lastName.trim(),
+  const now = Date.now();
+  const record = newEmployeeRecord({
+    firstName: input.firstName,
+    lastName: input.lastName,
     phone,
-    active: true,
-    createdAt: Date.now(),
+    sections: input.sections,
+    permissions: input.permissions,
     createdBy: input.createdBy,
-    sections: Object.fromEntries(input.sections.map((s) => [s, true])),
-    permissions: Object.fromEntries(input.permissions.map((p) => [p, true])),
-  };
+    now,
+  });
 
   const indexEntry: PhoneIndexEntry = {
     tenantId: input.tenantId,
@@ -246,9 +294,17 @@ export async function createEmployee(
     // Yangi talabdagi PIN (8+ raqam) — "Eski PIN" belgisi chiqmaydi.
     [`${secretPath(input.tenantId, employeeId)}/strong`]: true,
     [`employee_phone_index/${phone}/${input.tenantId}`]: indexEntry,
+    ...(input.pay
+      ? {
+          [`tenants/${input.tenantId}/payroll_staff/${employeeId}`]:
+            staffPayRecord(input.pay, now),
+        }
+      : {}),
   });
 
-  return { employeeId };
+  // `pay` — ilova shu belgiga qarab maoshni o'zi yozish-yozmasligini
+  // biladi (eski server bu maydonni bilmaydi va jim tashlab yuborardi).
+  return { employeeId, pay: Boolean(input.pay) };
 }
 
 /** Xodim PIN'ini almashtiradi (faqat ega chaqira oladi). */
@@ -258,7 +314,7 @@ export async function resetEmployeePin(
   newPin: string,
 ): Promise<void> {
   const pinProblem = newPinProblem(newPin);
-  if (pinProblem) throw ApiError.badRequest(pinProblem);
+  if (pinProblem) throw new ApiError(400, pinProblem, 'weak_pin');
   const base = employeePath(tenantId, employeeId);
   if (!(await db().ref(base).get()).exists()) {
     throw ApiError.notFound('Xodim topilmadi.');
@@ -293,7 +349,7 @@ export async function changeOwnPin(params: {
     throw new ApiError(400, 'Joriy PIN noto\'g\'ri.', 'wrong_pin');
   }
   const pinProblem = newPinProblem(params.newPin);
-  if (pinProblem) throw ApiError.badRequest(pinProblem);
+  if (pinProblem) throw new ApiError(400, pinProblem, 'weak_pin');
   if (params.newPin === params.currentPin) {
     throw ApiError.badRequest('Yangi PIN joriysidan farq qilishi kerak.');
   }

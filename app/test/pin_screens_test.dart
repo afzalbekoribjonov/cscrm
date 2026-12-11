@@ -1,5 +1,6 @@
 import 'package:cscrm/l10n/script.dart';
 import 'package:cscrm/models/employee.dart';
+import 'package:cscrm/models/payroll.dart';
 import 'package:cscrm/models/staff_permission.dart';
 import 'package:cscrm/models/work_section.dart';
 import 'package:cscrm/screens/admin/employee_form_screen.dart';
@@ -134,16 +135,15 @@ void main() {
       await open(tester, EmployeeFormScreen(service: service));
 
       await tester.enterText(formField('Ism'), 'Ali');
-      await tester.enterText(formField('Familiya'), 'Valiyev');
-      await tester.enterText(formField('Telefon raqami'), '+998 90 123 45 67');
+      await tester.enterText(formField('Telefon raqami'), '90 123 45 67');
       await tester.enterText(formField('PIN-kod'), '4821');
-      await tester.ensureVisible(find.text(t('Qo\'shish')));
-      await tester.tap(find.text(t('Qo\'shish')));
+      await tester.ensureVisible(find.text(t('Xodimni qo\'shish')));
+      await tester.tap(find.text(t('Xodimni qo\'shish')));
       await tester.pumpAndSettle();
       expect(find.textContaining(t('Kamida 8 ta raqam')), findsOneWidget);
 
       await tester.enterText(formField('PIN-kod'), '11111111');
-      await tester.tap(find.text(t('Qo\'shish')));
+      await tester.tap(find.text(t('Xodimni qo\'shish')));
       await tester.pumpAndSettle();
       expect(find.textContaining(t('Juda oson PIN')), findsOneWidget);
       expect(service.created, isEmpty);
@@ -161,10 +161,9 @@ void main() {
       expect(pin.obscureText, isFalse, reason: 'egasi xodimga aytishi kerak');
 
       await tester.enterText(formField('Ism'), 'Ali');
-      await tester.enterText(formField('Familiya'), 'Valiyev');
-      await tester.enterText(formField('Telefon raqami'), '+998 90 123 45 67');
-      await tester.ensureVisible(find.text(t('Qo\'shish')));
-      await tester.tap(find.text(t('Qo\'shish')));
+      await tester.enterText(formField('Telefon raqami'), '90 123 45 67');
+      await tester.ensureVisible(find.text(t('Xodimni qo\'shish')));
+      await tester.tap(find.text(t('Xodimni qo\'shish')));
       await tester.pumpAndSettle();
       expect(service.created.single, pin.controller!.text);
     });
@@ -222,25 +221,26 @@ class _FakeEmployees extends Fake implements EmployeeService {
   final updated = <String>[];
 
   @override
-  Future<String> createEmployee({
-    required String firstName,
-    required String lastName,
+  Future<CreatedEmployee> createEmployee({
+    required String name,
     required String phone,
     required String pin,
-    List<WorkSection> sections = const [],
-    List<StaffPermission> permissions = const [],
+    Set<WorkSection> sections = const {},
+    Set<StaffPermission> permissions = const {},
+    StaffPay? pay,
   }) async {
     created.add(pin);
-    return 'new';
+    return const CreatedEmployee(id: 'new', paySaved: false);
   }
 
   @override
-  Future<void> updateEmployee({
+  Future<bool> updateEmployee({
     required String id,
-    required String firstName,
-    required String lastName,
+    required String name,
+    bool? active,
   }) async {
     updated.add(id);
+    return true;
   }
 
   @override

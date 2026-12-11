@@ -174,7 +174,7 @@ export async function employeeLogin(
     employee: {
       id: target.employeeId,
       firstName: employee.firstName,
-      lastName: employee.lastName,
+      lastName: employee.lastName ?? '',
       sections: Object.entries(employee.sections ?? {})
         .filter(([, v]) => v === true)
         .map(([k]) => k),

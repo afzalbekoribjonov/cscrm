@@ -7,7 +7,6 @@ import '../../models/app_user.dart';
 import '../../models/cash.dart';
 import '../../models/employee.dart';
 import '../../models/payroll.dart';
-import '../../models/work_section.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_theme.dart';
 import '../../ui/sheets.dart';
@@ -128,18 +127,10 @@ class _EmployeePayrollScreenState extends State<EmployeePayrollScreen> {
       };
 
   /// Yangi sozlamada ish turlari xodimning BO'LIMLARIGA qarab tanlanadi.
-  StaffPay _defaultPay() {
-    final s = widget.employee.sections;
-    return StaffPay(
-      type: SalaryType.piece,
-      pieces: {
-        if (s.contains(WorkSection.yuvish)) PieceKind.wash,
-        if (s.contains(WorkSection.qadoqlash)) PieceKind.pack,
-        if (s.contains(WorkSection.yetgazma)) PieceKind.courier,
-        if (s.contains(WorkSection.yangi)) PieceKind.dispatch,
-      },
-    );
-  }
+  StaffPay _defaultPay() => StaffPay(
+        type: SalaryType.piece,
+        pieces: defaultPiecesFor(widget.employee.sections),
+      );
 
   Future<void> _editPay(StaffPay? current) async {
     final saved = await showAppSheet<bool>(

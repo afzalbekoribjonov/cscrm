@@ -28,6 +28,7 @@ import 'package:cscrm/ui/range_picker.dart';
 import 'package:cscrm/screens/admin/debtors_screen.dart';
 import 'package:cscrm/screens/admin/employee_detail_screen.dart';
 import 'package:cscrm/screens/admin/employees_list_screen.dart';
+import 'package:cscrm/screens/admin/employee_access_screen.dart';
 import 'package:cscrm/screens/admin/employee_form_screen.dart';
 import 'package:cscrm/screens/auth/login_screen.dart';
 import 'package:cscrm/screens/lock/app_lock_screen.dart';
@@ -45,7 +46,9 @@ import 'package:cscrm/services/license_service.dart';
 import 'package:cscrm/services/policy_service.dart';
 import 'package:cscrm/l10n/material_cyrillic.dart';
 import 'package:cscrm/l10n/script.dart';
+import 'package:cscrm/models/access_preset.dart';
 import 'package:cscrm/models/app_user.dart';
+import 'package:cscrm/models/employee.dart';
 import 'package:cscrm/models/staff_access.dart';
 import 'package:cscrm/models/work_section.dart';
 import 'package:cscrm/models/expense.dart';
@@ -396,7 +399,37 @@ void main() {
     await shot('xodim-tahrir-eski-pin',
         EmployeeFormScreen(employee: sampleEmployees[1]));
     PinStatusCenter.instance.clear();
-    await shot('xodim-yangi', const EmployeeFormScreen());
+    await shot('xodim-yangi', const EmployeeFormScreen(),
+        size: const Size(390, 3400));
+    await shot('xodim-yangi-tor', const _BigText(EmployeeFormScreen()),
+        size: const Size(320, 4200));
+    // Haqiqiy tor telefon oynasi (pastki tugma bilan).
+    await shot('xodim-yangi-tor-ekran', const _BigText(EmployeeFormScreen()),
+        size: _narrow);
+    await shot('xodim-yangi-keng', const EmployeeFormScreen(),
+        size: const Size(1280, 2200));
+    // Vakolatlarni o'zgartirish — "Dastavchik" andozasi bilan.
+    final courierStaff = Employee(
+      id: 'e3',
+      firstName: 'Sardor',
+      phone: '998900000003',
+      active: true,
+      createdAt: 0,
+      createdBy: 'owner',
+      sections: AccessPreset.courier.sections,
+      permissions: AccessPreset.courier.permissions,
+    );
+    await shot('vakolatlar', EmployeeAccessScreen(employee: courierStaff),
+        size: const Size(390, 2900));
+    await shot('vakolatlar-tun', EmployeeAccessScreen(employee: courierStaff),
+        size: const Size(390, 2900), dark: true);
+    await shot('vakolatlar-keng', EmployeeAccessScreen(employee: courierStaff),
+        size: const Size(1280, 1500));
+    ScriptController.instance.value = UzScript.cyrillic;
+    await shot('kirill-vakolatlar-tor',
+        _BigText(EmployeeAccessScreen(employee: courierStaff)),
+        size: const Size(320, 3800));
+    ScriptController.instance.value = UzScript.latin;
 
     // Kirish va PIN ekranlari — telefonning raqamli klaviaturasi bilan.
     await shot('kirish-xodim', const LoginScreen(service: _NoSignIn()));

@@ -8,8 +8,6 @@ import '../../models/employee.dart';
 import '../../models/order.dart';
 import '../../models/order_history_entry.dart';
 import '../../models/staff_access.dart';
-import '../../models/staff_permission.dart';
-import '../../models/work_section.dart';
 import '../../services/employee_service.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_theme.dart';
@@ -23,7 +21,7 @@ import '../../widgets/phone_link.dart';
 import '../dashboard/dashboard_sources.dart';
 import '../dashboard/employee_day_screen.dart';
 import '../home/app_menu.dart';
-import '../settings/widgets/settings_group.dart';
+import 'employee_access_screen.dart';
 import 'employee_form_screen.dart';
 
 /// Bitta xodimning sahifasi: bugungi ishi va vakolatlari.
@@ -157,10 +155,16 @@ class _EmployeeDetailScreenState extends State<EmployeeDetailScreen> {
           MenuAction(
             icon: Icons.edit_outlined,
             label: 'Ma\'lumotlarni tahrirlash',
-            subtitle: 'Ism, familiya va PIN-kod',
+            subtitle: 'Ism, PIN-kod va faollik',
             onTap: () => Navigator.of(context).push(MaterialPageRoute(
               builder: (_) => EmployeeFormScreen(employee: e),
             )),
+          ),
+          MenuAction(
+            icon: Icons.admin_panel_settings_outlined,
+            label: 'Vakolatlarni o\'zgartirish',
+            subtitle: 'Bo\'limlar va qo\'shimcha huquqlar',
+            onTap: () => _openAccess(e),
           ),
           MenuAction(
             icon: Icons.event_note_outlined,
@@ -346,54 +350,19 @@ class _EmployeeDetailScreenState extends State<EmployeeDetailScreen> {
                     ),
         ),
         const SizedBox(height: 24),
-        SettingsGroup(
-          title: 'Bo\'lim vakolatlari',
-          footer: 'Xodim faqat vakolat berilgan bo\'limni ochadi va faqat o\'sha '
-              'bo\'lim ichidan ish qiladi. O\'zgarish darhol kuchga kiradi.',
-          children: [
-            for (final s in WorkSection.values)
-              SettingsTile(
-                icon: s.icon,
-                tone: e.sections.contains(s) ? StageTone.success : StageTone.neutral,
-                label: s.label,
-                value: s.accessHint,
-                trailing: Switch(
-                  value: e.sections.contains(s),
-                  onChanged: _saving
-                      ? null
-                      : (v) => _apply(
-                            () => _service.setSectionAccess(e.id, s, v),
-                            v ? '"${s.label}" vakolati berildi' : '"${s.label}" vakolati olindi',
-                          ),
-                ),
-              ),
-          ],
-        ),
-        const SizedBox(height: 24),
-        SettingsGroup(
-          title: 'Qo\'shimcha vakolatlar',
-          footer: 'Bo\'lim vakolatiga qo\'shimcha beriladi — masalan o\'lchash '
-              'uchun ham Yuvish bo\'limi, ham "O\'lchash va narx" kerak.',
-          children: [
-            for (final p in StaffPermission.values)
-              SettingsTile(
-                icon: p.icon,
-                tone: e.permissions.contains(p) ? StageTone.success : StageTone.neutral,
-                label: p.label,
-                value: p.hint,
-                trailing: Switch(
-                  value: e.permissions.contains(p),
-                  onChanged: _saving
-                      ? null
-                      : (v) => _apply(
-                            () => _service.setPermission(e.id, p, v),
-                            v ? '"${p.label}" vakolati berildi' : '"${p.label}" vakolati olindi',
-                          ),
-                ),
-              ),
-          ],
+        // Vakolatlar endi shu yerda kalit bilan o'zgarmaydi (har bosish —
+        // alohida so'rov edi): alohida ekranda tanlanib, BITTA "Saqlash"
+        // bilan saqlanadi.
+        AccessSummaryCard(
+          sections: e.sections,
+          permissions: e.permissions,
+          onEdit: () => _openAccess(e),
         ),
       ],
     );
   }
+
+  void _openAccess(Employee e) => Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => EmployeeAccessScreen(employee: e)),
+      );
 }

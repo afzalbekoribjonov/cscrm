@@ -106,6 +106,21 @@ enum StaffPermission {
   final String hint;
   final IconData icon;
 
+  /// Vakolat berish ekranidagi guruhi.
+  PermissionGroup get group => switch (this) {
+        viewPhone || customers => PermissionGroup.customers,
+        kassa || expenses || handExpense || debtors || reports =>
+          PermissionGroup.money,
+        _ => PermissionGroup.orders,
+      };
+
+  /// Pulga yoki ma'lumotni qaytarib bo'lmaydigan o'zgarishga tegadigan
+  /// vakolat — berish ekranida "Muhim" belgisi bilan ko'rsatiladi.
+  bool get sensitive => switch (this) {
+        discount || deleteOrder || kassa || expenses || reports => true,
+        _ => false,
+      };
+
   static StaffPermission? fromKey(String? key) {
     if (key == null) return null;
     for (final p in StaffPermission.values) {
@@ -113,4 +128,51 @@ enum StaffPermission {
     }
     return null;
   }
+}
+
+/// Qo'shimcha vakolatlar guruhlari — berish ekranida tartib uchun.
+///
+/// [members] dagi tartib — ekrandagi tartib: avval kundalik ishlar,
+/// oxirida muhimlari.
+enum PermissionGroup {
+  orders(
+    'Buyurtmalar',
+    'Buyurtma va xizmatlar ustidagi amallar',
+    Icons.receipt_long_outlined,
+    [
+      StaffPermission.editOrder,
+      StaffPermission.measure,
+      StaffPermission.manageItems,
+      StaffPermission.rewash,
+      StaffPermission.comment,
+      StaffPermission.assignCourier,
+      StaffPermission.discount,
+      StaffPermission.deleteOrder,
+    ],
+  ),
+  customers(
+    'Mijozlar',
+    'Mijozlarning shaxsiy ma\'lumotlari',
+    Icons.people_alt_outlined,
+    [StaffPermission.viewPhone, StaffPermission.customers],
+  ),
+  money(
+    'Pul va hisobot',
+    'Kassa, chiqim, qarz va daromad',
+    Icons.account_balance_wallet_outlined,
+    [
+      StaffPermission.handExpense,
+      StaffPermission.debtors,
+      StaffPermission.expenses,
+      StaffPermission.kassa,
+      StaffPermission.reports,
+    ],
+  );
+
+  const PermissionGroup(this.label, this.hint, this.icon, this.members);
+
+  final String label;
+  final String hint;
+  final IconData icon;
+  final List<StaffPermission> members;
 }

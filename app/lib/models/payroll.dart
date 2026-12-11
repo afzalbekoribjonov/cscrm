@@ -4,6 +4,7 @@ import '../utils/unit_amounts.dart';
 import 'calculation_method.dart';
 import 'measure_unit.dart';
 import 'product.dart';
+import 'work_section.dart';
 
 // ===========================================================================
 // MAOSH — MA'LUMOT MODELI
@@ -312,6 +313,15 @@ String rateUnitLabel(Product product) => switch (product.method) {
       CalculationMethod.kg => 'kg',
       CalculationMethod.dona => 'dona',
       CalculationMethod.kichikKatta => 'dona',
+    };
+
+/// Xodimning bo'limlariga mos ishbayi turlari — yangi maosh sozlamasida
+/// oldindan belgilanadi (egasi o'zgartira oladi).
+Set<PieceKind> defaultPiecesFor(Set<WorkSection> sections) => {
+      if (sections.contains(WorkSection.yuvish)) PieceKind.wash,
+      if (sections.contains(WorkSection.qadoqlash)) PieceKind.pack,
+      if (sections.contains(WorkSection.yetgazma)) PieceKind.courier,
+      if (sections.contains(WorkSection.yangi)) PieceKind.dispatch,
     };
 
 /// Bitta xodimning maosh sozlamasi.

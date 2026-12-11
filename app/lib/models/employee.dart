@@ -7,7 +7,7 @@ class Employee {
   const Employee({
     required this.id,
     required this.firstName,
-    required this.lastName,
+    this.lastName = '',
     required this.phone,
     required this.active,
     required this.createdAt,
@@ -45,7 +45,13 @@ class Employee {
   }
 
   final String id;
+
+  /// Xodimning ismi (bitta maydon).
   final String firstName;
+
+  /// ESKI yozuvlardagi familiya: 2026-12-11 dan so'ralmaydi va yangi
+  /// xodimga yozilmaydi. Ko'rsatishda ism bilan qo'shiladi ([fullName]);
+  /// ism tahrirlanganda ikkalasi bitta ism bo'lib saqlanadi.
   final String lastName;
   final String phone;
   final bool active;
@@ -87,7 +93,7 @@ class Employee {
   /// bilan) hisoblanadi va Database qoidalari uni o'qishni taqiqlaydi.
   Map<String, Object?> toMap() => {
         'firstName': firstName,
-        'lastName': lastName,
+        if (lastName.isNotEmpty) 'lastName': lastName,
         'phone': phone,
         'active': active,
         'createdAt': createdAt,

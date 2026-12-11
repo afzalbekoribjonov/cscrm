@@ -25,8 +25,13 @@ export interface AppClaims {
 
 /** Xodim yozuvi (backend ko'rinishi). */
 export interface EmployeeRecord {
+  /** Xodimning ismi (bitta maydon). */
   firstName: string;
-  lastName: string;
+  /**
+   * ESKI yozuvlardagi familiya — 2026-12-11 dan so'ralmaydi va yangi
+   * xodimga yozilmaydi. Ko'rsatishda ism bilan qo'shiladi.
+   */
+  lastName?: string;
   phone: string;
   /**
    * ESKI joy — faqat hali ko'chirilmagan yozuvlarda bor. Yangi hash
