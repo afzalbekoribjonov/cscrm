@@ -94,14 +94,29 @@ export function isSpaRoute(path: string): boolean {
 }
 
 /**
- * Firebase Auth uchun ruxsat etilgan manzillar.
+ * Firebase uchun ruxsat etilgan manzillar.
  *
  * Helmet'ning odatiy CSP'sida `connect-src` yo'q, shuning uchun u
  * `default-src 'self'` ga tushadi va brauzer Firebase'ga chiqishni
  * BLOKLAYDI. Bu faqat ishlab chiqarishda chiqadigan xato: Vite'ning
  * ishlab chiqish serveri CSP qo'ymaydi.
+ *
+ * Realtime Database (2026-12-11): ega kabineti ma'lumotni brauzerdan
+ * JONLI o'qiydi (WebSocket). Baza mintaqaviy (`*.firebasedatabase.app`),
+ * eski loyihalar esa `*.firebaseio.com` da — ikkalasi ham. Ruxsatni
+ * baza QOIDALARI tekshiradi (egasining tokeni), CSP faqat yo'lni ochadi.
  */
 export const FIREBASE_CONNECT_SRC = [
   'https://identitytoolkit.googleapis.com',
   'https://securetoken.googleapis.com',
+  'https://*.firebasedatabase.app',
+  'wss://*.firebasedatabase.app',
+  'https://*.firebaseio.com',
+  'wss://*.firebaseio.com',
 ];
+
+/**
+ * WebSocket ishlamasa Realtime Database "long polling"ga o'tadi va
+ * javobni `<script>` sifatida yuklaydi — zaxira yo'l ham ishlashi uchun.
+ */
+export const FIREBASE_SCRIPT_SRC = ['https://*.firebasedatabase.app', 'https://*.firebaseio.com'];

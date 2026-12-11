@@ -6,13 +6,14 @@ import { OwnerAuthProvider, useOwnerAuth } from '@/lib/owner-auth';
 import { useNoIndex } from '@/lib/seo';
 // Kabinet panel komponentlaridan foydalanadi — uslublari shu bo'lak bilan.
 import '@/styles/ui.css';
+import '@/styles/cabinet.css';
 
 import { CabinetEmployees } from './CabinetEmployees';
-import { CabinetHome } from './CabinetHome';
 import { CabinetLayout } from './CabinetLayout';
 import { CabinetLogin } from './CabinetLogin';
 import { CabinetMessages } from './CabinetMessages';
 import { CabinetSubscription } from './CabinetSubscription';
+import { CabinetHome } from './home/CabinetHome';
 
 function RequireOwner() {
   const { profile, ready } = useOwnerAuth();
@@ -40,9 +41,10 @@ export function cabinetRoutes() {
 /**
  * Biznes egasining veb-kabineti (`/kabinet/*`) — ALOHIDA bo'lak.
  *
- * Ilovadagi login va parol bilan kiriladi. Faqat o'qish va obunani
- * to'lash: buyurtma, xodim va PIN bilan ishlash ilovada qoladi —
- * ikki joyda bir xil amal bo'lsa, ular bir-biriga zid ketishi mumkin.
+ * Ilovadagi login va parol bilan kiriladi. Biznes boshqaruvi
+ * (2026-12-11): ma'lumot Realtime Database'dan brauzerda JONLI o'qiladi —
+ * ilova bilan bir xil so'rovlar va bir xil baza qoidalari
+ * (`lib/cabinet`). Server faqat profil, obuna va to'lovlar uchun.
  */
 export default function CabinetArea() {
   useNoIndex();

@@ -14,33 +14,6 @@ export interface CabinetProfile {
   planName: string;
 }
 
-export type CabinetRange = 'today' | '7d' | '30d' | 'month';
-
-export interface CabinetSummary {
-  range: CabinetRange;
-  generatedAt: number;
-  period: { start: number; end: number; prevStart: number; prevEnd: number };
-  income: { cash: number; card: number; other: number; debtPayments: number; total: number };
-  previousIncome: number;
-  expenses: number;
-  previousExpenses: number;
-  profit: number;
-  /**
-   * `active` va `readyToDeliver` — omborxonadagilarsiz: ular alohida,
-   * `warehouse` da (tayyor, lekin uzoq olib ketilmagan).
-   */
-  orders: {
-    created: number;
-    previousCreated: number;
-    delivered: number;
-    active: number;
-    readyToDeliver: number;
-    warehouse?: number;
-  };
-  debt: { count: number; total: number };
-  series: { starts: number[]; income: number[]; created: number[] };
-}
-
 export interface CabinetEmployee {
   id: string;
   name: string;

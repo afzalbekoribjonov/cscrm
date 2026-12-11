@@ -177,7 +177,6 @@ Barcha yo'llar `/api/v1` ostida. Avtorizatsiya: `Authorization: Bearer <ID token
 | GET | `/admin/payment-requests` | `payments.manage` | to'lov so'rovlari navbati |
 | POST | `/admin/tenants/:id/payment-requests/:reqId/reject` | `payments.manage` | so'rovni rad etish |
 | GET | `/cabinet/me` | ega | kabinet: biznes, login, obuna holati |
-| GET | `/cabinet/summary?range=today\|7d\|30d\|month` | ega | hisobot (ilova qoidasi bilan, Toshkent kuni) |
 | GET | `/cabinet/employees` | ega | xodimlar (PINsiz) va oxirgi faollik |
 | GET | `/cabinet/payments` | ega | tasdiqlangan to'lovlar (admin UID'isiz) |
 | GET | `/admin/users` | `users.read` | egalar va xodimlar (hali kirmaganlari ham) |
@@ -486,20 +485,49 @@ umuman yuklamaydi (ilgari hammasi bitta 558 KB faylda edi).
 ## Biznes egasining kabineti
 
 `/kabinet/*` — alohida bo'lak, o'z `OwnerAuthProvider` i bilan. Kirish
-ilovadagi login (`login@cscrm.local`) va parol bilan; server tokendagi
-`role: owner` da'vosini tekshiradi (`GET /cabinet/me`), biznes ID esa
-so'rovdan emas, tokendan olinadi.
+ilovadagi login (`login@cscrm.local`) va parol bilan (Firebase Auth).
+Egaga backend `setCustomUserClaims` orqali `tenantId` va `role: owner`
+da'volarini yozgan — brauzerdagi token ilovadagi bilan bir xil huquqqa
+ega. `GET /cabinet/me` shu da'voni tekshiradi; biznes ID so'rovdan emas,
+tokendan olinadi.
 
-* Hamma raqam serverda hisoblanadi (`services/cabinet.ts`) — ilovadagi
-  `income_stats.dart` ning aynan nusxasi: pul qaysi kuni olingan bo'lsa,
-  o'sha kunga. Buyurtmadan faqat hisob maydonlari o'qiladi — mijoz ismi
-  va telefoni javobga tushmaydi.
-* Kerakli indekslar (`orders.createdAt/deliveredAt/active/debtAmount`,
-  `order_history.at`, `expenses.spentAt`) jonli qoidalarda allaqachon
-  bor — emulatorda jonli qoidalar nusxasi bilan tekshirilgan.
-* Kabinet faqat O'QIYDI; yagona yozuv — mavjud "Men to'ladim" so'rovi.
-* Egaga qaytariladigan to'lov so'rovi va to'lovlarda admin UID yo'q
-  (`toOwnerPaymentRequest`).
+### Biznes boshqaruvi (2026-12-11)
+
+* **Raqamlar brauzerda hisoblanadi.** Kabinet Realtime Database'ni
+  egasining tokeni bilan to'g'ridan-to'g'ri, ilova bilan bir xil so'rov
+  va indekslar orqali tinglaydi (`admin/src/lib/cabinet/data`). Natija
+  jonli: ilovada buyurtma topshirilsa, kabinetdagi raqam o'sha zahoti
+  o'zgaradi. Avvalgi `GET /cabinet/summary` olib tashlandi.
+* Hisob qoidalari — `lib/cabinet/{finance,tally,dashboard}.ts`: ilovadagi
+  `income_stats.dart` va maosh hisobining aynan nusxasi (Dart sinov
+  vektorlari bilan). Pul qaysi kuni olingan bo'lsa, o'sha kunga; kun
+  chegarasi — Toshkent vaqti.
+* Asosiy ko'rsatkich — **sof tushum = tushum − chiqim − ishbayi**. Qat'iy
+  oyliklarning shu kunlarga ulushi ham ayirilsa — sof foyda. Maosh
+  to'lovlari `expenses` ga yozilmaydi (`payroll_payments` + `cash_moves`),
+  shuning uchun ikki marta ayirilmaydi.
+* Davr: kun / oraliq (≤ 62 kun) / oy, URL'da (`?kun=`, `?dan=&gacha=`,
+  `?oy=`) — havolani yuborsa yoki sahifani yangilasa, o'sha hisobot
+  ochiladi. Taqqoslash: oldingi kun; oldingi N kun; joriy oy uchun o'tgan
+  oyning shuncha kuni.
+* Hech qaysi ro'yxat cheksiz emas: blokda eng muhim 3–5 qator, to'liq
+  ro'yxat tafsilot panelida (`?royxat=`), 15 qatordan sahifalab.
+* Qoidalari hali joylanmagan yo'llar (`payroll_staff`, `work_days`,
+  `cash_balance` — PERMISSION_DENIED) "ochilmagan" deb ko'rsatiladi, xato
+  emas; qolgan raqamlar ishlayveradi.
+* Indekslar (`orders.active/createdAt/deliveredAt/pickedUpAt/debtAmount`,
+  `order_history.at`, `expenses.spentAt`) qoidalarda allaqachon bor.
+* CSP (`backend/src/web.ts`): `connect-src` ga `*.firebasedatabase.app` va
+  `*.firebaseio.com` (https + wss), `script-src` ga long-polling zaxirasi
+  uchun shu https xostlar qo'shilgan.
+* Mijoz ismi va telefoni faqat egasining o'z brauzerida, qoidalar ruxsat
+  bergan doirada o'qiladi — serverga hech narsa yuborilmaydi.
+* Ko'rib chiqish: `cabinet-preview.html` — xotiradagi namunaviy baza
+  (`data/sample.ts`, `data/memory-source.ts`) ustida, aynan shu so'rovlar
+  bilan. Holatlar: `?holat=qoidasiz|bosh|oflayn`.
+* Kabinet hozircha faqat O'QIYDI; yagona yozuv — mavjud "Men to'ladim"
+  so'rovi. Egaga qaytariladigan to'lov so'rovi va to'lovlarda admin UID
+  yo'q (`toOwnerPaymentRequest`).
 
 ## Ilova qonuniyatlari, ombor va bo'lib topshirish (2026-11)
 

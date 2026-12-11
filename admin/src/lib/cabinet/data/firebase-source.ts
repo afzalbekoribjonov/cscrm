@@ -1,0 +1,49 @@
+import {
+  endAt,
+  equalTo,
+  getDatabase,
+  limitToLast,
+  onValue,
+  orderByChild,
+  orderByKey,
+  query,
+  ref,
+  startAt,
+  type QueryConstraint,
+} from 'firebase/database';
+
+import { firebaseApp } from '@/lib/firebase';
+
+import type { CabinetSource } from './source';
+
+/**
+ * Haqiqiy manba — Realtime Database, egasining o'z tokeni bilan.
+ *
+ * Ruxsatni bazaning QOIDALARI tekshiradi (ilovadagi kabi): token
+ * da'vosida `tenantId` va `role: owner` bo'lmasa, hech narsa o'qilmaydi.
+ * So'rovlar ilovadagi bilan AYNAN bir xil indekslardan foydalanadi.
+ */
+export function firebaseSource(tenantId: string): CabinetSource {
+  const db = getDatabase(firebaseApp());
+  const base = `tenants/${tenantId}`;
+  return {
+    listen(spec, next, fail) {
+      const c: QueryConstraint[] = [];
+      if (spec.orderByKey) c.push(orderByKey());
+      else if (spec.orderByChild) c.push(orderByChild(spec.orderByChild));
+      if (spec.equalTo !== undefined) c.push(equalTo(spec.equalTo));
+      if (spec.startAt !== undefined) c.push(startAt(spec.startAt));
+      if (spec.endAt !== undefined) c.push(endAt(spec.endAt));
+      if (spec.limitToLast !== undefined) c.push(limitToLast(spec.limitToLast));
+      const q = query(ref(db, `${base}/${spec.path}`), ...c);
+      return onValue(
+        q,
+        (snap) => next(snap.val()),
+        (err) => fail(err),
+      );
+    },
+    onConnection(cb) {
+      return onValue(ref(db, '.info/connected'), (snap) => cb(snap.val() === true));
+    },
+  };
+}

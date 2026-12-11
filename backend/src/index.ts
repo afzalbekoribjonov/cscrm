@@ -17,7 +17,7 @@ import { cabinetRouter } from './routes/cabinet.js';
 import { telegramRouter } from './routes/telegram.js';
 import { initTelegram } from './services/telegram.js';
 import { purgeExpiredArchives } from './services/tenant-admin.js';
-import { FIREBASE_CONNECT_SRC, mountWeb, resolveWebDir } from './web.js';
+import { FIREBASE_CONNECT_SRC, FIREBASE_SCRIPT_SRC, mountWeb, resolveWebDir } from './web.js';
 
 const app = express();
 
@@ -47,6 +47,7 @@ app.use(
       useDefaults: true,
       directives: {
         'connect-src': ["'self'", ...FIREBASE_CONNECT_SRC],
+        'script-src': ["'self'", ...FIREBASE_SCRIPT_SRC],
       },
     },
   }),

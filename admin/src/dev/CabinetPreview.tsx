@@ -6,10 +6,17 @@
  * Haqiqiy server va bazaga ULANMAYDI: javoblar shu fayldagi NAMUNAVIY
  * ma'lumot. Prod yig'ilishiga kirmaydi.
  *
- * Holatlar (URL): ?holat=bosh | xato | bloklangan | kutilmoqda
- * Sahifa: ?yol=/kabinet/obuna
+ * Holatlar (URL): ?holat=bosh | xato | bloklangan | kutilmoqda | qoidasiz | oflayn
+ *   qoidasiz — kassa va maosh yo'llari bazada hali ochilmagan holat;
+ *   oflayn — bazaga aloqa yo'q.
+ * Sahifa: ?yol=/kabinet/obuna  (kun hisoboti: ?yol=/kabinet?kun=2026-12-01)
+ *
+ * Biznes ma'lumoti — XOTIRADAGI namunaviy baza (lib/cabinet/data/sample):
+ * kabinet Firebase so'rovlarini aynan shu bazada bajaradi. "oddiy"
+ * holatda har 20 soniyada bitta tayyor buyurtma topshiriladi — jonli
+ * yangilanishni ko'rish uchun.
  */
-import { StrictMode } from 'react';
+import { StrictMode, useCallback } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import type { User } from 'firebase/auth';
@@ -17,7 +24,10 @@ import type { User } from 'firebase/auth';
 import { ToastProvider } from '@/components/ui';
 import type { LicenseStatus } from '@/lib/admin-types';
 import { ApiError, setDevTransport } from '@/lib/api';
-import type { CabinetProfile, CabinetRange, CabinetSummary, OwnerPaymentRequest } from '@/lib/cabinet-types';
+import type { CabinetProfile, OwnerPaymentRequest } from '@/lib/cabinet-types';
+import { memorySource } from '@/lib/cabinet/data/memory-source';
+import { CabinetSourceOverride } from '@/lib/cabinet/data/provider';
+import { SAMPLE_OWNER_UID, sampleTree } from '@/lib/cabinet/data/sample';
 import { OwnerAuthContext, type OwnerAuthState } from '@/lib/owner-auth';
 import { plans } from '@/lib/plans';
 import { cabinetRoutes } from '@/pages/cabinet/CabinetArea';
@@ -31,17 +41,7 @@ const startPath = q.get('yol') ?? '/kabinet';
 
 const DAY = 86_400_000;
 const HOUR = 3_600_000;
-const TZ = 5 * HOUR;
 const now = Date.now();
-const today = Math.floor((now + TZ) / DAY) * DAY - TZ;
-
-function seeded(seed: number) {
-  let s = seed;
-  return () => {
-    s = (s * 16807) % 2147483647;
-    return (s - 1) / 2147483646;
-  };
-}
 
 const status: LicenseStatus =
   scenario === 'bloklangan'
@@ -59,38 +59,6 @@ const profile: CabinetProfile = {
   planName: '1 oylik',
 };
 
-function summary(range: CabinetRange): CabinetSummary {
-  const empty = scenario === 'bosh';
-  const rnd = seeded(range.length * 31 + 7);
-  const days = range === 'today' ? 1 : range === '7d' ? 7 : range === '30d' ? 30 : new Date(now + TZ).getUTCDate();
-  const starts = Array.from({ length: days }, (_, i) => today - (days - 1 - i) * DAY);
-  const income = starts.map(() => (empty ? 0 : Math.round(rnd() * 12) * 45_000));
-  const created = starts.map(() => (empty ? 0 : Math.floor(rnd() * 9)));
-  const total = income.reduce((a, b) => a + b, 0);
-  const cash = Math.round(total * 0.62);
-  const exp = empty ? 0 : Math.round(total * 0.28);
-  return {
-    range,
-    generatedAt: now,
-    period: { start: starts[0]!, end: today + DAY - 1, prevStart: starts[0]! - days * DAY, prevEnd: starts[0]! - 1 },
-    income: { cash, card: total - cash, other: 0, debtPayments: empty ? 0 : 90_000, total },
-    previousIncome: empty ? 0 : Math.round(total * 0.87),
-    expenses: exp,
-    previousExpenses: empty ? 0 : Math.round(exp * 1.1),
-    profit: total - exp,
-    orders: {
-      created: created.reduce((a, b) => a + b, 0),
-      previousCreated: empty ? 0 : Math.round(created.reduce((a, b) => a + b, 0) * 0.9),
-      delivered: empty ? 0 : Math.round(created.reduce((a, b) => a + b, 0) * 0.8),
-      active: empty ? 0 : 14,
-      readyToDeliver: empty ? 0 : 5,
-      warehouse: empty ? 0 : 3,
-    },
-    debt: empty ? { count: 0, total: 0 } : { count: 4, total: 385_000 },
-    series: { starts, income, created },
-  };
-}
-
 let request: OwnerPaymentRequest | null =
   scenario === 'kutilmoqda'
     ? { id: 'r1', planId: 'm3', planName: '3 oylik', amount: 537_000, reference: '8600 **** 4412', createdAt: now - 3 * HOUR, status: 'pending' }
@@ -102,8 +70,6 @@ setDevTransport(async (path, init) => {
   const url = new URL(path, location.origin);
   const method = init.method ?? 'GET';
   switch (url.pathname) {
-    case '/api/v1/cabinet/summary':
-      return { ok: true, summary: summary((url.searchParams.get('range') ?? 'month') as CabinetRange) };
     case '/api/v1/cabinet/employees':
       return {
         ok: true,
@@ -145,7 +111,7 @@ setDevTransport(async (path, init) => {
 });
 
 const auth: OwnerAuthState = {
-  user: { uid: 'owner1', email: 'tozagilam@cscrm.local' } as User,
+  user: { uid: SAMPLE_OWNER_UID, email: 'tozagilam@cscrm.local' } as User,
   profile,
   notOwner: false,
   ready: true,
@@ -154,9 +120,51 @@ const auth: OwnerAuthState = {
   refresh: async () => undefined,
 };
 
+/* ------------------------------------------------------------------ */
+/* Namunaviy baza                                                      */
+/* ------------------------------------------------------------------ */
+
+const tree = scenario === 'bosh' ? {} : sampleTree(now);
+const db = memorySource(tree, {
+  delayMs: 450,
+  denied: scenario === 'qoidasiz' ? ['cash_balance', 'payroll_staff', 'work_days'] : [],
+});
+if (scenario === 'oflayn') setTimeout(() => db.setOnline(false), 1200);
+
+// Jonli yangilanish: tayyor buyurtmalardan biri "topshiriladi".
+if (scenario === 'oddiy') {
+  setInterval(() => {
+    const orders = (db.tree().orders ?? {}) as Record<string, Record<string, unknown>>;
+    const ready = Object.entries(orders).find(([, o]) => o.status === 'yetgazishga_tayyor' && typeof o.readyAt === 'number' && Date.now() - (o.readyAt as number) < 10 * DAY);
+    if (!ready) return;
+    const [id, o] = ready;
+    const at = Date.now();
+    const paid = Math.round(Number(o.totalPrice) || 0);
+    db.set(`orders/${id}`, {
+      ...o,
+      status: 'yetgazildi',
+      active: false,
+      deliveredAt: at,
+      deliveredBy: 'e4',
+      deliveredByName: 'Sardor',
+      paymentMethod: 'Naqd pul',
+      paymentAmount: paid,
+      deliveryPaidAmount: paid,
+    });
+    const hand = (db.tree().cash_balance as { hand: Record<string, { naqd: number }> }).hand;
+    db.set('cash_balance/hand/e4/naqd', (hand.e4?.naqd ?? 0) + paid);
+  }, 20_000);
+}
+
+function PreviewData({ children }: { children: React.ReactNode }) {
+  const factory = useCallback(() => db, []);
+  return <CabinetSourceOverride factory={factory}>{children}</CabinetSourceOverride>;
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <OwnerAuthContext.Provider value={auth}>
+      <PreviewData>
       <MemoryRouter initialEntries={[startPath]}>
         <ToastProvider>
           <Routes>
@@ -164,6 +172,7 @@ createRoot(document.getElementById('root')!).render(
           </Routes>
         </ToastProvider>
       </MemoryRouter>
+      </PreviewData>
     </OwnerAuthContext.Provider>
   </StrictMode>,
 );
