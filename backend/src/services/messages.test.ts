@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 
 import type { Broadcast } from './broadcast.js';
 import type { BotRelease, BotVideo } from './bot-store.js';
-import { buildMessages } from './messages.js';
+import { buildMessages, parseAppPlatform } from './messages.js';
 import { linksFor } from './telegram.js';
 
 const links = linksFor('cscrm_bot');
@@ -173,5 +173,35 @@ describe('buildMessages — yangi versiya', () => {
   it("yangi ilovaga sun'iy xabar qo'shilmaydi — uning o'z kartasi bor", () => {
     const out = build({ releases: [RELEASE], appBuild: 400 });
     assert.equal(out.messages.length, 0);
+  });
+});
+
+describe('buildMessages — veb-versiya (work.cscrm.uz)', () => {
+  it("APK haqida hech narsa: karta ham, sun'iy xabar ham, tugma ham yo'q", () => {
+    const broadcasts = [bc('a', { action: { type: 'release' } })];
+    for (const appBuild of [null, 1, 400]) {
+      const out = build({ broadcasts, releases: [RELEASE], appBuild, platform: 'web' });
+      assert.equal(out.release, null);
+      assert.deepEqual(out.messages.map((m) => m.id), ['a'], 'faqat haqiqiy xabar');
+      assert.equal(out.messages[0]?.action, null, '"Yuklab olish" tugmasi yo\'q');
+    }
+  });
+
+  it('video va havola tugmalari veb-versiyada ham ishlaydi', () => {
+    const out = build({
+      platform: 'web',
+      broadcasts: [bc('a', { action: { type: 'video', videoId: 'v1' } })],
+      videos: [video('v1')],
+    });
+    assert.equal(out.messages[0]?.action?.type, 'video');
+    assert.equal(out.guides.length, 1);
+  });
+
+  it('sarlavha: faqat "web" alohida, qolgani — ilova', () => {
+    assert.equal(parseAppPlatform('web'), 'web');
+    assert.equal(parseAppPlatform(' WEB '), 'web');
+    for (const v of ['android', 'ios', '', undefined, null, 5]) {
+      assert.equal(parseAppPlatform(v), 'app');
+    }
   });
 });

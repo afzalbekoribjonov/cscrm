@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createPrivateKey, createPublicKey, verify as cryptoVerify } from 'node:crypto';
 import { describe, it } from 'node:test';
 
 import type { License } from '../types/license.js';
@@ -9,9 +10,13 @@ import {
   GRACE_DAYS,
   LIFETIME_FEE_GRACE_DAYS,
   sign,
+  signed,
+  signEd25519,
+  signEd25519With,
   verify,
   WARN_BEFORE_DAYS,
 } from './license.js';
+import type { LicenseStatusPayload } from '../types/license.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = Date.UTC(2026, 0, 15); // barqaror sana - test vaqtga bog'liq emas
@@ -219,5 +224,67 @@ describe('imzo', () => {
   it('noto\'g\'ri uzunlikdagi imzo yiqilmaydi, faqat false qaytaradi', () => {
     const p = evaluate(sub(), NOW);
     assert.equal(verify(p, 'qisqa'), false);
+  });
+});
+
+describe('Ed25519 imzo (yangi ilova va veb)', () => {
+  // `scripts/run-tests.mjs` har ishga tushishda yangi sinov kaliti beradi.
+  const publicKey = createPublicKey(
+    createPrivateKey({
+      key: Buffer.from(process.env.LICENSE_ED25519_PRIVATE_KEY!, 'base64'),
+      format: 'der',
+      type: 'pkcs8',
+    }),
+  );
+  const canonicalOf = (p: LicenseStatusPayload) =>
+    [p.tenantId, p.state, p.planId, p.kind, p.expiresAt ?? '', p.daysLeft ?? '',
+      p.checkedAt, p.ttlSeconds, p.blocked ? '1' : '0'].join('|');
+  const ok = (p: LicenseStatusPayload, sig: string) =>
+    cryptoVerify(null, Buffer.from(canonicalOf(p)), publicKey, Buffer.from(sig, 'base64url'));
+
+  it('ochiq kalit bilan tasdiqlanadi, o\'zgartirilgan javob — yo\'q', () => {
+    const p = evaluate(sub({ expiresAt: NOW - 30 * DAY }), NOW);
+    const sig = signEd25519(p)!;
+    assert.match(sig, /^[A-Za-z0-9_-]{86}$/, '64 bayt, base64url');
+    assert.ok(ok(p, sig));
+    assert.ok(!ok({ ...p, blocked: false, state: 'active' }, sig));
+    assert.ok(!ok({ ...p, expiresAt: NOW + 999 * DAY }, sig));
+  });
+
+  it('javobda ikkala imzo: eski ilovalar uchun HMAC ham', () => {
+    const p = evaluate(sub(), NOW);
+    const r = signed(p);
+    assert.equal(r.signature, sign(p));
+    assert.equal(r.ed25519Signature, signEd25519(p));
+  });
+
+  it('ilova bilan bir xil: qotirilgan vektor (RFC 8032 1-kaliti)', () => {
+    // Shu imzo `app/test/license_signature_test.dart` da ham bor — ikki
+    // tomonning `canonical` formati ajralib ketsa, ikkalasi ham yiqiladi.
+    const key = createPrivateKey({
+      key: Buffer.from(
+        '302e020100300506032b657004220420' +
+          '9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60',
+        'hex',
+      ),
+      format: 'der',
+      type: 'pkcs8',
+    });
+    const p: LicenseStatusPayload = {
+      tenantId: 'abc123xyz789',
+      state: 'expiring',
+      planId: 'm3',
+      kind: 'subscription',
+      expiresAt: 1767225600000,
+      daysLeft: 5,
+      checkedAt: 1766793600000,
+      ttlSeconds: 21600,
+      blocked: false,
+      message: 'Obuna muddati tugashiga 5 kun qoldi.',
+    } as LicenseStatusPayload;
+    assert.equal(
+      signEd25519With(key, p),
+      'JKHD7u13WNwiD2RqFTxgUWc3ZGvfkF7efIcCRbXvwjN7J3ZAezYrzY-UIQPC2GrX7L_mkBKdJvkgJt-ybChPCg',
+    );
   });
 });

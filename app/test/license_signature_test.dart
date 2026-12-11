@@ -192,6 +192,84 @@ void main() {
     });
   });
 
+  group('Ed25519 (yangi ilova va veb)', () {
+    // RFC 8032 1-kalitining ochiq qismi. Quyidagi imzolar haqiqiy backend
+    // kodi (`signEd25519With`) bilan, shu kalitning maxfiy qismida olingan —
+    // `backend/src/services/license.test.ts` da ham xuddi shu vektor bor.
+    const publicKey = '11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo';
+    const activeSig =
+        'JKHD7u13WNwiD2RqFTxgUWc3ZGvfkF7efIcCRbXvwjN7J3ZAezYrzY-UIQPC2GrX7L_mkBKdJvkgJt-ybChPCg';
+    const blockedSig =
+        'ouTgN7RtydngylY0pccrQxOVzuEXSaXDplxCmB6-MrImfSKwl8_V4wULQhB9hRd0JLrt-IzW5D0T9Sm4WUxeCw';
+    final blockedStatus = status(
+      state: LicenseState.expired,
+      daysLeft: -2,
+      blocked: true,
+      expiresAt: 1766448000000,
+    );
+
+    test('server imzosi ochiq kalit bilan tasdiqlanadi', () async {
+      expect(
+        await verifyLicenseEd25519(
+            status: status(), signature: activeSig, publicKey: publicKey),
+        isTrue,
+        reason: 'Dart va Node bir xil matnni imzolashi shart',
+      );
+      expect(
+        await verifyLicenseEd25519(
+            status: blockedStatus, signature: blockedSig, publicKey: publicKey),
+        isTrue,
+      );
+    });
+
+    test('bloklangan javobni "faol" qilib bo\'lmaydi', () async {
+      // Bloklangan javobning imzosi bilan "bloklanmagan" holat.
+      expect(
+        await verifyLicenseEd25519(
+          status: status(
+            state: LicenseState.expired,
+            daysLeft: -2,
+            expiresAt: 1766448000000,
+          ),
+          signature: blockedSig,
+          publicKey: publicKey,
+        ),
+        isFalse,
+      );
+      // Muddatni cho'zish.
+      expect(
+        await verifyLicenseEd25519(
+          status: status(expiresAt: 1867225600000),
+          signature: activeSig,
+          publicKey: publicKey,
+        ),
+        isFalse,
+      );
+    });
+
+    test('boshqa kalit, buzilgan yoki kalta imzo — false, yiqilmaydi', () async {
+      const otherKey = 'gAZsbhuhuknGm7FABQqbbpmIt9npfUm-hzsZJkCje2M';
+      expect(
+        await verifyLicenseEd25519(
+            status: status(), signature: activeSig, publicKey: otherKey),
+        isFalse,
+      );
+      for (final bad in ['', 'qisqa', '%%%', '${activeSig}AA']) {
+        expect(
+          await verifyLicenseEd25519(
+              status: status(), signature: bad, publicKey: publicKey),
+          isFalse,
+          reason: bad,
+        );
+      }
+      expect(
+        await verifyLicenseEd25519(
+            status: status(), signature: activeSig, publicKey: 'qisqa'),
+        isFalse,
+      );
+    });
+  });
+
   group('LicenseState', () {
     test('noma\'lum qiymat unknown bo\'ladi', () {
       expect(LicenseState.fromKey('yangi_holat'), LicenseState.unknown);

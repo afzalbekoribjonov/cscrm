@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../platform/app_platform.dart';
 import 'api_client.dart';
 import 'message_center.dart';
 
@@ -58,6 +59,8 @@ class PushService {
 
   /// Tizimga kirgandan keyin chaqiriladi.
   Future<void> start() async {
+    // Veb-versiyada push hozircha yo'q (keyingi bosqich: web push).
+    if (!AppPlatform.hasNativeFeatures) return;
     if (_started) return;
     _started = true;
 
@@ -142,6 +145,7 @@ class PushService {
   /// ketgan foydalanuvchining biznesi haqidagi xabar unga bormasligi
   /// kerak.
   Future<void> stop() async {
+    if (!AppPlatform.hasNativeFeatures) return;
     _started = false;
     try {
       final prefs = await SharedPreferences.getInstance();

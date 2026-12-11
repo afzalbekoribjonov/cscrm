@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../config/app_config.dart';
+import '../platform/app_platform.dart';
 import 'app_version.dart';
 
 /// Serverdan kelgan, foydalanuvchiga ko'rsatish mumkin bo'lgan xatolik.
@@ -54,6 +55,8 @@ class ApiClient {
     // Server "yangi versiya" haqidagi xabarni faqat eski ilovaga beradi.
     final build = await AppVersion.build();
     if (build != null) headers['x-app-build'] = '$build';
+    // Veb-versiyaga APK haqidagi "yangi versiya" xabari bormasin.
+    headers['x-app-platform'] = AppPlatform.name;
     if (!withAuth) return headers;
 
     final user = _auth.currentUser;

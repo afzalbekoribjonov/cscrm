@@ -145,6 +145,28 @@ void main() {
     expect(field('Parol'), findsOneWidget);
   });
 
+  testWidgets('iPhone veb: "Bosh ekranga qo\'shish" maslahati, yopilsa '
+      'qaytib chiqmaydi', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+        home: LoginScreen(service: backend, forceInstallHint: true)));
+    await tester.pumpAndSettle();
+    expect(find.text(t('Ilova kabi ishlating')), findsOneWidget);
+
+    await tester.tap(find.byTooltip(t('Yopish')));
+    await tester.pumpAndSettle();
+    expect(find.text(t('Ilova kabi ishlating')), findsNothing);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool('login_install_hint_closed'), isTrue);
+  });
+
+  testWidgets('Android ilovada maslahat chiqmaydi', (tester) async {
+    await open(tester);
+    expect(find.text(t('Ilova kabi ishlating')), findsNothing);
+  });
+
   testWidgets('namuna biznes nomi ko\'rinmaydi', (tester) async {
     await open(tester);
     expect(find.textContaining('Nihol'), findsNothing);

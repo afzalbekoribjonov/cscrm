@@ -237,8 +237,7 @@ class LicenseService {
     final response = await _api.get('/api/v1/license/status');
 
     final payload = response['payload'];
-    final signature = response['signature'];
-    if (payload is! Map || signature is! String) {
+    if (payload is! Map) {
       throw ApiException('Obuna holatini tekshirib bo\'lmadi.');
     }
 
@@ -246,20 +245,35 @@ class LicenseService {
 
     // Imzo kalit berilgandagina tekshiriladi. Kalit sozlanmagan bo'lsa
     // (masalan ishlab chiqish paytida) javobga ishonaveramiz - aks holda
-    // ilova umuman ishlamay qolardi. Ishlab chiqarishda kalit doim beriladi.
-    if (AppConfig.licenseSigningKey.isNotEmpty) {
-      final valid = verifyLicenseSignature(
-        status: status,
-        signature: signature,
-        signingKey: AppConfig.licenseSigningKey,
+    // ilova umuman ishlamay qolardi. Ishlab chiqarishda kalit doim beriladi
+    // (`tool/build_apk.sh`, `tool/build_web.sh` busiz yig'maydi).
+    final bool valid;
+    if (AppConfig.licensePublicKey.isNotEmpty) {
+      // Yangi usul: Ed25519, ilovada faqat ochiq kalit.
+      final edSignature = response['ed25519Signature'];
+      valid = edSignature is String &&
+          await verifyLicenseEd25519(
+            status: status,
+            signature: edSignature,
+            publicKey: AppConfig.licensePublicKey,
+          );
+    } else if (AppConfig.licenseSigningKey.isNotEmpty) {
+      final signature = response['signature'];
+      valid = signature is String &&
+          verifyLicenseSignature(
+            status: status,
+            signature: signature,
+            signingKey: AppConfig.licenseSigningKey,
+          );
+    } else {
+      valid = true;
+    }
+    if (!valid) {
+      throw ApiException(
+        'Obuna javobining imzosi to\'g\'ri kelmadi. '
+        'Ilovani yangilang yoki yordam xizmatiga murojaat qiling.',
+        code: 'bad_signature',
       );
-      if (!valid) {
-        throw ApiException(
-          'Obuna javobining imzosi to\'g\'ri kelmadi. '
-          'Ilovani yangilang yoki yordam xizmatiga murojaat qiling.',
-          code: 'bad_signature',
-        );
-      }
     }
 
     return status;

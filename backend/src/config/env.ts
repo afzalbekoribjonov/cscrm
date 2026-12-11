@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { createPrivateKey } from 'node:crypto';
 import { z } from 'zod';
 
 /**
@@ -27,6 +28,16 @@ const schema = z.object({
    * Kamida 32 bayt bo'lishi shart - qisqa kalit imzoni zaif qiladi.
    */
   LICENSE_SIGNING_SECRET: z.string().min(32),
+
+  /**
+   * Litsenziya javobining Ed25519 imzosi uchun MAXFIY kalit (PKCS#8 DER,
+   * base64). Ilova va veb-versiyada faqat OCHIQ kalit turadi
+   * (`LICENSE_PUBLIC_KEY`) — undan imzo yasab bo'lmaydi. HMAC kaliti
+   * (`LICENSE_SIGNING_SECRET`) esa ilova ichida turishi shart edi, ya'ni
+   * uni APK'dan chiqarib olish mumkin edi; u faqat eski ilovalar uchun
+   * qoladi. Yaratish: `npm run license-keys`. Ishlab chiqarishda SHART.
+   */
+  LICENSE_ED25519_PRIVATE_KEY: z.string().default(''),
 
   /** Super-admin panelga kirish uchun ruxsat etilgan Firebase UID'lar. */
   SUPER_ADMIN_UIDS: z.string().default(''),
@@ -67,6 +78,36 @@ const schema = z.object({
     .default(
       'To\'lovni amalga oshirgach chekni yuboring — hisobingiz 1 soat ichida faollashtiriladi.',
     ),
+}).superRefine((v, ctx) => {
+  const key = v.LICENSE_ED25519_PRIVATE_KEY.trim();
+  if (!key) {
+    // Yangi ilova va veb-versiya imzosiz javobni qabul qilmaydi — kalitsiz
+    // server ishga tushsa, ular obuna holatini tekshira olmay qolardi.
+    // Render bunday deploy'ni sog'liq tekshiruvidan o'tkazmaydi va eski
+    // versiya ishlayveradi.
+    if (v.NODE_ENV === 'production') {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['LICENSE_ED25519_PRIVATE_KEY'],
+        message: 'ishlab chiqarishda shart (yaratish: npm run license-keys)',
+      });
+    }
+    return;
+  }
+  try {
+    const parsedKey = createPrivateKey({
+      key: Buffer.from(key, 'base64'),
+      format: 'der',
+      type: 'pkcs8',
+    });
+    if (parsedKey.asymmetricKeyType !== 'ed25519') throw new Error('ed25519 emas');
+  } catch {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['LICENSE_ED25519_PRIVATE_KEY'],
+      message: 'Ed25519 PKCS#8 (base64) kaliti emas',
+    });
+  }
 });
 
 const parsed = schema.safeParse(process.env);

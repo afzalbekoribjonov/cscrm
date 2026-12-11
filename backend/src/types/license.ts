@@ -60,7 +60,13 @@ export interface License {
  */
 export interface SignedLicenseStatus {
   payload: LicenseStatusPayload;
+  /** HMAC-SHA256 — eski ilovalar uchun (kaliti ilova ichida edi). */
   signature: string;
+  /**
+   * Ed25519 — yangi ilova va veb-versiya uchun: ular faqat OCHIQ kalitni
+   * biladi, shuning uchun bu imzoni soxtalashtirib bo'lmaydi.
+   */
+  ed25519Signature?: string;
 }
 
 export interface LicenseStatusPayload {

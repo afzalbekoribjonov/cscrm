@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/system_message.dart';
+import '../platform/app_platform.dart';
 import 'api_client.dart';
 
 /// CSCRM'dan kelgan xabarlar, qo'llanma videolari va yangi versiya —
@@ -114,7 +115,11 @@ class MessageCenter extends ChangeNotifier {
           ].whereType<GuideVideo>().toList()
           ..sort((a, b) => b.publishedAt.compareTo(a.publishedAt)))
         : const [];
-    _release = AppRelease.fromJson(response['release']);
+    // Veb-versiya APK o'rnatmaydi — u har ochilganda eng yangisi. Server
+    // ham yubormaydi (`x-app-platform: web`); bu ikkinchi himoya.
+    _release = AppPlatform.hasNativeFeatures
+        ? AppRelease.fromJson(response['release'])
+        : null;
     return true;
   }
 

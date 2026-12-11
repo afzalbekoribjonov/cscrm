@@ -74,3 +74,20 @@ Bu kalit APK ichida bo'ladi, ya'ni uni ajratib olish mumkin. Shuning uchun
 u faqat "javob yo'lda o'zgartirilmadimi" degan savolga javob beradi.
 Haqiqiy himoya serverda: litsenziya holatini faqat server hisoblaydi va
 `license` tuguniga mijoz yoza olmaydi.
+
+## Litsenziya kaliti (2026-12-11 dan)
+
+`LICENSE_PUBLIC_KEY` — obuna javobi imzosini tekshiradigan **ochiq** kalit
+(sir emas). Olish: `backend/` papkasida
+`npm run license-keys -- --public .env`. Eski `LICENSE_SIGNING_SECRET`
+endi ilovaga BERILMAYDI — `tool/build_apk.sh` u bor bo'lsa yig'maydi.
+
+## Veb-versiya (work.cscrm.uz)
+
+```bash
+bash tool/build_web.sh            # env/prod.json dan → build/web
+node tool/serve_web.mjs           # http://localhost:8098, Render sarlavhalari bilan
+```
+
+Render'da shu skriptni `cscrm-work` static sayti ishga tushiradi —
+qiymatlar Render sozlamalaridan (prod.json dagi xuddi shu nomlar).

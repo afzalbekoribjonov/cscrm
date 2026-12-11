@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
@@ -147,13 +148,20 @@ abstract class AppTheme {
 
     return ThemeData(
       useMaterial3: true,
+      // Veb-versiya (work.cscrm.uz, asosan iPhone) ilova bilan AYNAN bir
+      // xil ko'rinsin: almashtirgichlar, sahifa o'tishlari, aylantirish —
+      // hammasi Android ilovadagidek. Aks holda Flutter iPhone'da
+      // ularni iOS uslubiga o'zgartirardi.
+      platform: kIsWeb ? TargetPlatform.android : null,
       brightness: brightness,
       colorScheme: colorScheme,
       scaffoldBackgroundColor: bg,
       canvasColor: surface,
       textTheme: textTheme,
       fontFamily: AppFonts.sans,
-      splashFactory: InkSparkle.splashFactory,
+      // InkSparkle shaderi brauzerda ishlamaydi — u yerda oddiy to'lqin.
+      splashFactory:
+          kIsWeb ? InkRipple.splashFactory : InkSparkle.splashFactory,
       visualDensity: VisualDensity.standard,
       iconTheme: IconThemeData(color: textSecondary, size: 22),
       appBarTheme: AppBarTheme(

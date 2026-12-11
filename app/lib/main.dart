@@ -9,6 +9,7 @@ import 'package:intl/intl.dart';
 import 'branding/app_branding.dart';
 import 'firebase_options.dart';
 import 'l10n/material_cyrillic.dart';
+import 'platform/app_platform.dart';
 import 'l10n/script.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/home/home_shell.dart';
@@ -57,7 +58,19 @@ void main() async {
     debugPrint('Firebase.initializeApp failed: $e\n$st');
   }
 
-  if (firebaseError == null) {
+  if (firebaseError == null && AppPlatform.isWeb) {
+    try {
+      // Veb-versiya ham ilovadek: "Chiqish" bosilmaguncha kirgan holda
+      // qoladi (brauzer yopilsa ham). Bu Firebase'ning veb'dagi odatiy
+      // holati — aniq bo'lishi uchun shu yerda ham yozilgan.
+      await FirebaseAuth.instance.setPersistence(Persistence.LOCAL);
+    } catch (e) {
+      debugPrint('Veb sessiyasini sozlab bo\'lmadi (e\'tiborsiz): $e');
+    }
+  }
+
+  // Mahalliy kesh veb'da yo'q (Firebase JS SDK'da bu imkoniyat yo'q).
+  if (firebaseError == null && !AppPlatform.isWeb) {
     try {
       // Mahalliy kesh: ilova qayta ochilganda oxirgi ma'lumot darhol
       // ko'rinadi va tarmoq sekin bo'lsa ham ro'yxatlar bo'sh chiqmaydi.

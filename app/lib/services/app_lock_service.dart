@@ -7,6 +7,8 @@ import 'package:flutter/services.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../platform/app_platform.dart';
+
 /// Barmoq izi so'rovining natijasi.
 enum BiometricResult {
   ok,
@@ -90,6 +92,7 @@ class AppLockService {
 
   /// Barmoq izi bilan ochish yoqilganmi.
   Future<bool> biometricsEnabled() async {
+    if (!AppPlatform.hasNativeFeatures) return false;
     final prefs = await SharedPreferences.getInstance();
     return prefs.getBool(_kBiometrics) ?? false;
   }
@@ -100,6 +103,8 @@ class AppLockService {
   /// hisoblaymiz — sozlamalarda ishlamaydigan tugmani ko'rsatgandan
   /// ko'ra umuman ko'rsatmagan yaxshiroq.
   Future<bool> biometricsAvailable() async {
+    // Brauzerda barmoq izi bilan ochish yo'q.
+    if (!AppPlatform.hasNativeFeatures) return false;
     try {
       if (!await _auth.isDeviceSupported()) return false;
       return await _auth.canCheckBiometrics;
@@ -154,6 +159,7 @@ class AppLockService {
   /// `false` bo'lib qaytardi. Sozlamalardagi kalit esa jimgina
   /// qaytib tushardi va foydalanuvchi sababini bilolmasdi.
   Future<BiometricResult> authenticateBiometric() async {
+    if (!AppPlatform.hasNativeFeatures) return BiometricResult.unavailable;
     try {
       final ok = await _auth.authenticate(
         localizedReason: 'Ilovani ochish uchun tasdiqlang',

@@ -44,7 +44,24 @@ if [ -z "$PROJECT_ID" ]; then
   exit 1
 fi
 
-VERSION_NAME="$(sed -n 's/^version:[[:space:]]*\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\).*/\1/p' pubspec.yaml | head -n 1)"
+# Litsenziya imzosi (2026-12-11 dan Ed25519): ilovaga faqat OCHIQ kalit.
+# Busiz ilova obuna javobini tekshirmay qabul qilardi; eski HMAC kaliti esa
+# ilova ichida turib, APK'dan chiqarib olinishi mumkin edi.
+read_env() { node -e "process.stdout.write(String(require('./$ENV_FILE')['$1'] || ''))"; }
+if [ "$ENV_NAME" = "prod" ]; then
+  if [ -z "$(read_env LICENSE_PUBLIC_KEY)" ]; then
+    echo "XATO: $ENV_FILE ichida LICENSE_PUBLIC_KEY yo'q." >&2
+    echo "Olish (backend/ papkasidan): npm run license-keys -- --public .env" >&2
+    exit 1
+  fi
+  if [ -n "$(read_env LICENSE_SIGNING_SECRET)" ]; then
+    echo "XATO: $ENV_FILE ichida LICENSE_SIGNING_SECRET bor — u endi ilovaga" >&2
+    echo "berilmaydi (APK'dan chiqarib olinadi). Fayldan olib tashlang." >&2
+    exit 1
+  fi
+fi
+
+VERSION_NAME="$(sed -n's/^version:[[:space:]]*\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\).*/\1/p' pubspec.yaml | head -n 1)"
 if [ -z "$VERSION_NAME" ]; then
   echo "XATO: pubspec.yaml da 'version: X.Y.Z' topilmadi." >&2
   exit 1

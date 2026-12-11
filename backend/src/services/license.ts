@@ -1,4 +1,10 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import {
+  createHmac,
+  createPrivateKey,
+  sign as cryptoSign,
+  timingSafeEqual,
+  type KeyObject,
+} from 'node:crypto';
 
 import plansData from '../data/plans.json' with { type: 'json' };
 import { env } from '../config/env.js';
@@ -255,8 +261,45 @@ export function verify(payload: LicenseStatusPayload, signature: string): boolea
   return expected.length === given.length && timingSafeEqual(expected, given);
 }
 
+/** `undefined` — hali o'qilmagan, `null` — kalit berilmagan (mahalliy). */
+let ed25519Key: KeyObject | null | undefined;
+
+function ed25519PrivateKey(): KeyObject | null {
+  if (ed25519Key === undefined) {
+    const raw = env.LICENSE_ED25519_PRIVATE_KEY.trim();
+    // Format `config/env.ts` da ishga tushishda tekshirilgan.
+    ed25519Key = raw
+      ? createPrivateKey({ key: Buffer.from(raw, 'base64'), format: 'der', type: 'pkcs8' })
+      : null;
+  }
+  return ed25519Key;
+}
+
+/**
+ * Ed25519 imzosi (base64url, 64 bayt). Ilova uni ichidagi OCHIQ kalit
+ * bilan tekshiradi — HMAC'dan farqli, ochiq kalitni bilgan odam imzo
+ * yasay olmaydi. Kalit sozlanmagan bo'lsa (mahalliy kompyuter) — `null`.
+ */
+export function signEd25519(payload: LicenseStatusPayload): string | null {
+  const key = ed25519PrivateKey();
+  return key ? signEd25519With(key, payload) : null;
+}
+
+export function signEd25519With(key: KeyObject, payload: LicenseStatusPayload): string {
+  return cryptoSign(null, Buffer.from(canonical(payload), 'utf8'), key).toString('base64url');
+}
+
+/**
+ * Javob: `signature` (HMAC) — 2026-12 gacha chiqqan ilovalar uchun;
+ * `ed25519Signature` — yangi ilova va veb-versiya uchun.
+ */
 export function signed(payload: LicenseStatusPayload): SignedLicenseStatus {
-  return { payload, signature: sign(payload) };
+  const ed25519Signature = signEd25519(payload);
+  return {
+    payload,
+    signature: sign(payload),
+    ...(ed25519Signature ? { ed25519Signature } : {}),
+  };
 }
 
 // --- Ma'lumotlar bazasi ---

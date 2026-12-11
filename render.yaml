@@ -34,11 +34,12 @@ services:
       - key: NODE_ENV
         value: production
 
-      # Sayt va API bir xil origin'da — tashqi origin'ga ruxsat kerak
-      # emas. Servis o'z origin'iga va mobil ilovaga (Origin sarlavhasi
-      # yo'q) baribir ruxsat beradi.
+      # Sayt va API bir xil origin'da. Servis o'z origin'iga va mobil
+      # ilovaga (Origin sarlavhasi yo'q) baribir ruxsat beradi. Tashqi
+      # origin — faqat veb-versiya (pastdagi `cscrm-work`): u brauzerdan
+      # API'ga to'g'ridan-to'g'ri murojaat qiladi.
       - key: CORS_ORIGINS
-        value: ''
+        value: https://work.cscrm.uz
 
       # --- Firebase ---
       - key: FIREBASE_SERVICE_ACCOUNT
@@ -48,10 +49,15 @@ services:
 
       # --- Litsenziya imzosi ---
       - key: LICENSE_SIGNING_SECRET
-        # DIQQAT: bu yerda `generateValue: true` BO'LMASLIGI kerak.
-        # Ilova imzoni O'ZIDAGI nusxa bilan tekshiradi (`app/env/*.json`).
-        # Render boshqa kalit yaratsa, har bir foydalanuvchi "obuna
-        # javobining imzosi to'g'ri kelmadi" xatosini olardi.
+        # ESKI usul (HMAC) — 2026-12 gacha chiqqan APK'lar uchun qoladi.
+        # DIQQAT: bu yerda `generateValue: true` BO'LMASLIGI kerak: eski
+        # ilovalar imzoni O'ZIDAGI nusxa bilan tekshiradi.
+        sync: false
+      - key: LICENSE_ED25519_PRIVATE_KEY
+        # YANGI usul (Ed25519): yangi ilova va veb-versiyada faqat OCHIQ
+        # kalit (pastda, `LICENSE_PUBLIC_KEY`). Maxfiy kalit faqat shu
+        # yerda. Yaratish: backend/ da `npm run license-keys`. SHART —
+        # busiz server ishga tushmaydi (eski versiya ishlayveradi).
         sync: false
 
       # --- Super-admin ---
@@ -98,3 +104,120 @@ services:
       # tushganda o'zi o'rnatiladi (RENDER_EXTERNAL_URL — Render beradi).
       - key: TELEGRAM_BOT_TOKEN
         sync: false
+
+  # ---------------------------------------------------------------------
+  # work.cscrm.uz — VEB-VERSIYA (iPhone foydalanuvchilari uchun)
+  # ---------------------------------------------------------------------
+  #
+  # Android ilova bilan BITTA Flutter kodi — ko'rinish aynan bir xil.
+  # Static Site: Render CDN orqali tarqatiladi, uxlamaydi, bepul.
+  #
+  # Ishlash tartibi: kirishda server tekshiradi (xodim PIN'i — backend,
+  # ega paroli — Firebase Auth), kirgandan keyin ilova Firebase bilan
+  # to'g'ridan-to'g'ri ishlaydi — xuddi Android ilovadek. Kirish brauzerda
+  # "Chiqish" bosilmaguncha saqlanadi.
+  #
+  # Yig'ish: `app/tool/build_web.sh` — Flutter'ni o'zi o'rnatadi. Faqat
+  # ilova kodi o'zgarganda qayta yig'iladi (`buildFilter`).
+  #
+  # DNS: work.cscrm.uz → CNAME → shu saytning *.onrender.com manzili
+  # (Render → cscrm-work → Settings → Custom Domains).
+  - type: web
+    name: cscrm-work
+    runtime: static
+    rootDir: app
+    buildCommand: bash tool/build_web.sh
+    staticPublishPath: build/web
+    autoDeployTrigger: commit
+    buildFilter:
+      # Repo ildiziga nisbatan (rootDir'dan qat'i nazar).
+      paths:
+        - app/lib/**
+        - app/web/**
+        - app/assets/**
+        - app/pubspec.yaml
+        - app/pubspec.lock
+        - app/tool/build_web.sh
+    domains:
+      - work.cscrm.uz
+
+    envVars:
+      - key: FLUTTER_VERSION
+        value: 3.27.4
+      # Ochiq qiymatlar: brauzerga baribir chiqadi.
+      - key: API_BASE_URL
+        value: https://cscrm.onrender.com
+      # Litsenziya imzosining OCHIQ kaliti (maxfiy jufti — faqat API
+      # servisida, `LICENSE_ED25519_PRIVATE_KEY`). Sir emas.
+      - key: LICENSE_PUBLIC_KEY
+        value: gAZsbhuhuknGm7FABQqbbpmIt9npfUm-hzsZJkCje2M
+      # Firebase veb identifikatorlari — `app/env/prod.json` dagi xuddi shu
+      # nomli qiymatlar (ochiq, lekin repoga yozilmaydi).
+      - key: FIREBASE_PROJECT_ID
+        sync: false
+      - key: FIREBASE_DATABASE_URL
+        sync: false
+      - key: FIREBASE_STORAGE_BUCKET
+        sync: false
+      - key: FIREBASE_MESSAGING_SENDER_ID
+        sync: false
+      - key: FIREBASE_WEB_API_KEY
+        sync: false
+      - key: FIREBASE_WEB_APP_ID
+        sync: false
+      - key: FIREBASE_WEB_AUTH_DOMAIN
+        sync: false
+
+    # Xavfsizlik sarlavhalari. Har bir sarlavha BITTA qoida bilan (`/*`) —
+    # bir xil nomli sarlavhalar ustma-ust tushmasin.
+    headers:
+      # Faqat o'z fayllarimiz + Firebase + API. Ichki (inline) skript yo'q
+      # (Firebase JS SDK'ni `web/firebase_loader.js` yuklaydi), eval yo'q
+      # (`--csp`), WebAssembly — CanvasKit uchun. apis.google.com va
+      # *.firebaseapp.com — Firebase Auth'ning yordamchi oynasi. Boshqa
+      # saytga ichiga joylash (iframe) taqiqlangan.
+      - path: /*
+        name: Content-Security-Policy
+        value: >-
+          default-src 'self';
+          script-src 'self' 'wasm-unsafe-eval' https://www.gstatic.com https://apis.google.com https://*.firebaseio.com https://*.firebasedatabase.app;
+          style-src 'self' 'unsafe-inline';
+          img-src 'self' data: blob: https:;
+          font-src 'self' data: https://fonts.gstatic.com;
+          connect-src 'self' https://cscrm.onrender.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebasedatabase.app wss://*.firebasedatabase.app https://www.gstatic.com https://fonts.gstatic.com;
+          media-src 'self' data: blob:;
+          worker-src 'self' blob:;
+          frame-src https://*.firebaseapp.com;
+          manifest-src 'self';
+          object-src 'none';
+          base-uri 'self';
+          form-action 'self';
+          frame-ancestors 'none';
+          upgrade-insecure-requests
+      - path: /*
+        name: Strict-Transport-Security
+        value: max-age=31536000; includeSubDomains
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+      - path: /*
+        name: Permissions-Policy
+        value: geolocation=(self), camera=(), microphone=(), payment=(), usb=(), bluetooth=(), serial=(), browsing-topics=()
+      - path: /*
+        name: Cross-Origin-Opener-Policy
+        value: same-origin
+      - path: /*
+        name: X-Robots-Tag
+        value: noindex, nofollow
+      # Flutter fayl nomlari versiyaga qarab o'zgarmaydi (main.dart.js) —
+      # brauzer har safar "o'zgardimi?" deb so'raydi (o'zgarmagan bo'lsa
+      # 304, qayta yuklamaydi). Shunda yangilanish darhol hammaga yetadi.
+      - path: /*
+        name: Cache-Control
+        value: no-cache

@@ -7,6 +7,7 @@
  * ro'yxatni o'zimiz yig'amiz - natija har ikkala platformada bir xil.
  */
 import { spawn } from 'node:child_process';
+import { generateKeyPairSync } from 'node:crypto';
 import { readdirSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -41,12 +42,19 @@ for (const f of files) console.log(`  ${f}`);
 // `config/env.ts` modul yuklanishida sozlamalarni tekshiradi va yetishmasa
 // process'ni to'xtatadi. Shu sabab soxta qiymatlarni shu yerda beramiz -
 // ishlab chiquvchi test uchun alohida .env tayyorlashi shart emas.
+// Litsenziya Ed25519 kaliti — har ishga tushishda yangisi (haqiqiy kalit
+// hech qachon sinovga tushmaydi).
+const { privateKey: testEdKey } = generateKeyPairSync('ed25519');
+
 const testEnv = {
   NODE_ENV: 'test',
   PORT: '8080',
   FIREBASE_SERVICE_ACCOUNT: '{"type":"service_account"}',
   FIREBASE_DATABASE_URL: 'https://test-default-rtdb.firebaseio.com',
   LICENSE_SIGNING_SECRET: 'test-only-secret-at-least-32-bytes-long-0000',
+  LICENSE_ED25519_PRIVATE_KEY: testEdKey
+    .export({ format: 'der', type: 'pkcs8' })
+    .toString('base64'),
   SUPER_ADMIN_UIDS: '',
   // `config/env.ts` `.env` ni o'qiydi (dotenv) — undagi HAQIQIY bot tokeni
   // sinovga tushmasin: bot sinovda o'chiq, Telegram'ga so'rov ketmaydi.

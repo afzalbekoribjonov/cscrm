@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
+import 'package:cryptography/dart.dart';
+import 'package:cryptography/cryptography.dart' show KeyPairType, Signature, SimplePublicKey;
 
 /// Obuna holati.
 ///
@@ -172,6 +174,44 @@ bool verifyLicenseSignature({
   final expected = base64Url.encode(digest.bytes).replaceAll('=', '');
 
   return _constantTimeEquals(expected, signature);
+}
+
+/// Serverning Ed25519 imzosini OCHIQ kalit bilan tekshiradi.
+///
+/// HMAC'dan farqi: ilovadagi kalit bilan imzo YASAB bo'lmaydi — APK'ni
+/// ochgan yoki veb-versiyaning kodini o'qigan odam ham "obuna faol" degan
+/// soxta javob tuza olmaydi. Matn bir xil: [LicenseStatus.canonical].
+///
+/// Sof Dart amalga oshiruvi — Android, iPhone va brauzerda bir xil ishlaydi.
+Future<bool> verifyLicenseEd25519({
+  required LicenseStatus status,
+  required String signature,
+  required String publicKey,
+}) async {
+  final sig = _base64UrlBytes(signature);
+  final key = _base64UrlBytes(publicKey);
+  if (sig == null || key == null || sig.length != 64 || key.length != 32) {
+    return false;
+  }
+  try {
+    return await DartEd25519().verify(
+      utf8.encode(status.canonical),
+      signature: Signature(
+        sig,
+        publicKey: SimplePublicKey(key, type: KeyPairType.ed25519),
+      ),
+    );
+  } catch (_) {
+    return false;
+  }
+}
+
+List<int>? _base64UrlBytes(String value) {
+  try {
+    return base64Url.decode(base64Url.normalize(value.trim()));
+  } on FormatException {
+    return null;
+  }
 }
 
 /// Uzunligi teng satrlarni doimiy vaqtda solishtiradi.

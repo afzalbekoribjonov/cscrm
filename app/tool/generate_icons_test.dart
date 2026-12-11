@@ -40,6 +40,16 @@ void main() {
       await renderToPng(tester, child: CscrmMark(size: t.size.toDouble()), path: t.path, size: Size(t.size.toDouble(), t.size.toDouble()));
     }
 
+    // --- iPhone bosh ekrani (apple-touch-icon) ---
+    // Burchaklar TO'G'RI: iOS ularni o'zi yumaloqlaydi; shaffof burchak
+    // qora bo'lib chiqardi.
+    await renderToPng(
+      tester,
+      child: const CscrmMark(size: 180, rounded: 0),
+      path: 'web/icons/apple-touch-icon.png',
+      size: const Size(180, 180),
+    );
+
     // --- Maskalanadigan ikonka ---
     // Brauzer uni doira yoki boshqa shaklga kesishi mumkin, shuning
     // uchun matn kichikroq va chetlarda bo'sh joy qoldiriladi.

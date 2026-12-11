@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../l10n/text.dart';
 import '../../branding/app_branding.dart';
 import '../../branding/logo.dart';
+import '../../platform/app_platform.dart';
 import '../../services/app_version.dart';
 import '../../services/auth_service.dart';
 import '../../services/session_service.dart';
@@ -32,10 +33,18 @@ import 'register_business_screen.dart';
 /// bu haqda yoziladi; parollar menejeri (iCloud Keychain, Google) login
 /// ma'lumotlarini saqlab, keyin o'zi to'ldira oladi.
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key, this.service});
+  const LoginScreen({
+    super.key,
+    this.service,
+    @visibleForTesting this.forceInstallHint = false,
+  });
 
   /// Sinovda almashtirish uchun. Odatda `null` ([AuthService]).
   final SignInBackend? service;
+
+  /// Rasm va sinov uchun: "Bosh ekranga qo'shish" maslahati (aslida faqat
+  /// iPhone Safari'da chiqadi).
+  final bool forceInstallHint;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -43,6 +52,7 @@ class LoginScreen extends StatefulWidget {
 
 const _kLastRole = 'login_last_role';
 const _kLastPhone = 'login_last_phone';
+const _kInstallHintClosed = 'login_install_hint_closed';
 
 class _LoginScreenState extends State<LoginScreen> {
   late final SignInBackend _service = widget.service ?? AuthService();
@@ -51,6 +61,7 @@ class _LoginScreenState extends State<LoginScreen> {
   var _role = 0;
   String _lastPhone = '';
   var _restored = false;
+  var _installHint = false;
 
   @override
   void initState() {
@@ -65,7 +76,19 @@ class _LoginScreenState extends State<LoginScreen> {
       _role = prefs.getInt(_kLastRole) == 1 ? 1 : 0;
       _lastPhone = prefs.getString(_kLastPhone) ?? '';
       _restored = true;
+      // iPhone'da veb-versiya bosh ekranga qo'shilsa — ilovadek ochiladi
+      // (manzil qatorisiz, o'z belgisi bilan).
+      _installHint = widget.forceInstallHint ||
+          (AppPlatform.isIosWeb &&
+              !AppPlatform.isStandaloneWeb &&
+              prefs.getBool(_kInstallHintClosed) != true);
     });
+  }
+
+  Future<void> _closeInstallHint() async {
+    setState(() => _installHint = false);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_kInstallHintClosed, true);
   }
 
   @override
@@ -151,6 +174,10 @@ class _LoginScreenState extends State<LoginScreen> {
                           ],
                         ),
                       ),
+                      if (_installHint) ...[
+                        const SizedBox(height: 14),
+                        _InstallHint(onClose: _closeInstallHint),
+                      ],
                       const SizedBox(height: 20),
                       const _Footer(),
                     ],
@@ -795,6 +822,71 @@ class _SlowServerNote extends StatelessWidget {
         'Iltimos, kuting.',
         textAlign: TextAlign.center,
         style: Theme.of(context).textTheme.bodySmall,
+      ),
+    );
+  }
+}
+
+/// iPhone Safari: veb-versiyani bosh ekranga qo'shish yo'li.
+class _InstallHint extends StatelessWidget {
+  const _InstallHint({required this.onClose});
+
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
+      decoration: BoxDecoration(
+        color: context.colorSurface,
+        borderRadius: BorderRadius.circular(Radii.lg),
+        border: Border.all(color: context.colorBorder),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Padding(
+            padding: EdgeInsets.only(top: 2),
+            child: Icon(Icons.add_to_home_screen_rounded,
+                color: AppColors.primary, size: 22),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Ilova kabi ishlating', style: theme.textTheme.titleSmall),
+                const SizedBox(height: 4),
+                Text.rich(
+                  TextSpan(
+                    style: theme.textTheme.bodySmall?.copyWith(height: 1.4),
+                    children: const [
+                      TextSpan(text: 'Safari pastidagi '),
+                      WidgetSpan(
+                        alignment: PlaceholderAlignment.middle,
+                        child: Icon(Icons.ios_share_rounded, size: 16),
+                      ),
+                      TextSpan(text: ' «Ulashish» tugmasini bosing va '),
+                      TextSpan(
+                        text: '«Bosh ekranga qo\'shish»',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      TextSpan(text: 'ni tanlang. CSCRM belgisi telefoningiz '
+                          'ekranida paydo bo\'ladi.'),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: t('Yopish'),
+            visualDensity: VisualDensity.compact,
+            onPressed: onClose,
+            icon: const Icon(Icons.close_rounded, size: 18),
+          ),
+        ],
       ),
     );
   }

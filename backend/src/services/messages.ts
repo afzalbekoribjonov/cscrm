@@ -42,6 +42,13 @@ export interface MessagesResponse {
   release: PublicRelease | null;
 }
 
+export type AppPlatform = 'web' | 'app';
+
+/** `x-app-platform` sarlavhasi: faqat `web` alohida, qolgani — ilova. */
+export function parseAppPlatform(value: unknown): AppPlatform {
+  return typeof value === 'string' && value.trim().toLowerCase() === 'web' ? 'web' : 'app';
+}
+
 export function buildMessages(input: {
   broadcasts: (Broadcast & { id: string })[];
   videos: readonly BotVideo[];
@@ -52,9 +59,15 @@ export function buildMessages(input: {
   links: BotLinks | null;
   /** Ilova build raqami; eski ilova yubormaydi — `null`. */
   appBuild: number | null;
+  /**
+   * `web` — work.cscrm.uz: APK o'rnatmaydi va har ochilganda eng yangi
+   * versiya, shuning uchun unga "yangi versiya"/"yuklab olish" bormaydi.
+   */
+  platform?: AppPlatform;
 }): MessagesResponse {
   const { links, appBuild } = input;
-  const latest = latestPublished(input.releases);
+  const web = input.platform === 'web';
+  const latest = web ? null : latestPublished(input.releases);
   /** Ilova shu versiyadan eskimi. Build noma'lum (eski ilova) — eski. */
   const outdated = latest !== null && (appBuild === null || appBuild < latest.build);
   const videos = new Map(input.videos.map((v) => [v.id, v]));

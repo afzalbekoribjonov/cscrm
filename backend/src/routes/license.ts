@@ -6,7 +6,7 @@ import { parseCards } from '../lib/card.js';
 import { requireAuth, requireTenant } from '../middleware/auth.js';
 import { ApiError, asyncRoute } from '../middleware/error.js';
 import { listBroadcasts } from '../services/broadcast.js';
-import { buildMessages } from '../services/messages.js';
+import { buildMessages, parseAppPlatform } from '../services/messages.js';
 import { evaluate, loadLicense, signed } from '../services/license.js';
 import { plansWithPrices } from '../services/plan-prices.js';
 import {
@@ -182,6 +182,7 @@ licenseRouter.get(
         groups,
         links,
         appBuild: parseAppBuild(req.header('x-app-build')),
+        platform: parseAppPlatform(req.header('x-app-platform')),
       }),
     });
   }),

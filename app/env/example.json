@@ -14,5 +14,5 @@
   "FIREBASE_WEB_AUTH_DOMAIN": "cscrm-xxxxx.firebaseapp.com",
 
   "API_BASE_URL": "https://cscrm-api.onrender.com",
-  "LICENSE_SIGNING_SECRET": "backend'dagi LICENSE_SIGNING_SECRET bilan AYNAN bir xil"
+  "LICENSE_PUBLIC_KEY": "backend: npm run license-keys -- --public .env (OCHIQ kalit, sir emas)"
 }

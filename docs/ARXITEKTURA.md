@@ -198,11 +198,29 @@ holatini ko'ra olardi.
 
 ## Litsenziya imzosi
 
-Server javobi HMAC-SHA256 bilan imzolanadi:
+Imzolanadigan matn:
 
 ```
 tenantId|state|planId|kind|expiresAt|daysLeft|checkedAt|ttlSeconds|blocked
 ```
+
+Javobda ikkita imzo (2026-12-11 dan):
+
+| Maydon | Algoritm | Kim tekshiradi | Kalit |
+|---|---|---|---|
+| `ed25519Signature` | Ed25519 | yangi APK va veb-versiya | ilovada faqat OCHIQ kalit (`LICENSE_PUBLIC_KEY`), maxfiysi faqat serverda (`LICENSE_ED25519_PRIVATE_KEY`) |
+| `signature` | HMAC-SHA256 | 2026-12 gacha chiqqan APK'lar | `LICENSE_SIGNING_SECRET` — ilova ichida turardi |
+
+Nega almashtirildi: HMAC kaliti ilova ichida turishi shart edi — uni
+APK'dan, veb-versiyada esa brauzerdan oddiygina o'qib olish mumkin, ya'ni
+"obuna faol" degan soxta javob yasash mumkin bo'lardi. Ed25519'da ilova
+faqat tekshiradi, imzo yasay olmaydi. Kalit juftligi:
+`backend/` da `npm run license-keys`. Ishlab chiqarishda maxfiy kalitsiz
+server ishga tushmaydi (Render sog'liq tekshiruvidan o'tkazmaydi — eski
+versiya ishlayveradi). Eski APK'lar yo'qolgach `signature` olib
+tashlanadi va `LICENSE_SIGNING_SECRET` almashtiriladi. Ikki tomon bir xil
+ekanini qotirilgan vektor tekshiradi (`license.test.ts` ↔
+`license_signature_test.dart`, RFC 8032 1-kaliti).
 
 Maydonlar aniq tartibda birlashtiriladi (`JSON.stringify` emas) — kalitlar
 tartibi o'zgarib, ilova va server turli natija olmasligi uchun.
@@ -223,7 +241,7 @@ Ilova ochiladi
    ├─ LicenseGate ──▶ GET /api/v1/license/status
    │                    (tenantId TOKENDAN, so'rovdan emas)
    │                          │
-   │                    imzo tekshiriladi (HMAC-SHA256)
+   │                    imzo tekshiriladi (Ed25519; eski APK — HMAC)
    │                          │
    │                    keshga yoziladi (6 soat)
    ▼
@@ -756,3 +774,35 @@ xabari bilan kelsa (xabar tugmasi = video havolasi) — bir marta
 sanaladi. Koʻrildi belgilari qurilmada (`seen_message_ids`: xabar ID,
 `g:<video>`, `r:<versiya>`), hozirgilari roʻyxat boshida, jami 500 tagacha
 — bot vaqtincha javob bermasa ham videolar qayta "yangi" boʻlmaydi.
+
+## Veb-versiya: work.cscrm.uz (2026-12-11)
+
+iPhone foydalanuvchilari uchun. Android ilova bilan **bitta Flutter kodi** —
+ko'rinish aynan bir xil (veb'da ham Android uslubi qotirilgan:
+`AppTheme` → `platform`). Render Static Site (`render.yaml` → `cscrm-work`):
+CDN, uxlamaydi, faqat `app/` o'zgarganda qayta yig'iladi.
+
+| Qism | Qanday |
+|---|---|
+| Kirish | Server tekshiradi: xodim PIN'i — backend, ega paroli — Firebase Auth. Keyin ilova Firebase bilan to'g'ridan-to'g'ri ishlaydi (Android ilovadek), obuna holati — imzolangan javob (Ed25519) |
+| Sessiya | Brauzerda saqlanadi (`Persistence.LOCAL`) — "Chiqish" bosilmaguncha |
+| Yig'ish | `app/tool/build_web.sh`: Flutter'ni o'zi o'rnatadi, `--csp --no-web-resources-cdn --pwa-strategy=none`; maxfiy kalit berilsa yig'maydi |
+| Firebase JS SDK | `web/firebase_loader.js` yuklaydi (FlutterFire'ning ichki skripti CSP'ga zid); versiya — FlutterFire sinagan versiya, yig'ishda qo'yiladi |
+| Kesh | Service worker yo'q, `Cache-Control: no-cache` — yangilanish sahifa qayta ochilganda darhol |
+| iPhone | "Bosh ekranga qo'shish" (PWA): belgi `icons/apple-touch-icon.png`, kirish oynasida Safari uchun maslahat. iOS 16+ |
+| Veb'da yo'q | Push (keyingi bosqich: web push), barmoq izi, APK yangilanishi — `AppPlatform.hasNativeFeatures` |
+| Server | `x-app-platform: web` — "yangi versiya"/"yuklab olish" yuborilmaydi; CORS: `CORS_ORIGINS=https://work.cscrm.uz` |
+
+**Xavfsizlik sarlavhalari** (`render.yaml`): CSP — skriptlar faqat o'z
+serverimiz, `www.gstatic.com` (Firebase SDK), `apis.google.com` (Firebase
+Auth yordamchisi); ichki skript va eval yo'q; ulanishlar faqat API,
+Firebase Auth va bazaga; `frame-ancestors 'none'`. Shuningdek HSTS,
+`X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`,
+`Permissions-Policy` (faqat joylashuv), `COOP`, `noindex`.
+
+**Mahalliy sinov:** `bash tool/build_web.sh && node tool/serve_web.mjs`
+(`app/` dan) — `render.yaml` dagi sarlavhalar bilan, http://localhost:8098.
+
+**Cheklov:** obuna bloki hozircha ilovada (mijozda) — veb-kodni o'zgartirgan
+odam uni chetlab o'tishi mumkin. Bazaning o'zida to'sish — keyingi alohida
+bosqich (foydalanuvchi qarori, 2026-12-11).

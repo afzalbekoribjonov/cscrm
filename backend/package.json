@@ -15,7 +15,8 @@
     "build": "tsc -p tsconfig.json",
     "start": "node dist/index.js",
     "typecheck": "npm run sync:shared && tsc --noEmit",
-    "test": "npm run sync:shared && node scripts/run-tests.mjs"
+    "test": "npm run sync:shared && node scripts/run-tests.mjs",
+    "license-keys": "node scripts/license-keys.mjs"
   },
   "dependencies": {
     "@types/bcryptjs": "^2.4.6",

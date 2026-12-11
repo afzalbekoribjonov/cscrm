@@ -406,6 +406,9 @@ void main() {
         size: _narrow);
     await shot('kirish-veb', const LoginScreen(service: _NoSignIn()),
         size: const Size(1280, 800));
+    await shot('kirish-iphone-veb',
+        const LoginScreen(service: _NoSignIn(), forceInstallHint: true),
+        size: const Size(390, 1000));
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt('login_last_role', 1);
     await shot('kirish-ega', const LoginScreen(service: _NoSignIn()));
