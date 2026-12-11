@@ -48,6 +48,9 @@ const testEnv = {
   FIREBASE_DATABASE_URL: 'https://test-default-rtdb.firebaseio.com',
   LICENSE_SIGNING_SECRET: 'test-only-secret-at-least-32-bytes-long-0000',
   SUPER_ADMIN_UIDS: '',
+  // `config/env.ts` `.env` ni o'qiydi (dotenv) — undagi HAQIQIY bot tokeni
+  // sinovga tushmasin: bot sinovda o'chiq, Telegram'ga so'rov ketmaydi.
+  TELEGRAM_BOT_TOKEN: '',
 };
 
 const child = spawn(

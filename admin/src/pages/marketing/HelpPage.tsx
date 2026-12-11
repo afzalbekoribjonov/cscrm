@@ -33,7 +33,7 @@ const GUIDES: {
     title: 'Xodim qo\'shish',
     steps: [
       '«Xodimlar» bo\'limiga kiring va yangisini qo\'shing.',
-      'Ism, telefon raqam va PIN-kod belgilang.',
+      'Ism, telefon raqam va kamida 8 raqamli PIN-kod belgilang.',
       'Qaysi bo\'limlarda ishlashini tanlang — faqat o\'shalarni ko\'radi.',
       'Qo\'shimcha huquqlar (skidka, o\'chirish, hisobot) alohida beriladi.',
       'Xodim shu ilovani o\'z telefoniga o\'rnatib, telefon raqami va PIN bilan kiradi.',

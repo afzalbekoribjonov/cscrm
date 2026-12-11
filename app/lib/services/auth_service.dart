@@ -5,6 +5,7 @@ import '../branding/app_branding.dart';
 import '../models/staff_access.dart';
 import 'api_client.dart';
 import 'message_center.dart';
+import 'pin_status_center.dart';
 import 'push_service.dart';
 import 'tenant_scope.dart';
 
@@ -80,7 +81,21 @@ abstract interface class BusinessRegistrar {
 ///
 /// Endi telefon + PIN serverga yuboriladi, server bcrypt bilan tekshiradi
 /// va Firebase custom token qaytaradi. Hash serverdan chiqmaydi.
-class AuthService implements BusinessRegistrar {
+/// Kirish oynasi uchun — sinovda soxtasi beriladi.
+abstract interface class SignInBackend {
+  Future<SignInResult> ownerSignIn({
+    required String login,
+    required String password,
+  });
+
+  Future<SignInResult> employeeSignIn({
+    required String phone,
+    required String pin,
+    String? tenantId,
+  });
+}
+
+class AuthService implements BusinessRegistrar, SignInBackend {
   AuthService({FirebaseAuth? auth, ApiClient? api})
       : _auth = auth ?? FirebaseAuth.instance,
         _api = api ?? ApiClient.instance;
@@ -152,6 +167,7 @@ class AuthService implements BusinessRegistrar {
   /// Parolni faqat Firebase Auth tekshira oladi (server Admin SDK bilan
   /// parolni tasdiqlay olmaydi), shuning uchun bu qadam qurilmada
   /// bajariladi. Undan keyin tokendagi `tenantId` da'vosi o'qiladi.
+  @override
   Future<SignInResult> ownerSignIn({
     required String login,
     required String password,
@@ -217,6 +233,7 @@ class AuthService implements BusinessRegistrar {
   /// [tenantId] faqat bitta holatda kerak: bir telefon raqami bir nechta
   /// biznesga bog'langan bo'lsa. Bunday holatda server
   /// `tenant_choice_required` kodi bilan ro'yxat qaytaradi.
+  @override
   Future<SignInResult> employeeSignIn({
     required String phone,
     required String pin,
@@ -354,6 +371,7 @@ class AuthService implements BusinessRegistrar {
     TenantScope.clear();
     // Keyingi foydalanuvchi oldingisining xabarlarini ko'rmasin.
     MessageCenter.instance.clear();
+    PinStatusCenter.instance.clear();
     // Telefonni boshqa odam ishlatishi mumkin - chiqib ketgan
     // foydalanuvchining biznesi haqidagi xabar unga bormasin.
     await PushService.instance.stop();

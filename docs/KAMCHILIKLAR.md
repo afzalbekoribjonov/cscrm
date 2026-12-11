@@ -44,7 +44,8 @@ o'chira, to'lov belgilay oladi.
   o'qish ruxsati bolaga meros o'tadi va uni bekor qilib bo'lmaydi.
   Hash endi alohida `employee_secrets` tugunida — pastdagi
   "2026-09-23 auditi" bo'limiga qarang
-* PIN uzunligi 4-8 xonaga kengaytirildi (avval qat'iy 4 edi)
+* PIN uzunligi 4-8 xonaga kengaytirildi (avval qat'iy 4 edi); 2026-12-11 dan
+  yangi PIN 8–12 raqam va oson PIN'lar rad etiladi (ARXITEKTURA.md)
 * `Employee` modelidan `pinHash` maydoni butunlay olib tashlandi
 * Vaqt hujumiga qarshi: xodim topilmaganda ham bcrypt chaqiriladi
 

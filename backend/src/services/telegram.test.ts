@@ -7,6 +7,7 @@ import {
   isValidWebhookSecret,
   linksFor,
   webhookSecret,
+  webhookSecretFor,
   webhookUrl,
 } from './telegram.js';
 
@@ -60,6 +61,13 @@ describe('webhook maxfiy kaliti', () => {
     assert.ok(!isValidWebhookSecret(`${secret}x`));
     assert.ok(!isValidWebhookSecret('noto-g-ri'));
     assert.ok(!isValidWebhookSecret(undefined));
+  });
+
+  it("bot tokenidan olinadi: token almashsa kalit ham o'zgaradi", () => {
+    const a = webhookSecretFor('111:AAA');
+    assert.notEqual(a, webhookSecretFor('111:BBB'));
+    assert.equal(a, webhookSecretFor('111:AAA'));
+    assert.match(a, /^[A-Za-z0-9_-]{43}$/);
   });
 
   it("mahalliy kompyuterda (Render manzili yo'q) webhook o'rnatilmaydi", () => {

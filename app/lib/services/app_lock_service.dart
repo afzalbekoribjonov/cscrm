@@ -66,7 +66,9 @@ class AppLockService {
   static const _kSalt = 'app_lock_salt';
   static const _kBiometrics = 'app_lock_biometrics';
 
-  /// PIN uzunligi chegarasi — hisob PIN-kodi bilan bir xil.
+  /// Qurilma qulfi PIN'i chegarasi (4–8). Bu HISOB PIN'i emas — u serverda
+  /// va 2026-12-11 dan 8–12 raqam (`utils/pin_rules.dart`). Qulf PIN'i
+  /// faqat shu telefonda, sekin hash bilan saqlanadi.
   static const minLength = 4;
   static const maxLength = 8;
 

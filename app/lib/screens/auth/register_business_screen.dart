@@ -252,10 +252,11 @@ class _RegisterBusinessScreenState extends State<RegisterBusinessScreen> {
                 children: [
                   _StepPage(
                     title: 'Biznesingiz nomi',
+                    hint: 'Ilovada sizga va xodimlaringizga shu nom ko\'rinadi',
                     field: _Field(
                       controller: _business,
                       focusNode: _focus[_Step.business]!,
-                      hint: 'Nihol gilam yuvish',
+                      hint: 'Biznes nomini kiriting',
                       textCapitalization: TextCapitalization.words,
                       onSubmitted: _next,
                     ),
@@ -279,7 +280,7 @@ class _RegisterBusinessScreenState extends State<RegisterBusinessScreen> {
                     field: _Field(
                       controller: _login,
                       focusNode: _focus[_Step.login]!,
-                      hint: 'nihol',
+                      hint: 'Lotin harflari va raqamlar',
                       // Login — takrorlanmaydigan so'z. Avtomatik
                       // tuzatish uni o'zgartirib yuborardi, takliflar
                       // esa klaviatura ustida keraksiz qator ochardi.

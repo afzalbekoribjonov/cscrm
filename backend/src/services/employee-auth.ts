@@ -1,7 +1,7 @@
 import { db, auth } from '../lib/firebase.js';
 import { normalizePhone } from '../lib/phone.js';
 import { staffUid } from '../lib/staff.js';
-import { employeePath, pinHashUpdates, readPinHash } from './pin-store.js';
+import { employeePath, pinHashUpdates, readPinHash, secretPath } from './pin-store.js';
 import { ApiError } from '../middleware/error.js';
 import type {
   AppClaims,
@@ -9,6 +9,7 @@ import type {
   PhoneIndexEntry,
 } from '../types/tenant.js';
 import {
+  isStrongPinLength,
   LOCKOUT_MS,
   MAX_FAILED_ATTEMPTS,
   verifyPin,
@@ -136,13 +137,20 @@ export async function employeeLogin(
 
   // Muvaffaqiyatli kirish — hisoblagichni tozalaymiz va (kerak bo'lsa)
   // eski joydagi hashni yopiq tugunga ko'chiramiz. Bitta yozuvda.
+  //
+  // PIN uzunligini hash'dan bilib bo'lmaydi — faqat shu yerda, to'g'ri
+  // PIN qo'lda bo'lganda. 8+ xonali bo'lsa "Eski PIN" belgisi olinadi.
   const base = employeePath(target.tenantId, target.employeeId);
+  const strongNow = isStrongPinLength(pin);
   const onSuccess: Record<string, unknown> = {
     ...(employee.failedAttempts || employee.lockedUntil
       ? { [`${base}/failedAttempts`]: 0, [`${base}/lockedUntil`]: null }
       : {}),
     ...(stored.legacy && stored.hash
-      ? pinHashUpdates(target.tenantId, target.employeeId, stored.hash)
+      ? pinHashUpdates(target.tenantId, target.employeeId, stored.hash, strongNow)
+      : {}),
+    ...(!stored.legacy && strongNow && !stored.strong
+      ? { [`${secretPath(target.tenantId, target.employeeId)}/strong`]: true }
       : {}),
   };
   if (Object.keys(onSuccess).length > 0) {

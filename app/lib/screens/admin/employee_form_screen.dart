@@ -4,14 +4,25 @@ import 'package:flutter/services.dart';
 import '../../l10n/text.dart';
 import '../../models/employee.dart';
 import '../../services/employee_service.dart';
+import '../../services/pin_status_center.dart';
+import '../../theme/app_colors.dart';
 import '../../utils/phone.dart';
+import '../../utils/pin_rules.dart';
+import '../../widgets/pin_field.dart';
 import '../../widgets/required_label.dart';
 
 class EmployeeFormScreen extends StatefulWidget {
-  const EmployeeFormScreen({super.key, this.employee});
+  const EmployeeFormScreen({
+    super.key,
+    this.employee,
+    @visibleForTesting this.service,
+  });
 
   /// null bo'lsa - yangi xodim qo'shish, aks holda tahrirlash.
   final Employee? employee;
+
+  /// Faqat sinov uchun.
+  final EmployeeService? service;
 
   @override
   State<EmployeeFormScreen> createState() => _EmployeeFormScreenState();
@@ -29,10 +40,11 @@ class _EmployeeFormScreenState extends State<EmployeeFormScreen> {
         : formatPhoneForDisplay(widget.employee!.phone),
   );
   final _pinCtrl = TextEditingController();
-  final _service = EmployeeService();
+  late final _service = widget.service ?? EmployeeService();
 
   late bool _active = widget.employee?.active ?? true;
   bool _saving = false;
+  bool _pinVisible = false;
   String? _error;
 
   bool get _isEdit => widget.employee != null;
@@ -65,6 +77,7 @@ class _EmployeeFormScreenState extends State<EmployeeFormScreen> {
         // yozib bo'lmaydi.
         if (_pinCtrl.text.isNotEmpty) {
           await _service.setPin(id: id, pin: _pinCtrl.text);
+          PinStatusCenter.instance.markStrong(id);
         }
         if (_active != widget.employee!.active) {
           await _service.setActive(id, _active);
@@ -140,7 +153,7 @@ class _EmployeeFormScreenState extends State<EmployeeFormScreen> {
                     label: requiredLabel('Telefon raqami'),
                     hintText: t('+998 90 123 45 67'),
                     helperText: _isEdit
-                        ? 'Raqamni o\'zgartirib bo\'lmaydi'
+                        ? t('Raqamni o\'zgartirib bo\'lmaydi')
                         : null,
                   ),
                   validator: (v) {
@@ -151,31 +164,36 @@ class _EmployeeFormScreenState extends State<EmployeeFormScreen> {
                   },
                 ),
                 const SizedBox(height: 14),
-                TextFormField(
+                if (_isEdit &&
+                    PinStatusCenter.instance.isWeak(widget.employee!.id)) ...[
+                  const _WeakPinNote(),
+                  const SizedBox(height: 12),
+                ],
+                // 8–12 raqam (2026-12-11 dan): 4 xonada atigi 10 000 variant
+                // bor, 8 xonada — 100 million. Oson PIN'lar (11111111,
+                // 12345678) qabul qilinmaydi; server ham tekshiradi.
+                PinField(
                   controller: _pinCtrl,
-                  keyboardType: TextInputType.number,
-                  textInputAction: TextInputAction.done,
-                  maxLength: 8,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  decoration: InputDecoration(
-                    label: _isEdit
-                        ? const Text('Yangi PIN-kod')
-                        : requiredLabel('PIN-kod'),
-                    hintText: '4-8 xonali raqam',
-                    counterText: '',
+                  label: 'Yangi PIN-kod',
+                  labelWidget: _isEdit ? null : requiredLabel('PIN-kod'),
+                  helper: _isEdit
+                      ? 'O\'zgartirmasangiz bo\'sh qoldiring. '
+                          '$kPinMinLength–$kPinMaxLength raqam.'
+                      : '$kPinMinLength–$kPinMaxLength raqam. Xodim shu bilan '
+                          'kiradi — unga ayting.',
+                  visible: _pinVisible,
+                  onVisibilityChanged: (v) => setState(() => _pinVisible = v),
+                  suffix: TextButton(
+                    onPressed: () => setState(() {
+                      _pinCtrl.text = generatePin();
+                      _pinVisible = true;
+                    }),
+                    child: const Text('Yaratish'),
                   ),
                   validator: (v) {
                     final value = v ?? '';
-                    // Server 4-8 xona qabul qiladi. Uzunroq PIN sezilarli
-                    // darajada xavfsizroq: 4 xonada 10 000 ta variant bor,
-                    // 6 xonada esa million.
-                    if (!_isEdit && value.length < 4) {
-                      return 'Kamida 4 xonali PIN kiriting';
-                    }
-                    if (value.isNotEmpty && value.length < 4) {
-                      return 'Kamida 4 xonali bo\'lishi kerak';
-                    }
-                    return null;
+                    if (_isEdit && value.isEmpty) return null;
+                    return newPinProblem(value);
                   },
                 ),
                 if (_isEdit) ...[
@@ -211,6 +229,39 @@ class _EmployeeFormScreenState extends State<EmployeeFormScreen> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// "Eski PIN" eslatmasi: PIN 8+ raqamli talabdan oldin qo'yilgan.
+class _WeakPinNote extends StatelessWidget {
+  const _WeakPinNote();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.warning.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.warning.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.shield_outlined, color: AppColors.warning, size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Bu xodimning PIN-kodi eski talabda qo\'yilgan (8 raqamdan kam '
+              'bo\'lishi mumkin). Xavfsizlik uchun yangi PIN bering — '
+              '«Yaratish» tugmasi tasodifiy PIN tuzib beradi.',
+              style: theme.textTheme.bodySmall?.copyWith(height: 1.35),
+            ),
+          ),
+        ],
       ),
     );
   }

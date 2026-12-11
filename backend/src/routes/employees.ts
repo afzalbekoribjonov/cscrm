@@ -4,10 +4,12 @@ import { z } from 'zod';
 
 import { requireAuth, requireTenant } from '../middleware/auth.js';
 import { ApiError, asyncRoute } from '../middleware/error.js';
+import { PIN_RULE_MESSAGE } from '../services/pin.js';
 import {
   changeOwnPin,
   createEmployee,
   deleteEmployee,
+  listWeakPinEmployees,
   resetEmployeePin,
 } from '../services/tenant.js';
 
@@ -41,7 +43,9 @@ const createBody = z.object({
   firstName: z.string().min(1).max(60),
   lastName: z.string().max(60).default(''),
   phone: z.string().min(7).max(20),
-  pin: z.string().min(4).max(8),
+  // Uzunlik va oddiylik xizmatda tekshiriladi — aniq xabar bilan
+  // (`newPinProblem`): 8–12 raqam, 11111111 / 12345678 kabilar emas.
+  pin: z.string().min(1).max(32),
   sections: z.array(dbKey).max(20).default([]),
   permissions: z.array(dbKey).max(40).default([]),
 });
@@ -67,7 +71,21 @@ employeesRouter.post(
   }),
 );
 
-const pinBody = z.object({ pin: z.string().min(4).max(8) });
+/**
+ * "Eski PIN"li xodimlar (8+ xonali ekani ma'lum emas) — egasining
+ * ro'yxatidagi ogohlantirish uchun. Belgi yopiq tugunda turadi, shuning
+ * uchun hamkasblar kimning PIN'i zaifligini ko'rmaydi.
+ */
+employeesRouter.get(
+  '/pin-status',
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const { tenantId } = requireTenant(req, 'owner');
+    res.json({ ok: true, weak: await listWeakPinEmployees(tenantId) });
+  }),
+);
+
+const pinBody = z.object({ pin: z.string().min(1).max(32) });
 
 employeesRouter.post(
   '/:employeeId/pin',
@@ -76,7 +94,7 @@ employeesRouter.post(
     const { tenantId } = requireTenant(req, 'owner');
     const parsed = pinBody.safeParse(req.body);
     if (!parsed.success) {
-      throw ApiError.badRequest('PIN 4-8 xonali raqam bo\'lishi kerak.');
+      throw ApiError.badRequest(PIN_RULE_MESSAGE);
     }
     await resetEmployeePin(tenantId, req.params.employeeId!, parsed.data.pin);
     res.json({ ok: true });
@@ -121,8 +139,8 @@ const ownPinLimiter = rateLimit({
 });
 
 const ownPinBody = z.object({
-  currentPin: z.string().min(4).max(8),
-  newPin: z.string().min(4).max(8),
+  currentPin: z.string().min(1).max(32),
+  newPin: z.string().min(1).max(32),
 });
 
 /**
@@ -147,7 +165,7 @@ employeesRouter.post(
 
     const parsed = ownPinBody.safeParse(req.body);
     if (!parsed.success) {
-      throw ApiError.badRequest('PIN 4-8 xonali raqam bo\'lishi kerak.');
+      throw ApiError.badRequest(PIN_RULE_MESSAGE);
     }
 
     await changeOwnPin({

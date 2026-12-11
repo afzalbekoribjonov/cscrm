@@ -2,19 +2,66 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { normalizePhone } from '../lib/phone.js';
-import { hashPin, isValidPin, verifyPin } from './pin.js';
+import {
+  hashPin,
+  isPinInput,
+  isStrongPinLength,
+  isTrivialPin,
+  isValidPin,
+  newPinProblem,
+  PIN_RULE_MESSAGE,
+  PIN_TRIVIAL_MESSAGE,
+  verifyPin,
+} from './pin.js';
 
-describe('isValidPin', () => {
-  it('4-8 xonali raqamni qabul qiladi', () => {
-    assert.equal(isValidPin('1234'), true);
-    assert.equal(isValidPin('12345678'), true);
+describe('isValidPin — YANGI PIN (2026-12-11 dan 8–12 raqam)', () => {
+  it('8–12 xonali raqamni qabul qiladi', () => {
+    assert.equal(isValidPin('48213907'), true);
+    assert.equal(isValidPin('482139075512'), true);
   });
 
   it('qisqa, uzun yoki raqam bo\'lmagan PIN\'ni rad etadi', () => {
-    assert.equal(isValidPin('123'), false);
-    assert.equal(isValidPin('123456789'), false);
-    assert.equal(isValidPin('12a4'), false);
+    assert.equal(isValidPin('4821'), false, 'eski 4 xonali endi yangi PIN bo\'la olmaydi');
+    assert.equal(isValidPin('4821390'), false);
+    assert.equal(isValidPin('4821390755123'), false);
+    assert.equal(isValidPin('4821a907'), false);
     assert.equal(isValidPin(''), false);
+  });
+});
+
+describe('isPinInput — kirishda eski qisqa PIN\'lar ham', () => {
+  it('4–12 raqam', () => {
+    assert.equal(isPinInput('4821'), true);
+    assert.equal(isPinInput('48213907'), true);
+    assert.equal(isPinInput('482139075512'), true);
+    assert.equal(isPinInput('482'), false);
+    assert.equal(isPinInput('4821390755123'), false);
+    assert.equal(isPinInput('48 21'), false);
+  });
+
+  it('8+ xonali — yangi talabda', () => {
+    assert.equal(isStrongPinLength('4821'), false);
+    assert.equal(isStrongPinLength('48213907'), true);
+  });
+});
+
+describe('isTrivialPin — birinchi sinaladigan PIN\'lar', () => {
+  it('bir xil, ketma-ket (aylanib ham), takrorlanuvchi', () => {
+    for (const pin of ['11111111', '12345678', '87654321', '90123456', '01234567', '12121212', '12341234', '123123123']) {
+      assert.equal(isTrivialPin(pin), true, pin);
+    }
+  });
+
+  it('oddiy bo\'lmaganlar', () => {
+    for (const pin of ['48213907', '15031990', '11223344', '12345679', '97531864']) {
+      assert.equal(isTrivialPin(pin), false, pin);
+    }
+  });
+
+  it('newPinProblem: aniq xabar', () => {
+    assert.equal(newPinProblem('48213907'), null);
+    assert.equal(newPinProblem('4821'), PIN_RULE_MESSAGE);
+    assert.equal(newPinProblem('11111111'), PIN_TRIVIAL_MESSAGE);
   });
 });
 

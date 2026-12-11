@@ -28,6 +28,13 @@ import 'package:cscrm/ui/range_picker.dart';
 import 'package:cscrm/screens/admin/debtors_screen.dart';
 import 'package:cscrm/screens/admin/employee_detail_screen.dart';
 import 'package:cscrm/screens/admin/employees_list_screen.dart';
+import 'package:cscrm/screens/admin/employee_form_screen.dart';
+import 'package:cscrm/screens/auth/login_screen.dart';
+import 'package:cscrm/screens/lock/app_lock_screen.dart';
+import 'package:cscrm/screens/settings/change_account_pin_screen.dart';
+import 'package:cscrm/screens/settings/set_app_pin_screen.dart';
+import 'package:cscrm/services/auth_service.dart';
+import 'package:cscrm/services/pin_status_center.dart';
 import 'package:cscrm/screens/admin/expenses_screen.dart';
 import 'package:cscrm/screens/admin/policies_screen.dart';
 import 'package:cscrm/screens/admin/products_admin_screen.dart';
@@ -382,6 +389,30 @@ void main() {
     ));
     await shot('xizmatlar', ProductsAdminScreen(products: Stream.value(sampleProducts)));
     await shot('xodimlar', EmployeesListScreen(employees: Stream.value(sampleEmployees)));
+    // "Eski PIN" — 8 raqamli talabdan oldin qo'yilgan PIN.
+    PinStatusCenter.instance.debugSet({sampleEmployees[1].id});
+    await shot('xodimlar-eski-pin',
+        EmployeesListScreen(employees: Stream.value(sampleEmployees)));
+    await shot('xodim-tahrir-eski-pin',
+        EmployeeFormScreen(employee: sampleEmployees[1]));
+    PinStatusCenter.instance.clear();
+    await shot('xodim-yangi', const EmployeeFormScreen());
+
+    // Kirish va PIN ekranlari — telefonning raqamli klaviaturasi bilan.
+    await shot('kirish-xodim', const LoginScreen(service: _NoSignIn()));
+    await shot('kirish-xodim-tun', const LoginScreen(service: _NoSignIn()),
+        dark: true);
+    await shot('kirish-xodim-tor', const LoginScreen(service: _NoSignIn()),
+        size: _narrow);
+    await shot('kirish-veb', const LoginScreen(service: _NoSignIn()),
+        size: const Size(1280, 800));
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('login_last_role', 1);
+    await shot('kirish-ega', const LoginScreen(service: _NoSignIn()));
+    await prefs.remove('login_last_role');
+    await shot('pin-almashtirish', const ChangeAccountPinScreen());
+    await shot('qulf', AppLockScreen(onUnlocked: () {}));
+    await shot('qulf-pin', const SetAppPinScreen());
     await shot('xodim', EmployeeDetailScreen(
       employee: sampleEmployees[1],
       sources: sources,
@@ -725,4 +756,25 @@ void main() {
       ), size: Size(width, 160));
     }
   });
+}
+
+
+/// Rasmlar uchun: kirish tugmasi bosilmaydi.
+class _NoSignIn implements SignInBackend {
+  const _NoSignIn();
+
+  @override
+  Future<SignInResult> employeeSignIn({
+    required String phone,
+    required String pin,
+    String? tenantId,
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Future<SignInResult> ownerSignIn({
+    required String login,
+    required String password,
+  }) =>
+      throw UnimplementedError();
 }

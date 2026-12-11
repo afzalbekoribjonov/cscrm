@@ -77,10 +77,21 @@ export async function botUsername(): Promise<string | null> {
   return username;
 }
 
+/**
+ * Webhook maxfiy kaliti — BOT TOKENIDAN olinadi (token faqat serverda).
+ *
+ * Avval `LICENSE_SIGNING_SECRET` dan olinardi — lekin o'sha kalit ilova
+ * ichida ham turadi (APK'dan chiqarib olish mumkin), uni topgan odam
+ * botga soxta yangilanish yubora olardi. Token almashtirilsa (BotFather
+ * /revoke) kalit ham o'zgaradi: server qayta ishga tushganda webhook yangi
+ * kalit bilan o'rnatiladi (`initTelegram`).
+ */
+export function webhookSecretFor(botToken: string): string {
+  return createHmac('sha256', botToken).update('cscrm-telegram-webhook').digest('base64url');
+}
+
 export function webhookSecret(): string {
-  return createHmac('sha256', env.LICENSE_SIGNING_SECRET)
-    .update('telegram-webhook')
-    .digest('base64url');
+  return webhookSecretFor(env.TELEGRAM_BOT_TOKEN);
 }
 
 /** Doimiy vaqtli solishtirish — kalitni belgi-belgi taxmin qilib bo'lmasin. */

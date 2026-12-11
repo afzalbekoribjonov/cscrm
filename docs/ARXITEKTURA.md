@@ -27,7 +27,7 @@ Har bir biznes = bitta **tenant**. Ma'lumot to'liq ajratilgan:
 /admin_logins/{login}       → {uid, tenantId}   (mijozga berk)
 /user_tenants/{uid}         → tenantId
 /employee_phone_index/{tel} → {tenantId, employeeId, tenantName}  (berk)
-/employee_secrets/{t}/{e}   → {pinHash}   (berk — faqat backend)
+/employee_secrets/{t}/{e}   → {pinHash, strong?}   (berk — faqat backend)
 /super_admins/{uid}         → true
 /tenant_directory/{id}      → createdAt   (bizneslar ro'yxati, berk)
 /pending_payments/{id}      → ko'rib chiqilmagan to'lov so'rovi (berk)
@@ -109,6 +109,17 @@ Himoya qatlamlari:
 | 5 xato → 15 daq blok | Hisob darajasida |
 | 10 XATO urinish / 10 daq | IP darajasida (`loginLimiter`); muvaffaqiyatli kirish sanalmaydi |
 | `employee_secrets` (berk tugun) | Hash mijozga umuman yuborilmaydi |
+| PIN qoidasi (2026-12-11 dan) | YANGI PIN 8–12 raqam, oson PIN'lar (11111111, 12345678, 12121212) rad etiladi — `services/pin.ts` `newPinProblem`; ilovada ham xuddi shu (`utils/pin_rules.dart`) |
+
+**Eski qisqa PIN'lar.** Talabdan oldin qo'yilgan 4–7 xonali PIN'lar bilan
+kirish ishlayveradi (kirishda 4–12 raqam qabul qilinadi). PIN uzunligini
+bcrypt hash'idan bilib bo'lmaydi, shuning uchun yangi PIN qo'yilganda
+(yaratish, ega almashtirishi, xodim o'zi almashtirishi) yoki xodim 8+
+raqamli PIN bilan kirganda berk tugunga `strong: true` yoziladi. Belgisiz
+faol xodimlar — "Eski PIN": egasi ularni `GET /employees/pin-status`
+orqali (faqat ID'lar) ko'radi, ilovadagi ro'yxatda belgi va eslatma
+chiqadi. `employees` tuguniga yozilmaydi — uni biznesning hamma a'zosi
+o'qiydi, hamkasblar kimning PIN'i zaifligini ko'rmasin.
 
 ---
 
@@ -145,7 +156,8 @@ Barcha yo'llar `/api/v1` ostida. Avtorizatsiya: `Authorization: Bearer <ID token
 | POST | `/license/payment-request` | ega | "men to'ladim" xabari |
 | GET | `/license/payment-request` | kirgan | so'rov holati (xodimga ham) |
 | POST | `/employees` | ega | xodim qo'shish |
-| POST | `/employees/:id/pin` | ega | PIN almashtirish |
+| POST | `/employees/:id/pin` | ega | PIN almashtirish (8–12 raqam) |
+| GET | `/employees/pin-status` | ega | "Eski PIN"li xodimlar ID'lari |
 | DELETE | `/employees/:id` | ega | xodimni o'chirish |
 | GET | `/admin/me` | super-admin | ruxsatni tasdiqlash |
 | GET | `/admin/overview?range=7d\|30d\|90d\|12m` | super-admin | "Umumiy" sahifasi bitta so'rovda: ko'rsatkichlar, chartlar, e'tibor ro'yxati (Toshkent vaqti bo'yicha) |
@@ -685,7 +697,7 @@ Videolar va APK fayllari Telegram serverlarida turadi — bazada faqat
 | Narsa | Qayerda |
 |---|---|
 | Token | Render env `TELEGRAM_BOT_TOKEN` va lokal `backend/.env`. Kodda, git'da, loglarda yoʻq; xatolarda ham chiqmaydi |
-| Webhook | `POST /api/v1/telegram/webhook` (soʻrovlar cheklovidan oldin). Telegram `x-telegram-bot-api-secret-token` yuboradi = HMAC(`LICENSE_SIGNING_SECRET`, `telegram-webhook`); boshqasi — 401. Sarlavha loglarda yashiriladi |
+| Webhook | `POST /api/v1/telegram/webhook` (soʻrovlar cheklovidan oldin). Telegram `x-telegram-bot-api-secret-token` yuboradi = HMAC(`TELEGRAM_BOT_TOKEN`, `cscrm-telegram-webhook`) — faqat serverdagi tokendan (ilovadagi kalitdan EMAS: u APK'dan chiqarib olinishi mumkin); boshqasi — 401. Token almashtirilsa kalit ham o'zgaradi, servis qayta ishga tushganda webhook yangidan o'rnatiladi. Sarlavha loglarda yashiriladi |
 | Oʻrnatish | `initTelegram()` — faqat prod'da, servis ishga tushganda: `setWebhook` (`RENDER_EXTERNAL_URL`), buyruqlar, tavsif. Lokal server webhook'ni oʻgʻirlamaydi |
 | Maʼlumot | `telegram/` — faqat server (qoidalar: oʻqish/yozish yopiq): `admins/{tgId}`, `link_codes/{kod}`, `videos/{id}`, `releases/{id}` |
 

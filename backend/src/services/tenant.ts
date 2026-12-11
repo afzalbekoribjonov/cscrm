@@ -13,12 +13,13 @@ import type {
 import type { License } from '../types/license.js';
 import { directoryEntry } from './admin.js';
 import { computeExpiry, findPlan } from './license.js';
-import { hashPin, isValidPin, verifyPin } from './pin.js';
+import { hashPin, isPinInput, newPinProblem, verifyPin } from './pin.js';
 import {
   employeePath,
   pinHashUpdates,
   readPinHash,
   secretPath,
+  weakPinEmployees,
 } from './pin-store.js';
 
 /**
@@ -199,9 +200,8 @@ interface CreateEmployeeInput {
 export async function createEmployee(
   input: CreateEmployeeInput,
 ): Promise<{ employeeId: string }> {
-  if (!isValidPin(input.pin)) {
-    throw ApiError.badRequest('PIN 4-8 xonali raqam bo\'lishi kerak.');
-  }
+  const pinProblem = newPinProblem(input.pin);
+  if (pinProblem) throw ApiError.badRequest(pinProblem);
   const phone = normalizePhone(input.phone);
   if (phone.length !== 12) {
     throw ApiError.badRequest('Telefon raqamini to\'liq kiriting.');
@@ -243,6 +243,8 @@ export async function createEmployee(
   await db().ref().update({
     [employeePath(input.tenantId, employeeId)]: record,
     [`${secretPath(input.tenantId, employeeId)}/pinHash`]: await hashPin(input.pin),
+    // Yangi talabdagi PIN (8+ raqam) — "Eski PIN" belgisi chiqmaydi.
+    [`${secretPath(input.tenantId, employeeId)}/strong`]: true,
     [`employee_phone_index/${phone}/${input.tenantId}`]: indexEntry,
   });
 
@@ -255,16 +257,15 @@ export async function resetEmployeePin(
   employeeId: string,
   newPin: string,
 ): Promise<void> {
-  if (!isValidPin(newPin)) {
-    throw ApiError.badRequest('PIN 4-8 xonali raqam bo\'lishi kerak.');
-  }
+  const pinProblem = newPinProblem(newPin);
+  if (pinProblem) throw ApiError.badRequest(pinProblem);
   const base = employeePath(tenantId, employeeId);
   if (!(await db().ref(base).get()).exists()) {
     throw ApiError.notFound('Xodim topilmadi.');
   }
 
   await db().ref().update({
-    ...pinHashUpdates(tenantId, employeeId, await hashPin(newPin)),
+    ...pinHashUpdates(tenantId, employeeId, await hashPin(newPin), true),
     [`${base}/failedAttempts`]: 0,
     [`${base}/lockedUntil`]: null,
   });
@@ -287,8 +288,14 @@ export async function changeOwnPin(params: {
   currentPin: string;
   newPin: string;
 }): Promise<void> {
-  if (!isValidPin(params.newPin)) {
-    throw ApiError.badRequest('Yangi PIN 4-8 xonali raqam bo\'lishi kerak.');
+  // Joriy PIN eski (4–7 xonali) bo'lishi mumkin; yangisi — faqat 8–12.
+  if (!isPinInput(params.currentPin)) {
+    throw new ApiError(400, 'Joriy PIN noto\'g\'ri.', 'wrong_pin');
+  }
+  const pinProblem = newPinProblem(params.newPin);
+  if (pinProblem) throw ApiError.badRequest(pinProblem);
+  if (params.newPin === params.currentPin) {
+    throw ApiError.badRequest('Yangi PIN joriysidan farq qilishi kerak.');
   }
 
   const base = employeePath(params.tenantId, params.employeeId);
@@ -309,10 +316,24 @@ export async function changeOwnPin(params: {
       params.tenantId,
       params.employeeId,
       await hashPin(params.newPin),
+      true,
     ),
     [`${base}/failedAttempts`]: 0,
     [`${base}/lockedUntil`]: null,
   });
+}
+
+/**
+ * PIN'i yangi talabga (8+ raqam) javob berishi ma'lum bo'lmagan faol
+ * xodimlar — egasining ro'yxatida "Eski PIN" belgisi uchun. Javobda faqat
+ * ID'lar; hash va belgilar serverdan chiqmaydi.
+ */
+export async function listWeakPinEmployees(tenantId: string): Promise<string[]> {
+  const [employees, secrets] = await Promise.all([
+    db().ref(`tenants/${tenantId}/employees`).get(),
+    db().ref(`employee_secrets/${tenantId}`).get(),
+  ]);
+  return weakPinEmployees(employees.val(), secrets.val());
 }
 
 /** Xodimni o'chiradi - telefon indeksidan ham olib tashlaydi. */

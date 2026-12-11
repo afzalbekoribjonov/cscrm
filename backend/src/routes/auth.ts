@@ -63,7 +63,9 @@ const registerLimiter = rateLimit({
 
 const employeeLoginBody = z.object({
   phone: z.string().min(7).max(20),
-  pin: z.string().min(4).max(8),
+  // 4–12: talab kuchaytirilishidan oldin qo'yilgan qisqa PIN'lar ham
+  // ishlayveradi (yangilari baribir 8–12 — `services/pin.ts`).
+  pin: z.string().regex(/^\d{4,12}$/),
   /** Bir raqam bir nechta biznesga tegishli bo'lsa - qaysi biri. */
   tenantId: z.string().min(1).max(64).optional(),
 });

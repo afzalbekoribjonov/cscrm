@@ -5,6 +5,7 @@ import '../../models/app_user.dart';
 import '../../models/employee.dart';
 import '../../models/work_section.dart';
 import '../../services/employee_service.dart';
+import '../../services/pin_status_center.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_theme.dart';
 import '../../ui/surfaces.dart';
@@ -29,6 +30,13 @@ class _EmployeesListScreenState extends State<EmployeesListScreen> {
   late final _stream = widget.employees ?? EmployeeService().streamEmployees();
 
   @override
+  void initState() {
+    super.initState();
+    // "Eski PIN" belgilari — faqat egasi uchun, server yopiq tugundan.
+    if (widget.employees == null) PinStatusCenter.instance.refresh();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
@@ -40,53 +48,111 @@ class _EmployeesListScreenState extends State<EmployeesListScreen> {
         icon: const Icon(Icons.person_add_alt_1_rounded),
         label: const Text('Xodim qo\'shish'),
       ),
-      body: StreamBuilder<List<Employee>>(
-        stream: _stream,
-        builder: (context, snapshot) {
-          if (snapshot.hasError) return StreamErrorView(error: snapshot.error!);
-          if (!snapshot.hasData) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          final employees = [...snapshot.data!]
-            ..sort((a, b) {
-              if (a.active != b.active) return a.active ? -1 : 1;
-              return a.fullName.toLowerCase().compareTo(b.fullName.toLowerCase());
-            });
-          if (employees.isEmpty) {
-            return const EmptyState(
-              icon: Icons.groups_outlined,
-              tone: StageTone.brand,
-              title: 'Hali xodim qo\'shilmagan',
-              message: 'Xodim qo\'shib, unga kerakli bo\'limlarga vakolat '
-                  'bering — u telefon raqami va PIN-kod bilan kiradi.',
-            );
-          }
-          final active = employees.where((e) => e.active).length;
-          return ListView(
-            padding: EdgeInsets.fromLTRB(Gap.page, 4, Gap.page,
-                100 + MediaQuery.of(context).padding.bottom),
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
-                child: Text(
-                  '${employees.length} ta xodim · $active ta faol',
-                  style: theme.textTheme.bodySmall,
+      body: ListenableBuilder(
+        listenable: PinStatusCenter.instance,
+        builder: (context, _) => StreamBuilder<List<Employee>>(
+          stream: _stream,
+          builder: (context, snapshot) {
+            if (snapshot.hasError) {
+              return StreamErrorView(error: snapshot.error!);
+            }
+            if (!snapshot.hasData) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            final employees = [...snapshot.data!]..sort((a, b) {
+                if (a.active != b.active) return a.active ? -1 : 1;
+                return a.fullName
+                    .toLowerCase()
+                    .compareTo(b.fullName.toLowerCase());
+              });
+            if (employees.isEmpty) {
+              return const EmptyState(
+                icon: Icons.groups_outlined,
+                tone: StageTone.brand,
+                title: 'Hali xodim qo\'shilmagan',
+                message: 'Xodim qo\'shib, unga kerakli bo\'limlarga vakolat '
+                    'bering — u telefon raqami va PIN-kod bilan kiradi.',
+              );
+            }
+            final active = employees.where((e) => e.active).length;
+            final weak = employees
+                .where((e) => e.active && PinStatusCenter.instance.isWeak(e.id))
+                .length;
+            return ListView(
+              padding: EdgeInsets.fromLTRB(Gap.page, 4, Gap.page,
+                  100 + MediaQuery.of(context).padding.bottom),
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+                  child: Text(
+                    '${employees.length} ta xodim · $active ta faol',
+                    style: theme.textTheme.bodySmall,
+                  ),
                 ),
-              ),
-              AppCard(
-                padding: EdgeInsets.zero,
-                child: Column(
-                  children: [
-                    for (var i = 0; i < employees.length; i++) ...[
-                      if (i > 0) Divider(height: 1, indent: 72, color: context.colorBorder),
-                      _EmployeeRow(employee: employees[i]),
+                if (weak > 0) ...[
+                  _WeakPinBanner(count: weak),
+                  const SizedBox(height: 10),
+                ],
+                AppCard(
+                  padding: EdgeInsets.zero,
+                  child: Column(
+                    children: [
+                      for (var i = 0; i < employees.length; i++) ...[
+                        if (i > 0)
+                          Divider(
+                              height: 1,
+                              indent: 72,
+                              color: context.colorBorder),
+                        _EmployeeRow(employee: employees[i]),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
-              ),
-            ],
-          );
-        },
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+/// PIN'i 8+ raqamli talabdan oldin qo'yilgan xodimlar haqida eslatma.
+class _WeakPinBanner extends StatelessWidget {
+  const _WeakPinBanner({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return AppCard(
+      color: AppColors.warning.withValues(alpha: 0.08),
+      borderColor: AppColors.warning.withValues(alpha: 0.35),
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const IconTile(
+              icon: Icons.shield_outlined, tone: StageTone.warning, size: 38),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('$count ta xodimda eski PIN-kod',
+                    style: theme.textTheme.titleSmall),
+                const SizedBox(height: 2),
+                Text(
+                  'Endi PIN kamida 8 raqamli bo\'ladi. Eski PIN bilan kirish '
+                  'ishlayveradi, lekin xavfsizlik uchun xodimni ochib, yangi '
+                  'PIN bering.',
+                  style: theme.textTheme.bodySmall?.copyWith(height: 1.35),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -114,7 +180,8 @@ class _EmployeeRow extends StatelessWidget {
           children: [
             Opacity(
               opacity: employee.active ? 1 : 0.45,
-              child: UserAvatar(initials: initialsOf(employee.fullName), size: 44),
+              child:
+                  UserAvatar(initials: initialsOf(employee.fullName), size: 44),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -125,7 +192,9 @@ class _EmployeeRow extends StatelessWidget {
                     children: [
                       Flexible(
                         child: Text(
-                          employee.fullName.isEmpty ? 'Xodim' : employee.fullName,
+                          employee.fullName.isEmpty
+                              ? 'Xodim'
+                              : employee.fullName,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.titleSmall,
@@ -134,7 +203,16 @@ class _EmployeeRow extends StatelessWidget {
                       if (!employee.active) ...[
                         const SizedBox(width: 8),
                         const TonePill(
-                            label: 'Bloklangan', tone: StageTone.danger, dense: true),
+                            label: 'Bloklangan',
+                            tone: StageTone.danger,
+                            dense: true),
+                      ] else if (PinStatusCenter.instance
+                          .isWeak(employee.id)) ...[
+                        const SizedBox(width: 8),
+                        const TonePill(
+                            label: 'Eski PIN',
+                            tone: StageTone.warning,
+                            dense: true),
                       ],
                     ],
                   ),
@@ -147,7 +225,9 @@ class _EmployeeRow extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    sections.isEmpty ? 'Bo\'lim vakolati yo\'q' : sections.join(' · '),
+                    sections.isEmpty
+                        ? 'Bo\'lim vakolati yo\'q'
+                        : sections.join(' · '),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodySmall?.copyWith(

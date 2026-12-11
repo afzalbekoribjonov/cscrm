@@ -3,16 +3,19 @@ import 'package:flutter/material.dart' hide Text;
 import '../../l10n/text.dart';
 import '../../services/api_client.dart';
 import '../../theme/app_colors.dart';
-import '../../widgets/pin_pad.dart';
+import '../../theme/app_theme.dart';
+import '../../utils/pin_rules.dart';
+import '../../widgets/pin_field.dart';
 
 /// Xodim O'Z hisobining PIN-kodini almashtiradi.
 ///
 /// Bu ILOVA QULFI EMAS. Bu — tizimga kiradigan PIN, u serverda
 /// saqlanadi va kim ekanligingizni aniqlaydi.
 ///
-/// Uch qadam: joriy PIN, yangi PIN, yangisini takrorlash. Joriy PIN
+/// Bitta formada: joriy PIN, yangi PIN, yangisini takrorlash. Joriy PIN
 /// serverda tekshiriladi — busiz qo'lga tushgan ochiq telefon yetarli
-/// bo'lardi.
+/// bo'lardi. Joriy PIN eski (4–7 xonali) bo'lishi mumkin; yangisi
+/// 2026-12-11 dan 8–12 raqam va oson bo'lmasligi kerak.
 class ChangeAccountPinScreen extends StatefulWidget {
   const ChangeAccountPinScreen({super.key, this.client});
 
@@ -23,56 +26,42 @@ class ChangeAccountPinScreen extends StatefulWidget {
   State<ChangeAccountPinScreen> createState() => _ChangeAccountPinScreenState();
 }
 
-enum _Step { current, fresh, repeat }
-
 class _ChangeAccountPinScreenState extends State<ChangeAccountPinScreen> {
   late final _api = widget.client ?? ApiClient.instance;
-  final _padKey = GlobalKey<PinPadState>();
+  final _formKey = GlobalKey<FormState>();
+  final _current = TextEditingController();
+  final _fresh = TextEditingController();
+  final _repeat = TextEditingController();
+  final _freshFocus = FocusNode();
+  final _repeatFocus = FocusNode();
 
-  var _step = _Step.current;
-  String _current = '';
-  String _fresh = '';
+  String? _currentError;
   String? _error;
   var _saving = false;
 
-  Future<void> _onEntered(String pin) async {
-    _padKey.currentState?.clear();
-
-    switch (_step) {
-      case _Step.current:
-        setState(() {
-          _current = pin;
-          _step = _Step.fresh;
-          _error = null;
-        });
-      case _Step.fresh:
-        setState(() {
-          _fresh = pin;
-          _step = _Step.repeat;
-          _error = null;
-        });
-      case _Step.repeat:
-        if (pin != _fresh) {
-          setState(() {
-            _step = _Step.fresh;
-            _error = 'PIN-kodlar mos kelmadi';
-          });
-          return;
-        }
-        await _save();
-    }
+  @override
+  void dispose() {
+    _current.dispose();
+    _fresh.dispose();
+    _repeat.dispose();
+    _freshFocus.dispose();
+    _repeatFocus.dispose();
+    super.dispose();
   }
 
   Future<void> _save() async {
     setState(() {
-      _saving = true;
+      _currentError = null;
       _error = null;
     });
+    if (!_formKey.currentState!.validate()) return;
+    FocusScope.of(context).unfocus();
+    setState(() => _saving = true);
 
     try {
       await _api.post(
         '/api/v1/employees/me/pin',
-        body: {'currentPin': _current, 'newPin': _fresh},
+        body: {'currentPin': _current.text, 'newPin': _fresh.text},
       );
       if (!mounted) return;
       Navigator.of(context).pop(true);
@@ -80,26 +69,21 @@ class _ChangeAccountPinScreenState extends State<ChangeAccountPinScreen> {
       if (!mounted) return;
       setState(() {
         _saving = false;
-        _error = e.message;
-        // Joriy PIN xato bo'lsa — eng boshiga. Boshqa xatolikda
-        // yangi PIN'ni qaytadan kiritish yetarli.
-        _step = e.code == 'wrong_pin' ? _Step.current : _Step.fresh;
+        if (e.code == 'wrong_pin') {
+          _currentError = e.message;
+          _current.clear();
+        } else {
+          _error = e.message;
+        }
       });
     } catch (_) {
       if (!mounted) return;
       setState(() {
         _saving = false;
         _error = 'Ulanib bo\'lmadi. Internetni tekshiring.';
-        _step = _Step.fresh;
       });
     }
   }
-
-  String get _title => switch (_step) {
-        _Step.current => 'Joriy PIN-kod',
-        _Step.fresh => 'Yangi PIN-kod',
-        _Step.repeat => 'Yangi PIN-kodni takrorlang',
-      };
 
   @override
   Widget build(BuildContext context) {
@@ -108,43 +92,93 @@ class _ChangeAccountPinScreenState extends State<ChangeAccountPinScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('PIN-kodni o\'zgartirish')),
       body: SafeArea(
-        child: _saving
-            ? const Center(child: CircularProgressIndicator())
-            : Column(
-                children: [
-                  const Spacer(),
-                  Text(
-                    _title,
-                    style: theme.textTheme.titleMedium
-                        ?.copyWith(fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    height: 36,
-                    child: _error != null
-                        ? Padding(
-                            padding:
-                                const EdgeInsets.symmetric(horizontal: 32),
-                            child: Text(
-                              _error!,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                color: AppColors.danger,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          )
-                        : Text('4–8 xona', style: theme.textTheme.bodySmall),
-                  ),
-                  const Spacer(),
-                  PinPad(
-                    key: _padKey,
-                    onCompleted: _onEntered,
-                    submitLabel: 'Davom etish',
-                  ),
-                  const SizedBox(height: 12),
-                ],
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(Gap.page, 16, Gap.page, 24),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'Tizimga kiradigan PIN-kod. Yangisi $kPinMinLength–'
+                      '$kPinMaxLength raqamdan iborat bo\'lsin; bir xil yoki '
+                      'ketma-ket raqamlar (11111111, 12345678) qabul qilinmaydi.',
+                      style: theme.textTheme.bodyMedium
+                          ?.copyWith(color: context.colorTextSecondary),
+                    ),
+                    const SizedBox(height: 20),
+                    PinField(
+                      controller: _current,
+                      label: 'Joriy PIN-kod',
+                      autofocus: true,
+                      enabled: !_saving,
+                      errorText: _currentError,
+                      textInputAction: TextInputAction.next,
+                      onSubmitted: (_) => _freshFocus.requestFocus(),
+                      validator: (v) =>
+                          isPinInput(v ?? '') ? null : 'Joriy PIN-kodni kiriting',
+                    ),
+                    const SizedBox(height: 14),
+                    PinField(
+                      controller: _fresh,
+                      focusNode: _freshFocus,
+                      label: 'Yangi PIN-kod',
+                      helper: '$kPinMinLength–$kPinMaxLength raqam',
+                      enabled: !_saving,
+                      textInputAction: TextInputAction.next,
+                      onSubmitted: (_) => _repeatFocus.requestFocus(),
+                      validator: (v) {
+                        final problem = newPinProblem(v ?? '');
+                        if (problem != null) return problem;
+                        if (v == _current.text) {
+                          return 'Yangi PIN joriysidan farq qilishi kerak';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 14),
+                    PinField(
+                      controller: _repeat,
+                      focusNode: _repeatFocus,
+                      label: 'Yangi PIN-kodni takrorlang',
+                      enabled: !_saving,
+                      onSubmitted: (_) => _save(),
+                      validator: (v) =>
+                          v == _fresh.text ? null : 'PIN-kodlar mos kelmadi',
+                    ),
+                    if (_error != null) ...[
+                      const SizedBox(height: 14),
+                      Text(
+                        _error!,
+                        style: const TextStyle(
+                          color: AppColors.danger,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 22),
+                    FilledButton(
+                      style: FilledButton.styleFrom(
+                          minimumSize: const Size.fromHeight(50)),
+                      onPressed: _saving ? null : _save,
+                      child: _saving
+                          ? const SizedBox(
+                              width: 22,
+                              height: 22,
+                              child: CircularProgressIndicator(
+                                  strokeWidth: 2.4, color: Colors.white),
+                            )
+                          : const Text('Saqlash'),
+                    ),
+                  ],
+                ),
               ),
+            ),
+          ),
+        ),
       ),
     );
   }
