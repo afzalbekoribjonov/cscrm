@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 
 import { Badge, ChipGroup, DataTable, EmptyState, useTable, type Column } from '@/components/ui';
 import type { CourierRow, PieceRow, StaffRow } from '@/lib/cabinet/dashboard';
@@ -485,7 +486,10 @@ function HandsList({ d }: { d: Dashboard }) {
   if (d.kassa.unavailable) return nothing('Kassa ma\'lumoti hali ochilmagan');
   return (
     <div className="cab-list">
-      <p className="cab-list__note">Xodimlar mijozdan olgan, lekin hali kassaga topshirmagan pul. Qabul qilish ilovadagi Kassa bo'limida.</p>
+      <p className="cab-list__note">
+        Xodimlar mijozdan olgan, lekin hali kassaga topshirmagan pul. Qabul qilish — <Link to="/kabinet/kassa">Kassa</Link> sahifasida yoki
+        ilovadagi Kassa bo'limida.
+      </p>
       <Table
         caption="Xodimlar qo'lidagi pul"
         columns={columns}

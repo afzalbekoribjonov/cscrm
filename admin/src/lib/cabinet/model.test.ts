@@ -15,6 +15,7 @@ import {
   fixedMonthly,
   fullName,
   listOf,
+  overHandLimit,
 } from './model';
 import { formatQuantity, itemNames, parseWorkDays, serviceRows, tallyByEmployee, tallyItems, talliesSum, UnitAmounts, WorkTally } from './tally';
 
@@ -78,9 +79,18 @@ describe('sozlamalar', () => {
   });
 
   it('omborxona muddati 3..90 oralig\'ida', () => {
-    expect(parsePolicies(null)).toEqual({ warehouseEnabled: true, warehouseDays: 15 });
+    expect(parsePolicies(null)).toEqual({ warehouseEnabled: true, warehouseDays: 15, handLimitEnabled: false, handLimit: 1_000_000 });
     expect(parsePolicies({ warehouseDays: 1 }).warehouseDays).toBe(3);
-    expect(parsePolicies({ warehouseDays: 500, warehouseEnabled: false })).toEqual({ warehouseEnabled: false, warehouseDays: 90 });
+    expect(parsePolicies({ warehouseDays: 500, warehouseEnabled: false })).toMatchObject({ warehouseEnabled: false, warehouseDays: 90 });
+  });
+
+  it('qo\'ldagi pul chegarasi — ilovadagi BusinessPolicies bilan bir xil', () => {
+    expect(parsePolicies({ handLimitEnabled: true, handLimit: 500 })).toMatchObject({ handLimitEnabled: true, handLimit: 10_000 });
+    expect(parsePolicies({ handLimit: '5' }).handLimit).toBe(1_000_000);
+    const p = parsePolicies({ handLimitEnabled: true, handLimit: 300_000 });
+    expect(overHandLimit(p, 300_000)).toBe(false);
+    expect(overHandLimit(p, 300_001)).toBe(true);
+    expect(overHandLimit(parsePolicies({ handLimit: 1 }), 9e9)).toBe(false);
   });
 
   it('maosh turi', () => {

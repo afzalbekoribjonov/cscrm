@@ -19,7 +19,8 @@ export function focusables(root: Element | null): HTMLElement[] {
  *    tarkib yon tomonga sakramaydi);
  *  * ochilganda fokus ichkariga, Tab / Shift+Tab ichida aylanadi;
  *  * Esc yopadi (`dismissible` bo'lsa);
- *  * yopilgach fokus oynani OCHGAN elementga qaytadi.
+ *  * yopilgach fokus oynani OCHGAN elementga qaytadi (u o'chib ketgan
+ *    bo'lsa — sahifaning asosiy qismiga).
  */
 export function useModalBehavior({
   open,
@@ -93,6 +94,9 @@ export function useModalBehavior({
       body.overflow = saved.overflow;
       body.paddingRight = saved.paddingRight;
       if (opener && document.contains(opener)) opener.focus();
+      // Ochgan element yo'q bo'lib ketgan (masalan, o'chirilgan qatordagi
+      // tugma) — fokus sahifada adashmasin: asosiy qismga, sakramasdan.
+      else document.querySelector<HTMLElement>('main[tabindex="-1"]')?.focus({ preventScroll: true });
     };
   }, [open, panelRef]);
 }

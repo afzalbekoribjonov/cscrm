@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 
 import type { IconName } from '../Icon';
 import { Button } from './Button';
@@ -28,6 +28,7 @@ export function FormDialog({
   cancelLabel = 'Bekor qilish',
   onSubmit,
   validate,
+  slowHint,
   children,
 }: {
   open: boolean;
@@ -43,9 +44,24 @@ export function FormDialog({
   onSubmit: () => Promise<void> | void;
   /** `false` — yuborilmaydi (maydon xatolari allaqachon ko'rsatilgan). */
   validate?: () => boolean;
+  /**
+   * Yuborish uzoq cho'zilsa (aloqa sekin) — oyna ichida ko'rsatiladigan
+   * izoh. Oyna yopilmaydi: yozuv hali yo'lda, qayta yuborish ikki marta
+   * yozilishiga olib kelardi.
+   */
+  slowHint?: ReactNode;
   children: ReactNode;
 }) {
   const { busy, error, run } = useSubmission(open);
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!busy) {
+      setSlow(false);
+      return;
+    }
+    const t = setTimeout(() => setSlow(true), 6000);
+    return () => clearTimeout(t);
+  }, [busy]);
 
   return (
     <Dialog
@@ -74,6 +90,11 @@ export function FormDialog({
     >
       <Stack gap={4}>
         {children}
+        {busy && slow && slowHint && (
+          <Alert tone="info" live>
+            {slowHint}
+          </Alert>
+        )}
         {error && (
           <Alert tone="danger" live>
             {error}

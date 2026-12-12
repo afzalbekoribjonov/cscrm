@@ -1,0 +1,384 @@
+[
+  {
+    "name": "xodimdan pulni to'liq qabul qilish (naqd va karta)",
+    "updates": {
+      "cash_moves/kab_a1": {
+        "at": {
+          ".sv": "timestamp"
+        },
+        "kind": "accept",
+        "amount": 50000,
+        "method": "naqd",
+        "employeeId": "e1",
+        "employeeName": "Ali",
+        "byId": "owner1",
+        "byName": "Boshqaruvchi"
+      },
+      "cash_moves/kab_a2": {
+        "at": {
+          ".sv": "timestamp"
+        },
+        "kind": "accept",
+        "amount": 20000,
+        "method": "karta",
+        "employeeId": "e1",
+        "employeeName": "Ali",
+        "byId": "owner1",
+        "byName": "Boshqaruvchi"
+      },
+      "cash_balance/kassa/naqd": {
+        ".sv": {
+          "increment": 50000
+        }
+      },
+      "cash_balance/hand/e1/naqd": {
+        ".sv": {
+          "increment": -50000
+        }
+      },
+      "cash_balance/kassa/karta": {
+        ".sv": {
+          "increment": 20000
+        }
+      },
+      "cash_balance/hand/e1/karta": {
+        ".sv": {
+          "increment": -20000
+        }
+      },
+      "cash_balance/hand/e1/name": "Ali"
+    }
+  },
+  {
+    "name": "xodimdan pulni qisman qabul qilish",
+    "updates": {
+      "cash_moves/kab_b1": {
+        "at": {
+          ".sv": "timestamp"
+        },
+        "kind": "accept",
+        "amount": 30000,
+        "method": "naqd",
+        "employeeId": "e1",
+        "employeeName": "Ali",
+        "byId": "owner1",
+        "byName": "Boshqaruvchi"
+      },
+      "cash_balance/kassa/naqd": {
+        ".sv": {
+          "increment": 30000
+        }
+      },
+      "cash_balance/hand/e1/naqd": {
+        ".sv": {
+          "increment": -30000
+        }
+      },
+      "cash_balance/hand/e1/name": "Ali"
+    }
+  },
+  {
+    "name": "kassaga qo'lda kirim",
+    "updates": {
+      "cash_moves/kab_c1": {
+        "at": {
+          ".sv": "timestamp"
+        },
+        "kind": "income",
+        "amount": 200000,
+        "method": "naqd",
+        "source": "kassa",
+        "byId": "owner1",
+        "byName": "Boshqaruvchi",
+        "note": "Egasi kassaga qo'ydi"
+      },
+      "cash_balance/kassa/naqd": {
+        ".sv": {
+          "increment": 200000
+        }
+      }
+    }
+  },
+  {
+    "name": "kassadan pul olish (xarajat emas)",
+    "updates": {
+      "cash_moves/kab_d1": {
+        "at": {
+          ".sv": "timestamp"
+        },
+        "kind": "withdraw",
+        "amount": 50000,
+        "method": "karta",
+        "source": "kassa",
+        "byId": "owner1",
+        "byName": "Boshqaruvchi",
+        "note": "Egasi oldi"
+      },
+      "cash_balance/kassa/karta": {
+        ".sv": {
+          "increment": -50000
+        }
+      }
+    }
+  },
+  {
+    "name": "kassadan xarajat (turkum bilan)",
+    "updates": {
+      "expenses/kab_x1": {
+        "title": "Ijara",
+        "amount": 75000,
+        "spentAt": 1,
+        "note": "Dekabr",
+        "createdBy": "owner1",
+        "createdByName": "Boshqaruvchi",
+        "createdAt": {
+          ".sv": "timestamp"
+        },
+        "categoryId": "ijara",
+        "categoryName": "Ijara",
+        "source": "kassa",
+        "method": "naqd",
+        "cash": true
+      },
+      "cash_moves/kab_e1": {
+        "at": {
+          ".sv": "timestamp"
+        },
+        "kind": "expense",
+        "amount": 75000,
+        "method": "naqd",
+        "source": "kassa",
+        "byId": "owner1",
+        "byName": "Boshqaruvchi",
+        "expenseId": "kab_x1",
+        "category": "Ijara",
+        "note": "Ijara"
+      },
+      "cash_balance/kassa/naqd": {
+        ".sv": {
+          "increment": -75000
+        }
+      }
+    }
+  },
+  {
+    "name": "kassadagi xarajatni tahrirlash (summa o'zgaradi)",
+    "setup": {
+      "expenses/x5": {
+        "title": "Ijara",
+        "amount": 75000,
+        "spentAt": 1,
+        "categoryId": "ijara",
+        "categoryName": "Ijara",
+        "source": "kassa",
+        "method": "naqd",
+        "cash": true,
+        "createdBy": "owner1"
+      }
+    },
+    "updates": {
+      "expenses/x5/title": "Ijara",
+      "expenses/x5/amount": 90000,
+      "expenses/x5/spentAt": 2,
+      "expenses/x5/note": "",
+      "expenses/x5/categoryId": "kommunal",
+      "expenses/x5/categoryName": "Kommunal to'lovlar",
+      "expenses/x5/source": "kassa",
+      "expenses/x5/method": "naqd",
+      "expenses/x5/employeeId": null,
+      "expenses/x5/employeeName": null,
+      "expenses/x5/cash": true,
+      "cash_moves/kab_f1": {
+        "at": {
+          ".sv": "timestamp"
+        },
+        "kind": "expense_back",
+        "amount": 75000,
+        "method": "naqd",
+        "source": "kassa",
+        "byId": "owner1",
+        "byName": "Boshqaruvchi",
+        "expenseId": "x5",
+        "category": "Ijara",
+        "note": "Tahrir: Ijara"
+      },
+      "cash_moves/kab_f2": {
+        "at": {
+          ".sv": "timestamp"
+        },
+        "kind": "expense",
+        "amount": 90000,
+        "method": "naqd",
+        "source": "kassa",
+        "byId": "owner1",
+        "byName": "Boshqaruvchi",
+        "expenseId": "x5",
+        "category": "Kommunal to'lovlar",
+        "note": "Ijara"
+      },
+      "cash_balance/kassa/naqd": {
+        ".sv": {
+          "increment": -15000
+        }
+      }
+    }
+  },
+  {
+    "name": "xodim qo'lidagi puldan qilingan chiqimni tahrirlash",
+    "setup": {
+      "expenses/x6": {
+        "title": "Benzin",
+        "amount": 30000,
+        "spentAt": 1,
+        "categoryId": "yoqilgi",
+        "categoryName": "Yoqilg'i",
+        "source": "hand",
+        "method": "naqd",
+        "employeeId": "e1",
+        "employeeName": "Ali",
+        "cash": true,
+        "createdBy": "e1"
+      }
+    },
+    "updates": {
+      "expenses/x6/title": "Benzin",
+      "expenses/x6/amount": 25000,
+      "expenses/x6/spentAt": 1,
+      "expenses/x6/note": "Chek bo'yicha",
+      "expenses/x6/source": "hand",
+      "expenses/x6/method": "naqd",
+      "expenses/x6/employeeId": "e1",
+      "expenses/x6/employeeName": "Ali",
+      "expenses/x6/cash": true,
+      "cash_moves/kab_g1": {
+        "at": {
+          ".sv": "timestamp"
+        },
+        "kind": "expense_back",
+        "amount": 30000,
+        "method": "naqd",
+        "source": "hand",
+        "employeeId": "e1",
+        "employeeName": "Ali",
+        "byId": "owner1",
+        "byName": "Boshqaruvchi",
+        "expenseId": "x6",
+        "category": "Yoqilg'i",
+        "note": "Tahrir: Benzin"
+      },
+      "cash_moves/kab_g2": {
+        "at": {
+          ".sv": "timestamp"
+        },
+        "kind": "expense",
+        "amount": 25000,
+        "method": "naqd",
+        "source": "hand",
+        "employeeId": "e1",
+        "employeeName": "Ali",
+        "byId": "owner1",
+        "byName": "Boshqaruvchi",
+        "expenseId": "x6",
+        "category": "Yoqilg'i",
+        "note": "Benzin"
+      },
+      "cash_balance/hand/e1/naqd": {
+        ".sv": {
+          "increment": 5000
+        }
+      },
+      "cash_balance/hand/e1/name": "Ali"
+    }
+  },
+  {
+    "name": "xarajatni o'chirish (pul kassaga qaytadi)",
+    "setup": {
+      "expenses/x5": {
+        "title": "Ijara",
+        "amount": 75000,
+        "spentAt": 1,
+        "categoryId": "ijara",
+        "categoryName": "Ijara",
+        "source": "kassa",
+        "method": "naqd",
+        "cash": true,
+        "createdBy": "owner1"
+      }
+    },
+    "updates": {
+      "expenses/x5": null,
+      "cash_moves/kab_h1": {
+        "at": {
+          ".sv": "timestamp"
+        },
+        "kind": "expense_back",
+        "amount": 75000,
+        "method": "naqd",
+        "source": "kassa",
+        "byId": "owner1",
+        "byName": "Boshqaruvchi",
+        "expenseId": "x5",
+        "category": "Ijara",
+        "note": "O'chirildi: Ijara"
+      },
+      "cash_balance/kassa/naqd": {
+        ".sv": {
+          "increment": 75000
+        }
+      }
+    }
+  },
+  {
+    "name": "xodim qo'lidagi puldan qilingan chiqimni o'chirish (pul xodim qo'liga qaytadi)",
+    "setup": {
+      "expenses/x6": {
+        "title": "Benzin",
+        "amount": 30000,
+        "spentAt": 1,
+        "categoryId": "yoqilgi",
+        "categoryName": "Yoqilg'i",
+        "source": "hand",
+        "method": "naqd",
+        "employeeId": "e1",
+        "employeeName": "Ali",
+        "cash": true,
+        "createdBy": "e1"
+      }
+    },
+    "updates": {
+      "expenses/x6": null,
+      "cash_moves/kab_i1": {
+        "at": {
+          ".sv": "timestamp"
+        },
+        "kind": "expense_back",
+        "amount": 30000,
+        "method": "naqd",
+        "source": "hand",
+        "employeeId": "e1",
+        "employeeName": "Ali",
+        "byId": "owner1",
+        "byName": "Boshqaruvchi",
+        "expenseId": "x6",
+        "category": "Yoqilg'i",
+        "note": "O'chirildi: Benzin"
+      },
+      "cash_balance/hand/e1/naqd": {
+        ".sv": {
+          "increment": 30000
+        }
+      },
+      "cash_balance/hand/e1/name": "Ali"
+    }
+  },
+  {
+    "name": "eski (kassagacha) chiqimni tahrirlash va o'chirish",
+    "updates": {
+      "expenses/x1/title": "Eski",
+      "expenses/x1/amount": 6000,
+      "expenses/x1/spentAt": 1,
+      "expenses/x1/note": "",
+      "expenses/x1/cash": null
+    }
+  }
+]

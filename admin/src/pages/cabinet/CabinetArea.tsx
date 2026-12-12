@@ -14,6 +14,7 @@ import { CabinetLogin } from './CabinetLogin';
 import { CabinetMessages } from './CabinetMessages';
 import { CabinetSubscription } from './CabinetSubscription';
 import { CabinetHome } from './home/CabinetHome';
+import { KassaPage } from './kassa/KassaPage';
 
 function RequireOwner() {
   const { profile, ready } = useOwnerAuth();
@@ -29,6 +30,7 @@ export function cabinetRoutes() {
       <Route path="kirish" element={<CabinetLogin />} />
       <Route element={<RequireOwner />}>
         <Route index element={<CabinetHome />} />
+        <Route path="kassa" element={<KassaPage />} />
         <Route path="obuna" element={<CabinetSubscription />} />
         <Route path="xodimlar" element={<CabinetEmployees />} />
         <Route path="xabarlar" element={<CabinetMessages />} />

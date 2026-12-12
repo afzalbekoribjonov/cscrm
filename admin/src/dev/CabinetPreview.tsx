@@ -25,6 +25,7 @@ import { ToastProvider } from '@/components/ui';
 import type { LicenseStatus } from '@/lib/admin-types';
 import { ApiError, setDevTransport } from '@/lib/api';
 import type { CabinetProfile, OwnerPaymentRequest } from '@/lib/cabinet-types';
+import { CashBatch } from '@/lib/cabinet/cash';
 import { memorySource } from '@/lib/cabinet/data/memory-source';
 import { CabinetSourceOverride } from '@/lib/cabinet/data/provider';
 import { SAMPLE_OWNER_UID, sampleTree } from '@/lib/cabinet/data/sample';
@@ -151,8 +152,22 @@ if (scenario === 'oddiy') {
       paymentAmount: paid,
       deliveryPaidAmount: paid,
     });
-    const hand = (db.tree().cash_balance as { hand: Record<string, { naqd: number }> }).hand;
-    db.set('cash_balance/hand/e4/naqd', (hand.e4?.naqd ?? 0) + paid);
+    // Ilovadagi `CashService.collect`: olingan pul xodim qo'liga va
+    // jurnalga — bitta yozuvda.
+    if (paid <= 0) return;
+    const batch = new CashBatch();
+    batch.move({
+      key: db.newKey('cash_moves'),
+      kind: 'collect',
+      amount: paid,
+      method: 'naqd',
+      employeeId: 'e4',
+      employeeName: 'Sardor',
+      byId: 'e4',
+      byName: 'Sardor',
+      orderId: Number(o.id) || Number(id),
+    });
+    void db.update(batch.toUpdate());
   }, 20_000);
 }
 

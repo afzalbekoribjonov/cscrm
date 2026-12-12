@@ -25,6 +25,7 @@ import {
   type StaffPay,
   asMap,
 } from '../model';
+import { type CashMove, parseMoves } from '../cash';
 import { parseWorkDays, type WorkTally } from '../tally';
 import { dayKeyOf, type Period, periodEnd } from '../time';
 import { describeError, type QuerySpec } from './source';
@@ -149,6 +150,23 @@ export function useWorkDaysIn(p: Period | null) {
   return slot(useLive(p ? workDaysSpec(p.from, p.to) : null, parseWorkDays));
 }
 
+/** Davrdagi kassa harakatlari — `at` indeksi bilan (ilovadagi `streamMoves`). */
+export function useMovesIn(p: Period | null) {
+  return slot(useLive(p ? byChild('cash_moves', 'at', p.from, periodEnd(p)) : null, parseMoves));
+}
+
+/** Bir xodim bilan bog'liq oxirgi harakatlar (ilovadagi `streamEmployeeMoves`). */
+export const EMPLOYEE_MOVES_LIMIT = 60;
+
+export function useEmployeeMoves(employeeId: string | null) {
+  return slot(
+    useLive(
+      employeeId ? { path: 'cash_moves', orderByChild: 'employeeId', equalTo: employeeId, limitToLast: EMPLOYEE_MOVES_LIMIT } : null,
+      parseMoves,
+    ),
+  );
+}
+
 /* ------------------------------------------------------------------ */
 /* Ikki oynani birlashtirish                                           */
 /* ------------------------------------------------------------------ */
@@ -177,4 +195,4 @@ export function useMergedDays(main: Slot<WorkDays>, extra: Slot<WorkDays> | null
   }, [main.data, extra?.data]);
 }
 
-export type { CashBalance, Employee, Expense, ExpenseCategory, HistoryEntry, Order, Policies, StaffPay };
+export type { CashBalance, CashMove, Employee, Expense, ExpenseCategory, HistoryEntry, Order, Policies, StaffPay };

@@ -1,3 +1,4 @@
+import { incrementOf, isServerTime, makePushIdGenerator } from '../cash';
 import type { CabinetSource, QuerySpec } from './source';
 
 type Raw = Record<string, unknown>;
@@ -10,7 +11,11 @@ type Raw = Record<string, unknown>;
  *    false < true < sonlar < matnlar < obyektlar — Firebase tartibi;
  *  * `orderByKey`: raqamli kalitlar son bo'yicha, keyin matnlar;
  *  * `startAt`/`endAt` — chegaralar ichida; `limitToLast` — oxirgi N ta;
- *  * bo'sh natija — `null` (Firebase kabi).
+ *  * bo'sh natija — `null` (Firebase kabi);
+ *  * `update` — atomar: hamma yo'l birga yoziladi, server qiymatlari
+ *    (vaqt, `increment`) hisoblanadi, bo'shab qolgan tugun yo'qoladi;
+ *    internet yo'q paytda mahalliy ko'rinadi, tasdiq esa aloqa
+ *    tiklangach keladi (Firebase SDK kabi).
  */
 export interface MemorySource extends CabinetSource {
   /** Biznes ildiziga nisbatan yo'lga yozadi (`null` — o'chiradi). Tinglovchilar yangilanadi. */
@@ -68,8 +73,37 @@ function write(tree: Raw, path: string, value: unknown): void {
     node = node[seg] as Raw;
   }
   const last = segs[segs.length - 1]!;
-  if (value === null || value === undefined) delete node[last];
-  else node[last] = value;
+  if (value === null || value === undefined) {
+    delete node[last];
+    prune(tree, segs.slice(0, -1));
+  } else node[last] = value;
+}
+
+/** Bolasi qolmagan tugun Firebase'da mavjud emas — olib tashlanadi. */
+function prune(tree: Raw, segs: string[]): void {
+  for (let n = segs.length; n > 0; n--) {
+    const parent = n === 1 ? tree : (read(tree, segs.slice(0, n - 1).join('/')) as Raw | null);
+    const key = segs[n - 1]!;
+    const node = parent?.[key];
+    if (!parent || !node || typeof node !== 'object' || Object.keys(node as Raw).length > 0) return;
+    delete parent[key];
+  }
+}
+
+/** Server qiymatlarini hisoblaydi: vaqt → `now`, `increment` → joriy + n. */
+function resolveValue(value: unknown, current: unknown, now: number): unknown {
+  if (value === null || value === undefined) return null;
+  if (isServerTime(value)) return now;
+  const by = incrementOf(value);
+  if (by !== null) return (typeof current === 'number' && Number.isFinite(current) ? current : 0) + by;
+  if (typeof value !== 'object' || Array.isArray(value)) return structuredClone(value);
+  const out: Raw = {};
+  const cur = current && typeof current === 'object' ? (current as Raw) : {};
+  for (const [k, v] of Object.entries(value as Raw)) {
+    const r = resolveValue(v, cur[k], now);
+    if (r !== null) out[k] = r;
+  }
+  return Object.keys(out).length > 0 ? out : null;
 }
 
 /** So'rov natijasi — Firebase `snapshot.val()` bilan bir xil shaklda. */
@@ -118,6 +152,12 @@ export function memorySource(
     denied?: string[];
     /** Birinchi javob kechikishi — tarmoqni taqlid qiladi. */
     delayMs?: number;
+    /** Yozuv tasdig'i kechikishi (server javobi). */
+    writeDelayMs?: number;
+    /** Hamma yozuv rad etiladi (to'xtatilgan biznes). */
+    readOnly?: boolean;
+    /** Server vaqti (`{'.sv': 'timestamp'}`). */
+    now?: () => number;
   } = {},
 ): MemorySource {
   const tree: Raw = structuredClone(initial);
@@ -129,6 +169,23 @@ export function memorySource(
 
   const isDenied = (path: string) =>
     (opts.denied ?? []).some((p) => path === p || path.startsWith(`${p}/`));
+  const clock = opts.now ?? Date.now;
+  const pushId = makePushIdGenerator();
+  /** Aloqa tiklanishini kutayotgan yozuvlar tasdig'i. */
+  let waiting: (() => void)[] = [];
+
+  // Har bir tinglovchiga YANGI nusxa (Firebase'dagi `snap.val()` kabi):
+  // ichki daraxtning o'zi berilsa, joyida o'zgargan obyektni React
+  // "o'zgarmagan" deb hisoblardi.
+  const fresh = (json: string): unknown => JSON.parse(json) as unknown;
+  const notify = () => {
+    for (const l of listeners) {
+      const json = JSON.stringify(evaluate(tree, l.spec));
+      if (json === l.last) continue;
+      l.last = json;
+      l.next(fresh(json));
+    }
+  };
 
   return {
     listen(spec, next, fail) {
@@ -142,10 +199,10 @@ export function memorySource(
       const entry = { spec, next, last: undefined as string | undefined };
       later(() => {
         if (!active) return;
-        const v = evaluate(tree, spec);
-        entry.last = JSON.stringify(v);
+        const json = JSON.stringify(evaluate(tree, spec));
+        entry.last = json;
         listeners.add(entry);
-        next(v);
+        next(fresh(json));
       });
       return () => {
         active = false;
@@ -159,17 +216,41 @@ export function memorySource(
     },
     set(path, value) {
       write(tree, path, value === undefined ? null : structuredClone(value));
-      for (const l of listeners) {
-        const v = evaluate(tree, l.spec);
-        const json = JSON.stringify(v);
-        if (json === l.last) continue;
-        l.last = json;
-        l.next(v);
+      notify();
+    },
+    update(updates) {
+      const paths = Object.keys(updates).map((p) => p.split('/').filter(Boolean).join('/'));
+      // Firebase kabi: bir yo'l boshqasining ichida bo'lsa — xato.
+      const sorted = [...paths].sort();
+      for (let i = 0; i + 1 < sorted.length; i++) {
+        if (sorted[i + 1]!.startsWith(`${sorted[i]}/`) || sorted[i + 1] === sorted[i]) {
+          return Promise.reject(new Error(`update: ${sorted[i]} yo'li ${sorted[i + 1]} ning ichida`));
+        }
       }
+      if (paths.some((p) => !p)) return Promise.reject(new Error('update: bo\'sh yo\'l'));
+      if (opts.readOnly || paths.some(isDenied)) {
+        return Promise.reject(new Error('PERMISSION_DENIED: Permission denied'));
+      }
+      const ts = clock();
+      for (const [path, value] of Object.entries(updates)) {
+        write(tree, path, resolveValue(value, read(tree, path), ts));
+      }
+      notify();
+      if (!online) return new Promise<void>((resolve) => waiting.push(resolve));
+      const wait = opts.writeDelayMs ?? 0;
+      return wait > 0 ? new Promise<void>((resolve) => setTimeout(resolve, wait)) : Promise.resolve();
+    },
+    newKey() {
+      return pushId(clock());
     },
     setOnline(v) {
       online = v;
       connection.forEach((cb) => cb(v));
+      if (v && waiting.length > 0) {
+        const done = waiting;
+        waiting = [];
+        done.forEach((resolve) => resolve());
+      }
     },
     tree: () => tree,
   };

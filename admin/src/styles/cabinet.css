@@ -100,7 +100,9 @@
     bottom: 0;
     z-index: var(--z-header);
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    /* Bandlar soni qancha bo'lsa — shuncha teng ustun (bitta qatorda). */
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
     padding: 6px var(--space-2) calc(6px + env(safe-area-inset-bottom));
     border-top: 1px solid var(--border);
     background: color-mix(in srgb, var(--surface) 94%, transparent);
@@ -496,7 +498,7 @@ button.cab-kpi:focus-visible { outline: none; box-shadow: var(--focus-ring); }
   .cab-o8 { order: 8; }
 }
 .cab-block { min-width: 0; }
-.cab-block .ui-card__body { display: grid; gap: var(--space-4); }
+.cab-block .ui-card__body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
 
 .cab-state { display: grid; gap: var(--space-3); padding: var(--space-2) 0; }
 .cab-state.is-off,
@@ -569,6 +571,7 @@ button.cab-kpi:focus-visible { outline: none; box-shadow: var(--focus-ring); }
   cursor: pointer;
 }
 .cab-link:hover { text-decoration: underline; }
+.cab-link.is-start { justify-self: start; text-align: start; }
 .cab-neg { color: var(--danger-ink); }
 .cab-muted { color: var(--text-muted); }
 
@@ -977,4 +980,217 @@ button.cab-rank__row:focus-visible { outline: none; box-shadow: var(--focus-ring
   .cab-kpi,
   .cab-hero,
   .ui-card { box-shadow: none; break-inside: avoid; }
+}
+
+/* ------------------------------------------------------------------ */
+/* Kassa sahifasi (2026-12-12)                                         */
+/* ------------------------------------------------------------------ */
+
+.cab-kassa-head { flex-wrap: wrap; }
+.cab-kassa-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+.cab-kassa-top { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--cab-gap); }
+/* Juda keng ekranda — yonma-yon; aks holda jadval to'liq kenglikda. */
+@media (min-width: 1500px) {
+  .cab-kassa-top { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); align-items: start; }
+}
+
+.cab-kassa-hero__grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+@media (min-width: 900px) and (max-width: 1499px) {
+  .cab-kassa-hero__grid { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+}
+.cab-kassa-hero__main {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid color-mix(in srgb, var(--chart-1) 24%, var(--border));
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--chart-1) 7%, var(--surface));
+}
+.cab-kassa-hero__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-12);
+  font-weight: var(--fw-bold);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.cab-kassa-hero__pair { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); font-size: var(--fs-14); color: var(--text-muted); }
+.cab-kassa-hero__pair i { display: inline-block; width: 10px; height: 10px; margin-inline-end: 6px; border-radius: 3px; vertical-align: -1px; }
+.cab-kassa-hero__pair b { color: var(--text); font-variant-numeric: tabular-nums; }
+.cab-kassa-hero__pair b.cab-neg { color: var(--danger-ink); }
+.cab-kassa-hero__side { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+/* Tor telefonda summa ("12 418 900 so'm") yarim kenglikka sig'maydi —
+   ko'rsatkichlar ustma-ust, har biri to'liq kenglikda. */
+@media (max-width: 520px) {
+  .cab-kassa-hero__side { grid-template-columns: minmax(0, 1fr); }
+}
+.cab-kassa-hero__stat {
+  display: grid;
+  gap: 2px;
+  align-content: start;
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.cab-kassa-hero__stat b { font-size: var(--fs-18); font-variant-numeric: tabular-nums; overflow-wrap: break-word; }
+.cab-kassa-hero__stat small { font-size: var(--fs-12); color: var(--text-muted); }
+
+.cab-warn { color: var(--warning-ink); }
+.cab-pos { color: var(--success-ink); }
+
+.cab-cell__badges { display: flex; flex-wrap: wrap; gap: 4px; }
+.cab-cell__badges:empty { display: none; }
+.cab-empty-ok {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-sm);
+  background: var(--success-soft);
+  color: var(--success-ink);
+}
+.cab-empty-ok p { margin: 0; font-size: var(--fs-14); }
+
+/* Davr xulosasi */
+.cab-kassa-sum { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-2); }
+.cab-kassa-tile {
+  display: grid;
+  gap: 2px;
+  align-content: start;
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+.cab-kassa-tile.is-loading { min-height: 92px; }
+.cab-kassa-tile__label { font-size: var(--fs-13); font-weight: var(--fw-semibold); color: var(--text-muted); }
+.cab-kassa-tile__value { font-size: var(--fs-20); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.cab-kassa-tile__sub { font-size: var(--fs-12); color: var(--text-muted); }
+@media (max-width: 1180px) {
+  .cab-kassa-sum { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) {
+  .cab-kassa-sum { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cab-kassa-tile:nth-child(3) { grid-column: 1 / -1; }
+  .cab-kassa-tile { padding: var(--space-3); }
+  .cab-kassa-tile__value { font-size: var(--fs-18); }
+}
+
+.cab-kassa-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--cab-gap); }
+@media (min-width: 1180px) {
+  .cab-kassa-grid { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: start; }
+}
+.cab-kassa-comp { display: grid; gap: var(--space-4); }
+.cab-kassa-hero__note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--fs-13);
+  color: var(--danger-ink);
+}
+.cab-kassa-hero__note svg { flex: none; margin-top: 2px; }
+/* Telefonda kassa jurnali — ixcham karta: chapda harakat, ostida vaqt
+   va xodim; o'ngda summa. Umumiy "yorliq: qiymat" kartasidan ikki
+   baravar past — sahifalangan ro'yxat qisqa varaqlanadi. */
+@media (max-width: 700px) {
+  .cab-moves .ui-table tbody tr {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 2px var(--space-3);
+    padding: var(--space-3) var(--space-4);
+  }
+  .cab-moves .ui-table td { display: block; text-align: start; }
+  .cab-moves .ui-table td.is-hidden-mobile { display: none; }
+  .cab-moves .ui-table td::before { display: none; }
+  .cab-moves .ui-table td.is-primary {
+    grid-column: 1 / 3;
+    grid-row: 1;
+    padding-inline-end: 0;
+  }
+  .cab-moves .ui-table td[data-col='amount'] { grid-column: 3; grid-row: 1 / 3; text-align: end; }
+  .cab-moves .ui-table td[data-col='at'],
+  .cab-moves .ui-table td[data-col='emp'] { grid-row: 2; font-size: var(--fs-13); color: var(--text-muted); }
+  .cab-moves .ui-table td[data-col='at'] { grid-column: 1; white-space: nowrap; }
+  .cab-moves .ui-table td[data-col='emp'] { grid-column: 2; min-width: 0; overflow-wrap: anywhere; }
+  .cab-moves .ui-table td[data-col='emp']::before { content: '·'; display: inline; margin-inline-end: 6px; font-size: inherit; }
+  .cab-moves .ui-table td[data-col='emp']:has(.cab-dash) { display: none; }
+}
+
+.cab-kassa-quiet {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
+  color: var(--text-muted);
+}
+.cab-kassa-quiet p { margin: 0; font-size: var(--fs-14); }
+.cab-kassa-quiet b { color: var(--text); font-weight: var(--fw-semibold); }
+.cab-kassa-quiet svg { flex: none; margin-top: 2px; }
+.cab-kassa-comp__title {
+  margin: 0 0 var(--space-2);
+  font-size: var(--fs-12);
+  font-weight: var(--fw-bold);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+/* Jurnal va chiqimlar */
+.cab-kassa-lists { padding: var(--space-3) var(--space-4) var(--space-4); }
+.cab-kassa-lists .ui-tabs__panel { padding-top: var(--space-4); }
+.cab-list__tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); }
+.cab-list__tools .ui-input-wrap { flex: 0 1 280px; min-width: 200px; }
+.cab-sources__item.is-accent { border-color: color-mix(in srgb, var(--warning) 45%, var(--border)); background: var(--warning-soft); }
+.cab-sources__sub { font-size: var(--fs-12); color: var(--text-muted); }
+
+/* Oynalar */
+.cab-accept { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); margin: 0; }
+.cab-accept > div { display: grid; gap: 2px; padding: var(--space-3); border-radius: var(--radius-sm); background: var(--surface-muted); }
+.cab-accept dt { font-size: var(--fs-12); color: var(--text-muted); }
+.cab-accept dd { margin: 0; font-weight: var(--fw-bold); font-variant-numeric: tabular-nums; }
+.cab-accept__total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-sm);
+  background: var(--success-soft);
+}
+.cab-accept__total span { font-weight: var(--fw-semibold); }
+.cab-accept__total b { font-size: var(--fs-20); color: var(--success-ink); font-variant-numeric: tabular-nums; }
+.cab-accept__total small { flex-basis: 100%; font-size: var(--fs-13); color: var(--text-muted); }
+.cab-money-row { display: flex; align-items: center; gap: var(--space-2); }
+.cab-money-row > :first-child { flex: 1; min-width: 0; }
+.cab-field-chips { display: grid; gap: var(--space-2); }
+.cab-field-chips__hint { font-size: var(--fs-13); color: var(--text-muted); }
+.cab-form-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.cab-form-note {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-inline-start: 3px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted);
+  font-size: var(--fs-13);
+  color: var(--text-muted);
+}
+
+@media (max-width: 720px) {
+  .cab-kassa-actions { width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .cab-kassa-actions .btn { padding-inline: var(--space-2); }
+  .cab-kassa-hero__main { padding: var(--space-3); }
+  .cab-kassa-lists { padding: var(--space-2) var(--space-3) var(--space-3); }
+  .cab-list__tools .ui-input-wrap { flex: 1 1 100%; min-width: 0; }
+  .cab-form-2 { grid-template-columns: minmax(0, 1fr); }
 }

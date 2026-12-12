@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import { Icon, type IconName } from '@/components/Icon';
-import { Card } from '@/components/ui';
+import { ButtonLink, Card } from '@/components/ui';
 import { cx } from '@/components/ui/logic';
 import type { Dashboard } from '@/lib/cabinet/data/useDashboard';
 import { formatDays, formatShare } from '@/lib/cabinet/finance';
@@ -217,7 +217,16 @@ export function WorkBlock({ d, onOpen }: { d: Dashboard; onOpen: Open }) {
 export function KassaBlock({ d, onOpen }: { d: Dashboard; onOpen: Open }) {
   const k = d.kassa.data;
   return (
-    <Card title="Kassa" description="Hozirgi qoldiq — jonli" className="cab-block">
+    <Card
+      title="Kassa"
+      description="Hozirgi qoldiq — jonli"
+      className="cab-block"
+      actions={
+        <ButtonLink to="/kabinet/kassa" variant="outline" size="sm" iconEnd="arrow-right">
+          Kassa
+        </ButtonLink>
+      }
+    >
       <BlockState
         loading={d.kassa.loading}
         error={d.kassa.error}

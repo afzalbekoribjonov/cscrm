@@ -9,7 +9,8 @@
  *
  * Bir xil `seed` va `now` — har doim bir xil ma'lumot (deterministik).
  */
-import { DAY, dayKeyOf, dayStartOf, ymdOf } from '../time';
+import { makePushIdGenerator } from '../cash';
+import { DAY, dayKeyOf, dayStartOf, HOUR, weekdayOf, ymdOf } from '../time';
 
 type Raw = Record<string, unknown>;
 
@@ -414,22 +415,152 @@ export function sampleTree(now: number, seed = 11): Raw {
     };
   }
 
+  const { moves: cash_moves, hands, kassa } = sampleMoves({ orders, history, expenses, now, today, seed, nameOf });
+
   return {
     employees,
     products: Object.fromEntries(PRODUCTS.map((p) => [p.id, { name: p.name, price: p.price, createdAt: FIRST_DAY }])),
     orders,
     order_history: history,
     expenses,
+    cash_moves,
     work_days,
     payroll_staff,
-    settings: { policies: { warehouseEnabled: true, warehouseDays: 15 } },
+    settings: { policies: { warehouseEnabled: true, warehouseDays: 15, handLimitEnabled: true, handLimit: 1_500_000 } },
     cash_balance: {
-      kassa: { naqd: 4_350_000, karta: 2_120_000 },
-      hand: {
-        e4: { naqd: 640_000, karta: 180_000, name: 'Sardor' },
-        e5: { naqd: 215_000, karta: 0, name: 'Jasur' },
-        e6: { naqd: 0.0000001, karta: 0, name: 'Madina' },
-      },
+      // Kassa va qo'llardagi pul — jurnaldan yuritilgan qoldiq.
+      kassa,
+      hand: { ...hands, e6: { naqd: 0.0000001, karta: 0, name: 'Madina' } },
     },
   };
+}
+
+/**
+ * Kassa jurnali (oxirgi 45 kun) — ilovadagi `CashService` yozuvlari
+ * shaklida. Qoldiqlar JURNALDAN yuritiladi (haqiqiy biznesdagidek):
+ * xodim to'lov oladi va qo'lidagi puldan sarflaydi, egasi har kuni
+ * kechqurun qo'ldagi pulni kassaga qabul qiladi (ba'zan naqdning bir
+ * qismi qo'lda qoladi), juma kuni kassadan foydani oladi, kassa kamayib
+ * ketsa pul qo'yadi; ijara, kommunal va avanslar kassadan chiqadi.
+ * Bugungi to'lovlar hali qo'llarda. Alohida tasodifiy oqim — boshqa
+ * namunaviy raqamlar o'zgarmaydi.
+ */
+function sampleMoves(input: {
+  orders: Raw;
+  history: Raw;
+  expenses: Raw;
+  now: number;
+  today: number;
+  seed: number;
+  nameOf: (id: string) => string;
+}): { moves: Raw; hands: Raw; kassa: { naqd: number; karta: number } } {
+  const { now, today, nameOf } = input;
+  const from = today - 45 * DAY;
+  const r = rng(input.seed * 89 + 5);
+  const key = makePushIdGenerator(rng(input.seed * 97 + 13).next);
+  type Move = { at: number; kind: string; amount: number; method: 'naqd' | 'karta'; source?: string; employeeId?: string } & Raw;
+  const base: Move[] = [];
+  const add = (m: Move) => {
+    if (m.at >= from && m.at <= now) base.push(m);
+  };
+  const owner = { byId: SAMPLE_OWNER_UID, byName: 'Boshqaruvchi' };
+  const collect = (at: number, by: string, amount: number, method: 'naqd' | 'karta', orderId: unknown) =>
+    add({ at, kind: 'collect', amount, method, employeeId: by, employeeName: nameOf(by), byId: by, byName: nameOf(by), ...(typeof orderId === 'number' ? { orderId } : {}) });
+
+  for (const o of Object.values(input.orders) as Raw[]) {
+    const at = o.deliveredAt as number | undefined;
+    const amount = o.paymentAmount as number | undefined;
+    const by = o.deliveredBy as string | undefined;
+    if (!at || !amount || amount <= 0 || !by) continue;
+    collect(at, by, amount, o.paymentMethod === 'Karta' ? 'karta' : 'naqd', o.id);
+  }
+  for (const h of Object.values(input.history) as Raw[]) {
+    if (h.type !== 'debt_settled' || typeof h.amount !== 'number') continue;
+    collect(h.at as number, h.byEmployeeId as string, h.amount, h.method === 'Karta' ? 'karta' : 'naqd', h.orderId);
+  }
+  for (const [id, e] of Object.entries(input.expenses) as [string, Raw][]) {
+    if (e.cash !== true) continue;
+    const source = e.source === 'hand' ? 'hand' : 'kassa';
+    add({
+      at: e.spentAt as number,
+      kind: 'expense',
+      amount: e.amount as number,
+      method: e.method === 'karta' ? 'karta' : 'naqd',
+      source,
+      ...(source === 'hand' ? { employeeId: e.employeeId as string, employeeName: e.employeeName } : {}),
+      byId: e.createdBy,
+      byName: e.createdByName,
+      expenseId: id,
+      category: e.categoryName,
+      note: e.title,
+    });
+  }
+  for (let day = from; day <= today; day += DAY) {
+    const dom = ymdOf(day).d;
+    if (dom !== 5 && dom !== 20) continue;
+    for (const emp of ['e1', 'e2', 'e3', 'e6']) {
+      add({
+        at: day + 17 * HOUR + r.int(0, 40) * 60_000,
+        kind: 'salary',
+        amount: r.int(5, 12) * 100_000,
+        method: 'naqd',
+        employeeId: emp,
+        employeeName: nameOf(emp),
+        paymentId: `pp-${dayKeyOf(day)}-${emp}`,
+        ...owner,
+      });
+    }
+  }
+
+  // Vaqt bo'yicha yuritish.
+  const hands: Record<string, { naqd: number; karta: number; name: string }> = {};
+  const kassa = { naqd: 2_000_000, karta: 1_500_000 };
+  const apply = (m: Move) => {
+    const hand = m.kind === 'collect' ? m.amount : m.kind === 'accept' ? -m.amount : m.kind === 'expense' && m.source === 'hand' ? -m.amount : 0;
+    if (hand !== 0 && m.employeeId) {
+      const h = (hands[m.employeeId] ??= { naqd: 0, karta: 0, name: m.employeeId === SAMPLE_OWNER_UID ? '' : nameOf(m.employeeId) });
+      h[m.method] += hand;
+    }
+    const k =
+      m.kind === 'accept' || m.kind === 'income' ? m.amount
+      : m.kind === 'withdraw' || m.kind === 'salary' ? -m.amount
+      : m.kind === 'expense' && m.source !== 'hand' ? -m.amount
+      : 0;
+    kassa[m.method] += k;
+  };
+  base.sort((a, b) => a.at - b.at);
+  const extra: Move[] = [];
+  const push = (m: Move) => {
+    extra.push(m);
+    apply(m);
+  };
+  let i = 0;
+  for (let day = from; day < today; day += DAY) {
+    const cut = day + 19 * HOUR;
+    while (i < base.length && base[i]!.at < cut) apply(base[i++]!);
+    for (const emp of Object.keys(hands).sort()) {
+      const h = hands[emp]!;
+      const at = cut + r.int(0, 90) * 60_000;
+      const naqd = h.naqd >= 1_000 ? (r.chance(0.15) ? Math.round((h.naqd * 0.8) / 1_000) * 1_000 : Math.round(h.naqd)) : 0;
+      const karta = h.karta >= 1_000 ? Math.round(h.karta) : 0;
+      for (const [method, amount] of [['naqd', naqd], ['karta', karta]] as const) {
+        if (amount > 0) push({ at, kind: 'accept', amount, method, employeeId: emp, employeeName: nameOf(emp), ...owner });
+      }
+    }
+    const wd = weekdayOf(day);
+    const late = day + 21 * HOUR + r.int(0, 50) * 60_000;
+    if (wd === 4) {
+      const naqd = Math.floor((kassa.naqd * 0.8) / 100_000) * 100_000;
+      const karta = Math.floor((kassa.karta * 0.6) / 100_000) * 100_000;
+      if (naqd >= 500_000) push({ at: late, kind: 'withdraw', source: 'kassa', amount: naqd, method: 'naqd', note: 'Egasi foydani oldi', ...owner });
+      if (karta >= 500_000) push({ at: late + 60_000, kind: 'withdraw', source: 'kassa', amount: karta, method: 'karta', note: 'Kartadan egasining hisobiga', ...owner });
+    } else if (kassa.naqd < 1_000_000) {
+      push({ at: late, kind: 'income', source: 'kassa', amount: r.int(15, 30) * 100_000, method: 'naqd', note: 'Egasi kassaga pul qo\'ydi', ...owner });
+    }
+  }
+  while (i < base.length) apply(base[i++]!);
+
+  const out: Raw = {};
+  for (const m of [...base, ...extra].sort((a, b) => a.at - b.at)) out[key(m.at)] = m;
+  return { moves: out, hands, kassa: { naqd: Math.round(kassa.naqd), karta: Math.round(kassa.karta) } };
 }

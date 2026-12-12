@@ -412,17 +412,34 @@ export interface Product {
 export interface Policies {
   warehouseEnabled: boolean;
   warehouseDays: number;
+  /** Xodim qo'lidagi pul chegarasi yoqilgan ("Ishxonam qoidalari"). */
+  handLimitEnabled: boolean;
+  /** Qo'ldagi pul (naqd + karta) shundan OSHSA — ogohlantirish. */
+  handLimit: number;
 }
 
-export const DEFAULT_POLICIES: Policies = { warehouseEnabled: true, warehouseDays: 15 };
+export const DEFAULT_POLICIES: Policies = { warehouseEnabled: true, warehouseDays: 15, handLimitEnabled: false, handLimit: 1_000_000 };
+
+/** Ilovadagi `BusinessPolicies.fromMap` dagi `number`: son bo'lmasa — standart, aks holda chegaraga qisiladi. */
+function bounded(v: unknown, fallback: number, min: number, max: number): number {
+  const n = optNum(v);
+  if (n === undefined) return fallback;
+  return Math.min(max, Math.max(min, Math.trunc(n)));
+}
 
 export function parsePolicies(raw: unknown): Policies {
   const m = asMap(raw);
-  const days = optNum(m.warehouseDays);
   return {
     warehouseEnabled: typeof m.warehouseEnabled === 'boolean' ? m.warehouseEnabled : true,
-    warehouseDays: days === undefined ? 15 : Math.min(90, Math.max(3, Math.trunc(days))),
+    warehouseDays: bounded(m.warehouseDays, 15, 3, 90),
+    handLimitEnabled: typeof m.handLimitEnabled === 'boolean' ? m.handLimitEnabled : false,
+    handLimit: bounded(m.handLimit, 1_000_000, 10_000, 1_000_000_000),
   };
+}
+
+/** Qo'ldagi pul chegaradan oshganmi (ilovadagi `overHandLimit`). */
+export function overHandLimit(p: Policies, total: number): boolean {
+  return p.handLimitEnabled && total > p.handLimit;
 }
 
 /* ------------------------------------------------------------------ */

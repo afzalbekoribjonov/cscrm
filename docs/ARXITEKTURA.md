@@ -524,10 +524,50 @@ tokendan olinadi.
   bergan doirada o'qiladi — serverga hech narsa yuborilmaydi.
 * Ko'rib chiqish: `cabinet-preview.html` — xotiradagi namunaviy baza
   (`data/sample.ts`, `data/memory-source.ts`) ustida, aynan shu so'rovlar
-  bilan. Holatlar: `?holat=qoidasiz|bosh|oflayn`.
-* Kabinet hozircha faqat O'QIYDI; yagona yozuv — mavjud "Men to'ladim"
-  so'rovi. Egaga qaytariladigan to'lov so'rovi va to'lovlarda admin UID
-  yo'q (`toOwnerPaymentRequest`).
+  bilan. Holatlar: `?holat=qoidasiz|bosh|oflayn|bloklangan`.
+* Bazaga kabinet faqat kassa va chiqimlarni yozadi (pastda); qolgani
+  O'QISH. Backend orqali yagona yozuv — "Men to'ladim" so'rovi. Egaga
+  qaytariladigan to'lov so'rovi va to'lovlarda admin UID yo'q
+  (`toOwnerPaymentRequest`).
+
+### Kassa (2026-12-12)
+
+`/kabinet/kassa` — ilovadagi Kassa bo'limining veb-ko'rinishi: hozirgi
+qoldiq (kassa naqd/karta, xodimlar qo'lidagi pul), davr xulosasi, kunlik
+oqim grafigi, tarkib, kassa jurnali va chiqimlar.
+
+* **Yozuvlar ilovadagi bilan aynan bir xil** (`lib/cabinet/cash.ts` —
+  `cash.dart`, `CashService`, `ExpenseService` nusxasi):
+  qoldiq (`cash_balance/kassa`, `cash_balance/hand/{id}`) faqat
+  `{'.sv': {increment}}` bilan o'zgaradi, jurnal (`cash_moves`) faqat
+  qo'shiladi; qoldiq va jurnal BITTA atomar `update()` da (`CashBatch`) —
+  biri yozilib, ikkinchisi qolib ketmaydi. Ega jurnalda "Boshqaruvchi",
+  `byId` — egasining UID'i (qoidalar `byId === auth.uid` ni talab qiladi).
+* Amallar: xodim qo'lidagi pulni qabul qilish (to'liq yoki qisman, naqd
+  va karta alohida; oynada jonli qoldiqdan ortig'i qabul qilinmaydi), qo'lda
+  kirim, pul olish, xarajat qo'shish/tahrirlash/o'chirish. Egasining
+  xarajati kassadan chiqadi. Tahrirda manba o'zgarmaydi — eski summa
+  qaytadi (`expense_back`) va yangisi yoziladi; o'chirishda pul joyiga
+  qaytadi. Jurnalga yozilmagan eski chiqimning puliga tegilmaydi.
+* Davr kartochkalari va "Tarkib" — ilovadagi `CashSummary` kabi YALPI:
+  bekor qilingan chiqim alohida kirim ("Bekor qilinganlar qaytdi"), shuning
+  uchun tarkib yig'indisi kartochkalarga va ilovadagi raqamlarga teng.
+  Turkumlar ko'p bo'lsa kichiklari "Boshqalar"ga yig'iladi.
+* Yozish yopiq: obuna to'xtagan (qoidalar ham rad etadi — `NOT_SUSPENDED`),
+  internet yo'q (veb-sahifada yuborilmagan pul yozuvi sahifa bilan
+  yo'qolishi mumkin), egasi aniqlanmagan. Yozuv kutilayotganda sahifani
+  yopishdan oldin brauzer ogohlantiradi; aloqa sekin bo'lsa oyna ochiq
+  turadi — ikki marta yozilmasin. Qoidalar joylanmagan bo'lsa xarajat
+  pulsiz (eski usulda) yoziladi, kirim va pul olish yopiq.
+* Kassadagidan ko'p chiqim rad etilmaydi (ilovadagidek) — oynada
+  ogohlantiriladi, manfiy qoldiq qizil ko'rinadi.
+* Qo'ldagi pul chegarasi — "Ishxonam qoidalari"dagi `handLimitEnabled` /
+  `handLimit` (yoqilgan bo'lsa belgi chiqadi).
+* **Qoidalar bilan moslik sinovi:** `cash.test.ts` kabinet yozuvlarini
+  `firebase/test/cabinet-writes.json` ga yozadi (`UPDATE_FIXTURE=1`);
+  emulyator sinovi (`rules.test.mjs`) aynan shu yozuvlar ega nomidan
+  qabul qilinishini, to'xtatilgan biznesda va xodim nomidan rad
+  etilishini tekshiradi. Baza qoidalari o'zgarmadi.
 
 ## Ilova qonuniyatlari, ombor va bo'lib topshirish (2026-11)
 

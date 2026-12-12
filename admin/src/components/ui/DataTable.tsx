@@ -209,6 +209,7 @@ export function DataTable<T>({
                       <td
                         key={c.key}
                         data-label={c.header}
+                        data-col={c.key}
                         className={cx(c.primary && 'is-primary', c.hideOnMobile && 'is-hidden-mobile')}
                       >
                         <Skeleton width={c.primary ? '70%' : '55%'} />
@@ -231,6 +232,7 @@ export function DataTable<T>({
                       <td
                         key={c.key}
                         data-label={c.header}
+                        data-col={c.key}
                         className={cx(
                           c.primary && 'is-primary',
                           c.hideOnMobile && 'is-hidden-mobile',

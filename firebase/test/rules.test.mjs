@@ -16,6 +16,7 @@
  * "2026-09-23 xavfsizlik auditi" bandlari. 2026-09-23 da ular avvalgi
  * qoidalarda haqiqatan O'TISHI emulatorda tasdiqlangan.
  */
+import { readFileSync } from 'node:fs';
 import { after, before, describe, it } from 'node:test';
 
 import {
@@ -644,6 +645,25 @@ const CASES = [
   ['noma\'lum tugunga yozish',
     (e) => owner(e).ref('tenants/t1/boshqa').set({ a: 1 }), 'rad'],
 ];
+
+// ================= KABINET (cscrm.uz/kabinet, 2026-12-12) =================
+// Ega veb-kabinetdan yozadigan HAQIQIY xaritalar: fayl kabinet kodidan
+// hosil qilinadi (`admin/src/lib/cabinet/cash.test.ts`, kod o'zgarsa
+// `UPDATE_FIXTURE=1 npx vitest run cash`). Ma'lumot SEED bilan bir xil:
+// `t1`, `owner1`, xodim `e1` (Ali). `setup` — qoidalarsiz oldindan yoziladi.
+const CABINET = JSON.parse(readFileSync(new URL('./cabinet-writes.json', import.meta.url), 'utf8'));
+const withSetup = (env, t, setup) =>
+  setup ? env.withSecurityRulesDisabled((c) => c.database().ref(`tenants/${t}`).update(setup)) : Promise.resolve();
+for (const c of CABINET) {
+  CASES.push([`kabinet: ega — ${c.name}`,
+    (e) => withSetup(e, 't1', c.setup).then(() => owner(e).ref('tenants/t1').update(c.updates)), 'ok']);
+  CASES.push([`hujum (kabinet): to'xtatilgan biznesda — ${c.name}`,
+    (e) => withSetup(e, 't3', c.setup).then(() => owner(e, 't3', 'owner3').ref('tenants/t3').update(c.updates)), 'rad']);
+  if (Object.keys(c.updates).some((k) => k.startsWith('cash_'))) {
+    CASES.push([`hujum (kabinet): xodim ega nomidan yozadi — ${c.name}`,
+      (e) => withSetup(e, 't1', c.setup).then(() => staff(e, 'e1').ref('tenants/t1').update(c.updates)), 'rad']);
+  }
+}
 
 describe('baza qoidalari', () => {
   let env;

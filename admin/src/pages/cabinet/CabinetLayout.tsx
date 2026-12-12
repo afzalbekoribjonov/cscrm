@@ -6,12 +6,13 @@ import { Wordmark } from '@/components/Logo';
 import { Alert, Button, ButtonLink, Cluster, Drawer, IconButton } from '@/components/ui';
 import { cx } from '@/components/ui/logic';
 import { CabinetDataRoot } from '@/lib/cabinet/data/provider';
-import { useOnline } from '@/lib/cabinet/data/store';
+import { useOnline, useUnsavedGuard } from '@/lib/cabinet/data/store';
 import { useOwnerAuth } from '@/lib/owner-auth';
 import { useTheme } from '@/lib/theme';
 
 const NAV: { to: string; label: string; short: string; icon: IconName; end?: boolean }[] = [
   { to: '/kabinet', label: 'Biznes boshqaruvi', short: 'Asosiy', icon: 'grid', end: true },
+  { to: '/kabinet/kassa', label: 'Kassa', short: 'Kassa', icon: 'money' },
   { to: '/kabinet/xodimlar', label: 'Xodimlar', short: 'Xodimlar', icon: 'people' },
   { to: '/kabinet/obuna', label: 'Obuna va to\'lov', short: 'Obuna', icon: 'card' },
   { to: '/kabinet/xabarlar', label: 'Xabarlar', short: 'Xabarlar', icon: 'bell' },
@@ -44,6 +45,12 @@ function LiveStatus({ compact = false }: { compact?: boolean }) {
       <span className={compact ? 'ui-sr-only' : undefined}>{text}</span>
     </span>
   );
+}
+
+/** Pul yozuvi serverga yetmaguncha sahifani yopishda ogohlantiradi. */
+function UnsavedGuard() {
+  useUnsavedGuard();
+  return null;
 }
 
 /** Biznes egasi kabinetining karkasi. */
@@ -120,6 +127,7 @@ export function CabinetLayout() {
 
   return (
     <CabinetDataRoot tenantId={profile.tenantId} ownerUid={user?.uid ?? ''}>
+      <UnsavedGuard />
       <div className="ui-shell cab-shell">
         <a className="skip-link" href="#cabinet-main">
           Asosiy qismga o'tish

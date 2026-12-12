@@ -40,6 +40,8 @@ interface Entry {
  */
 export class LiveStore {
   private readonly entries = new Map<string, Entry>();
+  private pending = 0;
+  private readonly pendingListeners = new Set<() => void>();
 
   constructor(
     private readonly source: CabinetSource,
@@ -118,6 +120,38 @@ export class LiveStore {
   onConnection(cb: (online: boolean) => void): () => void {
     return this.source.onConnection(cb);
   }
+
+  /**
+   * Atomar yozuv. Server tasdig'igacha "kutilayotgan" sanaladi — bu
+   * paytda sahifani yopishga urinilsa brauzer ogohlantiradi (pul yozuvi
+   * yo'qolmasin).
+   */
+  async write(updates: Record<string, unknown>): Promise<void> {
+    this.setPending(this.pending + 1);
+    try {
+      await this.source.update(updates);
+    } finally {
+      this.setPending(this.pending - 1);
+    }
+  }
+
+  newKey(path: string): string {
+    return this.source.newKey(path);
+  }
+
+  get pendingWrites(): number {
+    return this.pending;
+  }
+
+  onPending(cb: () => void): () => void {
+    this.pendingListeners.add(cb);
+    return () => this.pendingListeners.delete(cb);
+  }
+
+  private setPending(n: number): void {
+    this.pending = Math.max(0, n);
+    this.pendingListeners.forEach((l) => l());
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -193,4 +227,31 @@ export function useOnline(): boolean | null {
   const [online, setOnline] = useState<boolean | null>(null);
   useEffect(() => store.onConnection(setOnline), [store]);
   return online;
+}
+
+/** Server tasdig'ini kutayotgan yozuvlar soni. */
+export function usePendingWrites(): number {
+  const { store } = useCabinetData();
+  const subscribe = useCallback((cb: () => void) => store.onPending(cb), [store]);
+  const get = useCallback(() => store.pendingWrites, [store]);
+  return useSyncExternalStore(subscribe, get, get);
+}
+
+/**
+ * Yozuv hali serverga yetmagan bo'lsa — sahifani yopish yoki yangilashda
+ * brauzer ogohlantiradi (veb-ilovada yuborilmagan yozuv sahifa bilan
+ * birga yo'qoladi).
+ */
+export function useUnsavedGuard(): void {
+  const pending = usePendingWrites();
+  useEffect(() => {
+    if (pending === 0) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      // Eski brauzerlar uchun.
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [pending]);
 }

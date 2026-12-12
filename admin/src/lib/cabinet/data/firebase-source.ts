@@ -6,9 +6,11 @@ import {
   onValue,
   orderByChild,
   orderByKey,
+  push,
   query,
   ref,
   startAt,
+  update,
   type QueryConstraint,
 } from 'firebase/database';
 
@@ -20,8 +22,9 @@ import type { CabinetSource } from './source';
  * Haqiqiy manba — Realtime Database, egasining o'z tokeni bilan.
  *
  * Ruxsatni bazaning QOIDALARI tekshiradi (ilovadagi kabi): token
- * da'vosida `tenantId` va `role: owner` bo'lmasa, hech narsa o'qilmaydi.
- * So'rovlar ilovadagi bilan AYNAN bir xil indekslardan foydalanadi.
+ * da'vosida `tenantId` va `role: owner` bo'lmasa, hech narsa o'qilmaydi
+ * va yozilmaydi. So'rovlar ilovadagi bilan AYNAN bir xil indekslardan
+ * foydalanadi.
  */
 export function firebaseSource(tenantId: string): CabinetSource {
   const db = getDatabase(firebaseApp());
@@ -44,6 +47,16 @@ export function firebaseSource(tenantId: string): CabinetSource {
     },
     onConnection(cb) {
       return onValue(ref(db, '.info/connected'), (snap) => cb(snap.val() === true));
+    },
+    // Server qiymatlari (`{'.sv': ...}`) SDK'ning `serverTimestamp()` /
+    // `increment()` bilan aynan bir xil shaklda — o'zgarishsiz uzatiladi.
+    update(updates) {
+      return update(ref(db, base), updates);
+    },
+    newKey(path) {
+      const key = push(ref(db, `${base}/${path}`)).key;
+      if (!key) throw new Error('Kalit yaratilmadi');
+      return key;
     },
   };
 }

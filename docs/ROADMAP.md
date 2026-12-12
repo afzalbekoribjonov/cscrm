@@ -212,9 +212,13 @@ qoplangan).
   hisoboti bilan bir xil qoidada
 - ✅ Obuna holati, to'lov rekvizitlari, "Men to'ladim" xabari, to'lovlar tarixi
 - ✅ Xodimlar ro'yxati (oxirgi faollik bilan), CSCRM xabarlari
-- Qoldi: xodimlarni kabinetdan boshqarish (hozir — faqat ilovada, ikki
-  joyda boshqarish zid o'zgarishlarga olib kelmasligi uchun ataylab),
-  buyurtmalar ro'yxati va hisobotni yuklab olish
+- ✅ Biznes boshqaruvi (2026-12-11): jonli dashboard, sof tushum, kalendar,
+  istalgan kun/oraliq/oy hisoboti
+- ✅ Kassa (2026-12-12): qoldiq va xodimlar qo'lidagi pul, pulni qabul
+  qilish, kirim, pul olish, xarajatlar (qo'shish/tahrir/o'chirish), kassa
+  jurnali, kunlik oqim grafigi — ilovadagi kassa bilan bir xil yozuvlar
+- Qoldi: xodimlarni kabinetdan boshqarish, maosh bo'limi, hisobotni
+  yuklab olish (Excel/PDF), buyurtmalar ro'yxati
 
 ## ✅ 6-bosqich — to'lovni rasmiylashtirish (bajarildi)
 

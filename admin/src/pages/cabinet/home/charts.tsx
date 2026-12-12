@@ -50,6 +50,8 @@ export interface RankRow {
   label: ReactNode;
   value: number;
   sub?: ReactNode;
+  /** Shu qator ustunining rangi (berilmasa — umumiy `color`). */
+  color?: string;
 }
 
 /**
@@ -76,7 +78,8 @@ export function RankBars({
             <span className="cab-rank__label">{r.label}</span>
             <span className="cab-rank__value">{format(r.value)}</span>
             <span className="cab-rank__track" aria-hidden="true">
-              <span style={{ width: `${Math.max(1.5, (r.value / max) * 100)}%`, background: color }} />
+              {/* Nol — ustun yo'q; kichik musbat qiymat ham ko'rinsin (1.5%). */}
+              {r.value > 0 && <span style={{ width: `${Math.max(1.5, (r.value / max) * 100)}%`, background: r.color ?? color }} />}
             </span>
             {r.sub && <span className="cab-rank__sub">{r.sub}</span>}
           </>

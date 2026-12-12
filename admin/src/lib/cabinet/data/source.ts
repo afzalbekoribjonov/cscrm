@@ -36,6 +36,24 @@ export interface CabinetSource {
   listen(spec: QuerySpec, onValue: (value: unknown) => void, onError: (error: unknown) => void): () => void;
   /** Ulanish holati (internet uzilsa — ogohlantirish). */
   onConnection(cb: (online: boolean) => void): () => void;
+  /**
+   * Biznes ildiziga nisbatan BITTA atomar yozuv (`update`): hamma yo'l
+   * birga yoziladi yoki hech biri. Qiymatlarda server qiymatlari
+   * (`{'.sv': 'timestamp'}`, `{'.sv': {increment: n}}`) bo'lishi mumkin.
+   * Server tasdiqlaganda bajariladi; qoidalar rad etsa — xato.
+   */
+  update(updates: Record<string, unknown>): Promise<void>;
+  /** Yangi push kalit (tarmoqsiz, vaqt bo'yicha tartiblanadi). */
+  newKey(path: string): string;
+}
+
+/** Yozuv xatosi — egaga tushunarli matn. */
+export function describeWriteError(error: unknown): string {
+  const text = error instanceof Error ? error.message : String(error ?? '');
+  if (/permission|denied|PERMISSION_DENIED/i.test(text)) {
+    return 'Baza bu yozuvni qabul qilmadi. Obuna faolligini tekshiring yoki sahifani yangilab qayta urining.';
+  }
+  return 'Saqlab bo\'lmadi. Internetni tekshirib, qayta urinib ko\'ring.';
 }
 
 /** Bazadan kelgan xatoni egaga tushunarli matnga aylantiradi. */
