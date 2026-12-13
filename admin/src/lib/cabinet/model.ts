@@ -379,6 +379,8 @@ export interface Employee {
   createdAt: number;
   sections: Set<Section>;
   permissions: Set<string>;
+  /** Ko'p xato PIN — kirish shu vaqtgacha yopiq (server yozadi; PIN almashtirilsa ochiladi). */
+  lockedUntil?: number;
 }
 
 export function fullName(e: Pick<Employee, 'firstName' | 'lastName'>): string {
@@ -401,6 +403,7 @@ export function parseEmployee(id: string, v: Raw): Employee {
     createdAt: Math.trunc(num(v.createdAt)),
     sections,
     permissions,
+    ...(num(v.lockedUntil) > 0 ? { lockedUntil: Math.trunc(num(v.lockedUntil)) } : {}),
   };
 }
 

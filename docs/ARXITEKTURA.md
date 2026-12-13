@@ -525,7 +525,7 @@ tokendan olinadi.
 * Ko'rib chiqish: `cabinet-preview.html` — xotiradagi namunaviy baza
   (`data/sample.ts`, `data/memory-source.ts`) ustida, aynan shu so'rovlar
   bilan. Holatlar: `?holat=qoidasiz|bosh|oflayn|bloklangan`.
-* Bazaga kabinet faqat kassa va chiqimlarni yozadi (pastda); qolgani
+* Bazaga kabinet faqat kassa, chiqimlar va xodimlarni yozadi (pastda); qolgani
   O'QISH. Backend orqali yagona yozuv — "Men to'ladim" so'rovi. Egaga
   qaytariladigan to'lov so'rovi va to'lovlarda admin UID yo'q
   (`toOwnerPaymentRequest`).
@@ -568,6 +568,48 @@ oqim grafigi, tarkib, kassa jurnali va chiqimlar.
   emulyator sinovi (`rules.test.mjs`) aynan shu yozuvlar ega nomidan
   qabul qilinishini, to'xtatilgan biznesda va xodim nomidan rad
   etilishini tekshiradi. Baza qoidalari o'zgarmadi.
+
+### Xodimlar (2026-12-13)
+
+`/kabinet/xodimlar` — jamoa: jonli ko'rsatkichlar (faol xodimlar, davrda
+kim ishladi, xodimlar qo'lidagi pul, ishbayi — bosh sahifadagi raqam bilan
+bir xil), "Kim qancha ishladi" (eng ko'p 8 kishi), bo'limlar qamrovi (qaysi
+bo'limni hech kim ochmaydi), jamoa jadvali (holat filtri; qidiruv — ism,
+telefon, lavozim, apostrofsiz; 10 qatordan sahifalab; filtr va qidiruv
+URL'da). `/kabinet/xodimlar/:id` — xodim kartasi: kunlik ish grafigi (ish
+turlari bo'yicha), ish va ishbayi tafsiloti (yig'indisi ishbayi raqamiga
+teng), qo'lidagi pul va oxirgi harakatlar (shu yerdan kassaga qabul
+qilish), maosh turi, vakolatlar.
+
+* **Yaratish, PIN va o'chirish — backend orqali** (PIN bcrypt bilan
+  hash'lanadi, telefon indeksi mijozga berk tugunda): `POST /employees`
+  (3 qadam: ma'lumotlar → vakolatlar → maosh, ilovadagi bilan bir xil;
+  maosh ixtiyoriy), `POST /employees/:id/pin` (kirish qulfini ham
+  ochadi), `DELETE /employees/:id` (sessiyalar bekor qilinadi; ish
+  tarixi, kassa jurnali va qo'ldagi pul qoladi). PIN faqat natija oynasida
+  bir marta ko'rinadi — oyna tasodifiy bosish bilan yopilmaydi.
+* **Ism, bloklash, vakolat va maosh turi — to'g'ridan-to'g'ri bazaga**,
+  ilovadagi `EmployeeService` / `PayrollService` bilan aynan bir xil
+  yozuvlar (`lib/cabinet/staff.ts`): vakolatlar BITTA `update()` da va
+  faqat ma'lum kalitlar (yangi versiyadagi noma'lum vakolat o'chib
+  ketmaydi); maosh turi `payroll_staff/{e}` ni butunlay almashtiradi.
+  Oyna ochiq turganda xodim boshqa joyda o'chirilsa — saqlash rad etiladi
+  (faqat `active` dan iborat "arvoh" yozuv paydo bo'lmaydi).
+* Vakolat, bo'lim va tayyor to'plamlar ro'yxati Dart manbalari
+  (`staff_permission.dart`, `work_section.dart`, `access_preset.dart`)
+  bilan sinovda solishtiriladi — ilovada yangi vakolat qo'shilsa, sinov
+  yiqiladi.
+* Ishbayi bosh sahifadagi `salaryCost.piece` bilan aynan bir xil
+  hisoblanadi (sinov bilan): faqat faol va maosh turi belgilangan
+  xodimlar; qayta yuvish jarimasi qat'iy oylikdagilardan ham ayiriladi.
+* Holatlar: "Eski PIN" (8 xonadan qisqa — `GET /employees/pin-status`),
+  "Kirish yopiq" (ko'p xato PIN — `lockedUntil`), "Vakolat yo'q",
+  "Bloklangan". Oxirgi faollik — `GET /cabinet/employees` (Firebase Auth).
+* Yozish yopiq: obuna to'xtagan, internet yo'q, egasi aniqlanmagan (Kassa
+  bilan bir xil). Qoidalar sinovi: 8 ta yangi yozuv `cabinet-writes.json`
+  da — ega nomidan o'tadi; to'xtatilgan biznesda va xodim nomidan (o'ziga
+  vakolat yoki maosh yozishga urinish) rad etiladi. Baza qoidalari
+  o'zgarmadi.
 
 ## Ilova qonuniyatlari, ombor va bo'lib topshirish (2026-11)
 

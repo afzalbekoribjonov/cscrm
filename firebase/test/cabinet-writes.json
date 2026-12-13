@@ -380,5 +380,131 @@
       "expenses/x1/note": "",
       "expenses/x1/cash": null
     }
+  },
+  {
+    "name": "xodim ismini o'zgartirish",
+    "updates": {
+      "employees/e1/firstName": "Ali Valiyev",
+      "employees/e1/lastName": null
+    }
+  },
+  {
+    "name": "xodimni bloklash",
+    "updates": {
+      "employees/e1/active": false
+    }
+  },
+  {
+    "name": "xodimni qayta faollashtirish",
+    "setup": {
+      "employees/e1/active": false
+    },
+    "updates": {
+      "employees/e1/active": true
+    }
+  },
+  {
+    "name": "xodim vakolatlarini almashtirish (bo'lim va qo'shimcha vakolat birga)",
+    "updates": {
+      "employees/e1/sections/yangi": null,
+      "employees/e1/sections/yuvish": true,
+      "employees/e1/sections/qadoqlash": true,
+      "employees/e1/sections/yetgazma": null,
+      "employees/e1/sections/ombor": null,
+      "employees/e1/permissions/discount": null,
+      "employees/e1/permissions/measure": null,
+      "employees/e1/permissions/reports": null,
+      "employees/e1/permissions/delete_order": null,
+      "employees/e1/permissions/edit_order": null,
+      "employees/e1/permissions/rewash": true,
+      "employees/e1/permissions/view_phone": null,
+      "employees/e1/permissions/comment": null,
+      "employees/e1/permissions/assign_courier": null,
+      "employees/e1/permissions/expenses": null,
+      "employees/e1/permissions/hand_expense": null,
+      "employees/e1/permissions/debtors": null,
+      "employees/e1/permissions/kassa": true,
+      "employees/e1/permissions/customers": null,
+      "employees/e1/permissions/manage_items": null
+    }
+  },
+  {
+    "name": "xodimdan hamma vakolatni olish",
+    "updates": {
+      "employees/e1/sections/yangi": null,
+      "employees/e1/sections/yuvish": null,
+      "employees/e1/sections/qadoqlash": null,
+      "employees/e1/sections/yetgazma": null,
+      "employees/e1/sections/ombor": null,
+      "employees/e1/permissions/discount": null,
+      "employees/e1/permissions/measure": null,
+      "employees/e1/permissions/reports": null,
+      "employees/e1/permissions/delete_order": null,
+      "employees/e1/permissions/edit_order": null,
+      "employees/e1/permissions/rewash": null,
+      "employees/e1/permissions/view_phone": null,
+      "employees/e1/permissions/comment": null,
+      "employees/e1/permissions/assign_courier": null,
+      "employees/e1/permissions/expenses": null,
+      "employees/e1/permissions/hand_expense": null,
+      "employees/e1/permissions/debtors": null,
+      "employees/e1/permissions/kassa": null,
+      "employees/e1/permissions/customers": null,
+      "employees/e1/permissions/manage_items": null
+    }
+  },
+  {
+    "name": "maosh turini belgilash (qat'iy + ishbayi)",
+    "updates": {
+      "payroll_staff/e1": {
+        "type": "mixed",
+        "monthly": 2500000,
+        "pieces": {
+          "wash": true,
+          "pack": true,
+          "courier": false,
+          "dispatch": false
+        },
+        "updatedAt": {
+          ".sv": "timestamp"
+        }
+      }
+    }
+  },
+  {
+    "name": "maosh turini ishbayiga o'tkazish",
+    "updates": {
+      "payroll_staff/e1": {
+        "type": "piece",
+        "monthly": 0,
+        "pieces": {
+          "wash": false,
+          "pack": false,
+          "courier": true,
+          "dispatch": false
+        },
+        "updatedAt": {
+          ".sv": "timestamp"
+        }
+      }
+    }
+  },
+  {
+    "name": "maosh turini qat'iy oylikka o'tkazish",
+    "updates": {
+      "payroll_staff/e1": {
+        "type": "fixed",
+        "monthly": 3200000,
+        "pieces": {
+          "wash": false,
+          "pack": false,
+          "courier": false,
+          "dispatch": false
+        },
+        "updatedAt": {
+          ".sv": "timestamp"
+        }
+      }
+    }
   }
 ]

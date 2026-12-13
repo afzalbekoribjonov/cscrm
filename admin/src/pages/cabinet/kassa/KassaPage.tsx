@@ -346,7 +346,7 @@ function PairBar({ naqd, karta }: { naqd: number; karta: number }) {
   );
 }
 
-function HandBadges({ row, limit }: { row: HandRow; limit: number | null }) {
+export function HandBadges({ row, limit }: { row: HandRow; limit: number | null }) {
   return (
     <>
       {row.overLimit && limit !== null && <Badge tone="danger">Chegaradan oshdi</Badge>}
@@ -586,7 +586,7 @@ function MoveAmount({ m }: { m: CashMove }) {
   );
 }
 
-function moveColumns(period: Period, now: number, withEmployee = true): Column<CashMove>[] {
+export function moveColumns(period: Period, now: number, withEmployee = true): Column<CashMove>[] {
   return [
     { key: 'at', header: 'Vaqt', sortValue: (m) => m.at, cell: (m) => when(m.at, period, now) },
     {

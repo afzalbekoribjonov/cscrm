@@ -217,8 +217,12 @@ qoplangan).
 - ✅ Kassa (2026-12-12): qoldiq va xodimlar qo'lidagi pul, pulni qabul
   qilish, kirim, pul olish, xarajatlar (qo'shish/tahrir/o'chirish), kassa
   jurnali, kunlik oqim grafigi — ilovadagi kassa bilan bir xil yozuvlar
-- Qoldi: xodimlarni kabinetdan boshqarish, maosh bo'limi, hisobotni
-  yuklab olish (Excel/PDF), buyurtmalar ro'yxati
+- ✅ Xodimlar (2026-12-13): qo'shish (3 qadam), ism, vakolatlar, PIN-kod,
+  maosh turi, bloklash va o'chirish; jamoa ko'rsatkichlari, kim qancha
+  ishladi, bo'limlar qamrovi, xodim kartasi (kunlik ish grafigi, ishbayi
+  tafsiloti, qo'lidagi pul)
+- Qoldi: maosh bo'limi, hisobotni yuklab olish (Excel/PDF), buyurtmalar
+  ro'yxati
 
 ## ✅ 6-bosqich — to'lovni rasmiylashtirish (bajarildi)
 

@@ -55,14 +55,14 @@ const PRODUCTS: {
 const PRODUCT_WEIGHTS = [0.42, 0.14, 0.12, 0.12, 0.1, 0.1];
 
 const STAFF = [
-  { id: 'e1', firstName: 'Akmal', lastName: '', sections: ['yuvish'], active: true, pay: { type: 'piece', pieces: ['wash'] } },
-  { id: 'e2', firstName: 'Bekzod', lastName: '', sections: ['yuvish'], active: true, pay: { type: 'mixed', monthly: 2_000_000, pieces: ['wash'] } },
-  { id: 'e3', firstName: 'Dilshod', lastName: '', sections: ['qadoqlash'], active: true, pay: { type: 'piece', pieces: ['pack'] } },
-  { id: 'e4', firstName: 'Sardor', lastName: '', sections: ['yetgazma'], active: true, pay: { type: 'piece', pieces: ['courier'] } },
-  { id: 'e5', firstName: 'Jasur', lastName: '', sections: ['yetgazma'], active: true, pay: { type: 'mixed', monthly: 1_500_000, pieces: ['courier'] } },
-  { id: 'e6', firstName: 'Madina', lastName: '', sections: ['yangi'], active: true, pay: { type: 'fixed', monthly: 3_000_000, pieces: [] } },
-  { id: 'e7', firstName: 'Otabek', lastName: 'Karimov', sections: ['yuvish', 'qadoqlash'], active: false, pay: { type: 'piece', pieces: ['wash', 'pack'] } },
-  { id: 'e8', firstName: 'Nodira', lastName: '', sections: ['ombor'], active: true, pay: { type: 'fixed', monthly: 2_500_000, pieces: [] } },
+  { id: 'e1', firstName: 'Akmal', lastName: '', sections: ['yuvish'], permissions: ['measure', 'comment'], active: true, pay: { type: 'piece', pieces: ['wash'] } },
+  { id: 'e2', firstName: 'Bekzod', lastName: '', sections: ['yuvish'], permissions: ['measure', 'comment', 'rewash'], active: true, pay: { type: 'mixed', monthly: 2_000_000, pieces: ['wash'] } },
+  { id: 'e3', firstName: 'Dilshod', lastName: '', sections: ['qadoqlash'], permissions: ['rewash', 'comment'], active: true, pay: { type: 'piece', pieces: ['pack'] } },
+  { id: 'e4', firstName: 'Sardor', lastName: '', sections: ['yetgazma', 'ombor'], permissions: ['view_phone', 'hand_expense', 'comment'], active: true, pay: { type: 'piece', pieces: ['courier'] } },
+  { id: 'e5', firstName: 'Jasur', lastName: '', sections: ['yetgazma'], permissions: ['view_phone', 'hand_expense', 'comment', 'debtors'], active: true, pay: { type: 'mixed', monthly: 1_500_000, pieces: ['courier'] } },
+  { id: 'e6', firstName: 'Madina', lastName: '', sections: ['yangi'], permissions: ['view_phone', 'edit_order', 'assign_courier', 'comment', 'customers'], active: true, pay: { type: 'fixed', monthly: 3_000_000, pieces: [] } },
+  { id: 'e7', firstName: 'Otabek', lastName: 'Karimov', sections: ['yuvish', 'qadoqlash'], permissions: ['measure', 'comment'], active: false, pay: { type: 'piece', pieces: ['wash', 'pack'] } },
+  { id: 'e8', firstName: 'Nodira', lastName: '', sections: ['ombor'], permissions: ['kassa', 'debtors', 'expenses'], active: true, pay: { type: 'fixed', monthly: 2_500_000, pieces: [] } },
 ] as const;
 
 const NAMES = [
@@ -407,6 +407,7 @@ export function sampleTree(now: number, seed = 11): Raw {
       active: s.active,
       createdAt: FIRST_DAY - 40 * DAY,
       sections: Object.fromEntries(s.sections.map((x) => [x, true])),
+      ...(s.permissions.length > 0 ? { permissions: Object.fromEntries(s.permissions.map((x) => [x, true])) } : {}),
     };
     payroll_staff[s.id] = {
       type: s.pay.type,

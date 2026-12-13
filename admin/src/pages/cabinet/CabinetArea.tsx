@@ -8,13 +8,14 @@ import { useNoIndex } from '@/lib/seo';
 import '@/styles/ui.css';
 import '@/styles/cabinet.css';
 
-import { CabinetEmployees } from './CabinetEmployees';
 import { CabinetLayout } from './CabinetLayout';
 import { CabinetLogin } from './CabinetLogin';
 import { CabinetMessages } from './CabinetMessages';
 import { CabinetSubscription } from './CabinetSubscription';
 import { CabinetHome } from './home/CabinetHome';
 import { KassaPage } from './kassa/KassaPage';
+import { EmployeePage } from './staff/EmployeePage';
+import { StaffPage } from './staff/StaffPage';
 
 function RequireOwner() {
   const { profile, ready } = useOwnerAuth();
@@ -32,7 +33,8 @@ export function cabinetRoutes() {
         <Route index element={<CabinetHome />} />
         <Route path="kassa" element={<KassaPage />} />
         <Route path="obuna" element={<CabinetSubscription />} />
-        <Route path="xodimlar" element={<CabinetEmployees />} />
+        <Route path="xodimlar" element={<StaffPage />} />
+        <Route path="xodimlar/:id" element={<EmployeePage />} />
         <Route path="xabarlar" element={<CabinetMessages />} />
         <Route path="*" element={<Navigate to="/kabinet" replace />} />
       </Route>

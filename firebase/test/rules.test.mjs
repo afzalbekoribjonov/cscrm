@@ -659,7 +659,8 @@ for (const c of CABINET) {
     (e) => withSetup(e, 't1', c.setup).then(() => owner(e).ref('tenants/t1').update(c.updates)), 'ok']);
   CASES.push([`hujum (kabinet): to'xtatilgan biznesda — ${c.name}`,
     (e) => withSetup(e, 't3', c.setup).then(() => owner(e, 't3', 'owner3').ref('tenants/t3').update(c.updates)), 'rad']);
-  if (Object.keys(c.updates).some((k) => k.startsWith('cash_'))) {
+  // Pul va xodim yozuvlari (o'ziga vakolat yoki maosh yozish) — faqat ega.
+  if (Object.keys(c.updates).some((k) => /^(cash_|employees\/|payroll_staff\/)/.test(k))) {
     CASES.push([`hujum (kabinet): xodim ega nomidan yozadi — ${c.name}`,
       (e) => withSetup(e, 't1', c.setup).then(() => staff(e, 'e1').ref('tenants/t1').update(c.updates)), 'rad']);
   }

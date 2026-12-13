@@ -26,6 +26,7 @@ import {
 } from './cash';
 import { memorySource } from './data/memory-source';
 import { type Expense, parseExpense } from './model';
+import { accessUpdate, activeUpdate, nameUpdate, payUpdate } from './staff';
 
 const OWNER: Actor = { id: 'owner1', name: 'Boshqaruvchi' };
 
@@ -445,6 +446,22 @@ function fixtureCases(): FixtureCase[] {
         ...expenseEditUpdate({ before: expense('x1', { amount: 5000, spentAt: 1 }), expense: { title: 'Eski', amount: 6000, spentAt: 1, note: '' }, cashEnabled: true, actor: OWNER, newKey: keys('kab_j') }),
       },
     },
+    // Xodimlar (2026-12-13): yaratish, PIN va o'chirish — backend orqali;
+    // kabinet to'g'ridan-to'g'ri faqat shularni yozadi.
+    { name: 'xodim ismini o\'zgartirish', updates: nameUpdate('e1', '  Ali Valiyev ') },
+    { name: 'xodimni bloklash', updates: activeUpdate('e1', false) },
+    { name: 'xodimni qayta faollashtirish', setup: { 'employees/e1/active': false }, updates: activeUpdate('e1', true) },
+    {
+      name: 'xodim vakolatlarini almashtirish (bo\'lim va qo\'shimcha vakolat birga)',
+      updates: accessUpdate('e1', new Set(['yuvish', 'qadoqlash'] as const), new Set(['kassa', 'rewash'] as const)),
+    },
+    { name: 'xodimdan hamma vakolatni olish', updates: accessUpdate('e1', new Set(), new Set()) },
+    {
+      name: 'maosh turini belgilash (qat\'iy + ishbayi)',
+      updates: payUpdate('e1', { type: 'mixed', monthly: 2500000, pieces: new Set(['wash', 'pack'] as const) }),
+    },
+    { name: 'maosh turini ishbayiga o\'tkazish', updates: payUpdate('e1', { type: 'piece', monthly: 0, pieces: new Set(['courier'] as const) }) },
+    { name: 'maosh turini qat\'iy oylikka o\'tkazish', updates: payUpdate('e1', { type: 'fixed', monthly: 3200000, pieces: new Set() }) },
   ];
 }
 

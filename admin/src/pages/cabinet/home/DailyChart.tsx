@@ -29,8 +29,10 @@ export function niceScale(min: number, max: number, target = 4): { lo: number; h
   const mag = 10 ** Math.floor(Math.log10(rough));
   const r = rough / mag;
   const step = (r <= 1 ? 1 : r <= 2 ? 2 : r <= 2.5 ? 2.5 : r <= 5 ? 5 : 10) * mag;
-  const lo = Math.floor(lo0 / step - 1e-9) * step;
-  const hi = Math.ceil(hi0 / step - 1e-9) * step;
+  // +1e-9: aniq karrali qiymat (0, −500) bir qadam pastga tushib ketmasin.
+  // "+ 0": −0 → 0 (yorliqda "−0" chiqmasin).
+  const lo = Math.floor(lo0 / step + 1e-9) * step + 0;
+  const hi = Math.ceil(hi0 / step - 1e-9) * step + 0;
   const ticks: number[] = [];
   for (let v = lo; v <= hi + step / 2; v += step) ticks.push(Number(v.toPrecision(12)));
   return { lo, hi, ticks };
