@@ -29,23 +29,37 @@ interface Entry {
   timer: ReturnType<typeof setTimeout> | null;
 }
 
+/** Ishlatilmay qolgan so'rov shuncha vaqt ochiq turadi (5 daqiqa). */
+export const LINGER_MS = 5 * 60_000;
+/** Bir vaqtda ochiq turadigan ishlatilmagan so'rovlar chegarasi. */
+export const MAX_IDLE = 24;
+
 /**
  * Jonli so'rovlar ombori.
  *
  *  * Bir xil so'rov (masalan "bugungi topshirilganlar") bir nechta blokda
  *    kerak bo'lsa ham bazaga BITTA tinglovchi qo'yiladi.
- *  * Sahifa davri o'zgartirilganda eski tinglovchi darhol yopilmaydi —
- *    [graceMs] davomida kutadi: ega orqaga qaytsa, ma'lumot qayta
- *    yuklanmaydi (Firebase trafigi tejaladi).
+ *  * Sahifadan chiqilganda yoki davr o'zgartirilganda tinglovchi darhol
+ *    yopilmaydi — [graceMs] (5 daqiqa) ochiq turadi. Firebase tinglovchi
+ *    ochiq turganda faqat O'ZGARISHni yuboradi, qayta ochilganda esa
+ *    hammasini qaytadan yuklaydi. Ya'ni ega Bosh sahifa → Hisobotlar →
+ *    Kassa → Bosh sahifa bo'ylab yursa, bir davr ma'lumoti BIR MARTA
+ *    yuklanadi (Firebase trafigi va limiti tejaladi).
+ *  * Ishlatilmay turgan so'rovlar [maxIdle] tadan oshsa, eng eskisi darhol
+ *    yopiladi — kalendarda kunma-kun yurilganda ham ochiq tinglovchilar
+ *    soni cheklangan qoladi.
  */
 export class LiveStore {
   private readonly entries = new Map<string, Entry>();
+  /** Tinglovchisiz, yopilishni kutayotganlar — eng eskisi birinchi. */
+  private readonly idle = new Set<Entry>();
   private pending = 0;
   private readonly pendingListeners = new Set<() => void>();
 
   constructor(
     private readonly source: CabinetSource,
-    private readonly graceMs = 60_000,
+    private readonly graceMs = LINGER_MS,
+    private readonly maxIdle = MAX_IDLE,
   ) {}
 
   private entry(spec: QuerySpec): Entry {
@@ -83,18 +97,38 @@ export class LiveStore {
       clearTimeout(e.timer);
       e.timer = null;
     }
+    this.idle.delete(e);
     if (!e.stop) this.start(e);
     return () => {
       e.listeners.delete(listener);
       if (e.listeners.size > 0 || e.timer) return;
-      e.timer = setTimeout(() => {
-        e.timer = null;
-        if (e.listeners.size > 0) return;
-        e.stop?.();
-        e.stop = null;
-        this.entries.delete(specKey(e.spec));
-      }, this.graceMs);
+      e.timer = setTimeout(() => this.close(e), this.graceMs);
+      this.idle.add(e);
+      // Chegara: eng eski ishlatilmaganini darhol yopamiz.
+      while (this.idle.size > this.maxIdle) {
+        const oldest = this.idle.values().next().value as Entry;
+        this.close(oldest);
+      }
     };
+  }
+
+  private close(e: Entry): void {
+    if (e.timer) clearTimeout(e.timer);
+    e.timer = null;
+    this.idle.delete(e);
+    if (e.listeners.size > 0) return;
+    e.stop?.();
+    e.stop = null;
+    // Shu kalitda boshqa (yangi) yozuv turgan bo'lsa — unga tegilmaydi.
+    const key = specKey(e.spec);
+    if (this.entries.get(key) === e) this.entries.delete(key);
+  }
+
+  /** Ochiq (bazaga ulangan) so'rovlar soni — sinov va kuzatuv uchun. */
+  get openCount(): number {
+    let n = 0;
+    for (const e of this.entries.values()) if (e.stop) n++;
+    return n;
   }
 
   /** Xatoli so'rovlarni qayta boshlaydi (masalan, ruxsat tiklangach). */
@@ -115,6 +149,7 @@ export class LiveStore {
       e.stop?.();
     }
     this.entries.clear();
+    this.idle.clear();
   }
 
   onConnection(cb: (online: boolean) => void): () => void {

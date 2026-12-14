@@ -88,6 +88,21 @@ export interface Dashboard {
   denied: boolean;
 }
 
+/**
+ * Bosh sahifadan boshqa sahifalar (Hisobotlar) uchun — keraksiz so'rovlar
+ * bazaga umuman yuborilmaydi (Firebase trafigi tejaladi).
+ */
+export interface DashboardOptions {
+  /**
+   * Taqqoslash oynasi — oldingi davr (o'sish/kamayish foizlari va bitta
+   * kun tanlanganda 14 kunlik grafik uchun). Oyda bu yana bir oylik
+   * buyurtmalar degani. Hisobotga kerak emas.
+   */
+  compare?: boolean;
+  /** Hozir ishdagi buyurtmalar (500 tagacha) — "Ish holati" bloki uchun. */
+  active?: boolean;
+}
+
 const orderId = (o: Order) => o.id;
 const keyOf = (x: { key: string }) => x.key;
 const idOf = (x: { id: string }) => x.id;
@@ -112,9 +127,11 @@ const failed = <T,>(error: string): Block<T> => ({ data: null, loading: false, e
  * raqamlar qo'shimcha oynani kutmaydi — o'sish/kamayish keyinroq
  * qo'shiladi.
  */
-export function useDashboard(period: Period, now: number): Dashboard {
+export function useDashboard(period: Period, now: number, options: DashboardOptions = {}): Dashboard {
   const { ownerUid } = useCabinetData();
-  const extra = useMemo(() => extraWindow(period, now), [period, now]);
+  const withCompare = options.compare !== false;
+  const withActive = options.active !== false;
+  const extra = useMemo(() => (withCompare ? extraWindow(period, now) : null), [period, now, withCompare]);
   const compare = useMemo(() => comparisonPeriod(period, now), [period, now]);
   const live = periodReachesNow(period, now);
 
@@ -128,7 +145,7 @@ export function useDashboard(period: Period, now: number): Dashboard {
   const workExtra = useWorkDaysIn(extra);
   const created = useOrdersIn('createdAt', period);
   const picked = useOrdersIn('pickedUpAt', period);
-  const active = useActiveOrders(live);
+  const active = useActiveOrders(live && withActive);
   const debtors = useDebtors();
   const employees = useEmployees();
   const products = useProducts();
@@ -170,8 +187,8 @@ export function useDashboard(period: Period, now: number): Dashboard {
       return { ...pending<FinanceSummary>(), compareReady: false };
     }
     const ex = combine(deliveredExtra, historyExtra, expensesExtra, workExtra);
-    return { data: financeSummary(financeInput), loading: false, error: null, compareReady: !ex.loading && !ex.error };
-  }, [financeInput, ...sig(deliveredMain, historyMain, expensesMain, employees, staff, workMain, deliveredExtra, historyExtra, expensesExtra, workExtra)]);
+    return { data: financeSummary(financeInput), loading: false, error: null, compareReady: withCompare && !ex.loading && !ex.error };
+  }, [financeInput, withCompare, ...sig(deliveredMain, historyMain, expensesMain, employees, staff, workMain, deliveredExtra, historyExtra, expensesExtra, workExtra)]);
 
   const trend = useMemo((): Block<TrendPoint[]> => {
     // Bitta kun tanlanganda grafik 14 kunni ko'rsatadi — qo'shimcha oyna shart.
@@ -214,9 +231,9 @@ export function useDashboard(period: Period, now: number): Dashboard {
       data: reportKpis(merged, period.from, periodEnd(period)),
       loading: false,
       error: null,
-      previous: deliveredExtra.loading || deliveredExtra.error ? null : reportKpis(delivered.all, compare.from, periodEnd(compare)),
+      previous: !withCompare || deliveredExtra.loading || deliveredExtra.error ? null : reportKpis(delivered.all, compare.from, periodEnd(compare)),
     };
-  }, [delivered.all, period, compare, ...sig(deliveredMain, created, deliveredExtra)]);
+  }, [delivered.all, period, compare, withCompare, ...sig(deliveredMain, created, deliveredExtra)]);
 
   const sales = useMemo((): Block<SalesSummary> => {
     const s = combine(created, picked, products);
@@ -238,7 +255,7 @@ export function useDashboard(period: Period, now: number): Dashboard {
         period,
         now,
         workDays: work,
-        active: live ? (active.data ?? []) : null,
+        active: live && withActive ? (active.data ?? []) : null,
         activeLimit: ACTIVE_LIMIT,
         delivered: delivered.current,
         policies: policies.data ?? DEFAULT_POLICIES,
@@ -247,7 +264,7 @@ export function useDashboard(period: Period, now: number): Dashboard {
       error: null,
       workUnavailable,
     };
-  }, [period, now, work, live, delivered.current, workUnavailable, ...sig(deliveredMain, active, policies, workMain)]);
+  }, [period, now, work, live, withActive, delivered.current, workUnavailable, ...sig(deliveredMain, active, policies, workMain)]);
 
   const team = useMemo((): Dashboard['team'] => {
     const s = combine(deliveredMain, employees, workMain, picked, created);

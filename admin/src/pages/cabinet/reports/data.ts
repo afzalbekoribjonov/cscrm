@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react';
 
 import { useMovesIn } from '@/lib/cabinet/data/queries';
 import { useCabinetData } from '@/lib/cabinet/data/store';
-import { type Dashboard, useDashboard } from '@/lib/cabinet/data/useDashboard';
+import { type Dashboard, type DashboardOptions, useDashboard } from '@/lib/cabinet/data/useDashboard';
 import {
   assembleReport,
   buildSection,
@@ -56,6 +56,8 @@ function partsState(primary: Part[], optional: Part[]): 'ready' | 'loading' | { 
   return 'ready';
 }
 
+const REPORT_DASHBOARD: DashboardOptions = { compare: false, active: false };
+
 export interface ReportData {
   d: Dashboard;
   input: ReportInput;
@@ -76,7 +78,9 @@ export interface ReportData {
  */
 export function useReportData(period: Period, now: number, business: string): ReportData {
   const { ownerUid } = useCabinetData();
-  const d = useDashboard(period, now);
+  // Hisobotga taqqoslash oynasi va hozirgi ish ro'yxati kerak emas —
+  // ular bazadan umuman so'ralmaydi (oyda bu yuklanishni ~2 baravar kamaytiradi).
+  const d = useDashboard(period, now, REPORT_DASHBOARD);
   const moves = useMovesIn(period);
   const payrollMonth = payrollMonthOf(period);
   const payroll = usePayrollMonth(payrollMonth);
