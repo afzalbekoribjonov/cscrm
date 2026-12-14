@@ -131,7 +131,7 @@ export const usePolicies = () => slot(useLive(SPEC.policies, parsePolicies));
 export const useCategories = () => slot(useLive(SPEC.categories, parseCategories));
 export const useStaff = () => slot(useLive(SPEC.staff, parseStaff));
 export const useCash = () => slot(useLive(SPEC.cash, parseCashBalance));
-export const useDebtors = () => slot(useLive(SPEC.debtors, parseOrders));
+export const useDebtors = (enabled = true) => slot(useLive(enabled ? SPEC.debtors : null, parseOrders));
 export function useActiveOrders(enabled = true) {
   return slot(useLive(enabled ? SPEC.active : null, parseOrders));
 }
@@ -156,6 +156,38 @@ export function useWorkDaysIn(p: Period | null) {
 /** Davrdagi kassa harakatlari — `at` indeksi bilan (ilovadagi `streamMoves`). */
 export function useMovesIn(p: Period | null) {
   return slot(useLive(p ? byChild('cash_moves', 'at', p.from, periodEnd(p)) : null, parseMoves));
+}
+
+/* ------------------------------------------------------------------ */
+/* Buyurtmalar ro'yxati — faqat kerakli yozuvlar                        */
+/* ------------------------------------------------------------------ */
+
+/** Mijozning buyurtmalari — ilovadagi `ordersOfCustomer` chegarasi bilan. */
+export const CUSTOMER_ORDERS_LIMIT = 50;
+
+const parseOne = (id: number) => (raw: unknown): Order | null =>
+  raw && typeof raw === 'object' ? parseOrder(String(id), raw as Record<string, unknown>) : null;
+
+/** Bitta buyurtma raqami bo'yicha — bazadan faqat SHU yozuv o'qiladi. */
+export function useOrder(id: number | null) {
+  // `parse` id'ga bog'liq — kalit (yo'l) o'zgarganda yangisi olinadi.
+  const parse = useMemo(() => parseOne(id ?? 0), [id]);
+  return slot(useLive(id && id > 0 ? { path: `orders/${id}` } : null, parse));
+}
+
+/** To'liq telefon bo'yicha (`customerPhone` indeksi) — faqat shu mijozning buyurtmalari. */
+export function useOrdersByPhone(phone: string | null) {
+  return slot(
+    useLive(
+      phone ? { path: 'orders', orderByChild: 'customerPhone', equalTo: phone, limitToLast: CUSTOMER_ORDERS_LIMIT } : null,
+      parseOrders,
+    ),
+  );
+}
+
+/** Bitta buyurtmaning tarixi — faqat karta ochilganda (`orderId` indeksi). */
+export function useOrderHistory(id: number | null) {
+  return slot(useLive(id && id > 0 ? { path: 'order_history', orderByChild: 'orderId', equalTo: id } : null, parseHistoryList));
 }
 
 /** Bir xodim bilan bog'liq oxirgi harakatlar (ilovadagi `streamEmployeeMoves`). */

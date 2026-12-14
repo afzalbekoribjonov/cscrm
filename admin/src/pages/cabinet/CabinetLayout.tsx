@@ -16,12 +16,13 @@ import { useTheme } from '@/lib/theme';
  */
 const NAV: { to: string; label: string; short: string; icon: IconName; end?: boolean; tab?: false }[] = [
   { to: '/kabinet', label: 'Biznes boshqaruvi', short: 'Asosiy', icon: 'grid', end: true },
+  { to: '/kabinet/buyurtmalar', label: 'Buyurtmalar', short: 'Buyurtma', icon: 'orders' },
   { to: '/kabinet/kassa', label: 'Kassa', short: 'Kassa', icon: 'money' },
   { to: '/kabinet/xodimlar', label: 'Xodimlar', short: 'Xodimlar', icon: 'people' },
   { to: '/kabinet/maosh', label: 'Maosh', short: 'Maosh', icon: 'wallet' },
   { to: '/kabinet/hisobotlar', label: 'Hisobotlar', short: 'Hisobot', icon: 'doc' },
   { to: '/kabinet/obuna', label: 'Obuna va to\'lov', short: 'Obuna', icon: 'card', tab: false },
-  { to: '/kabinet/xabarlar', label: 'Xabarlar', short: 'Xabarlar', icon: 'bell' },
+  { to: '/kabinet/xabarlar', label: 'Xabarlar', short: 'Xabarlar', icon: 'bell', tab: false },
 ];
 
 function ThemeButton() {

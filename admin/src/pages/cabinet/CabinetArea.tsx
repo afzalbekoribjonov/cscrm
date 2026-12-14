@@ -22,6 +22,8 @@ import { StaffPage } from './staff/StaffPage';
 
 // Hisobotlar (Excel yozuvchisi, hujjat) — faqat shu sahifa ochilganda yuklanadi.
 const ReportsPage = lazy(() => import('./reports/ReportsPage').then((m) => ({ default: m.ReportsPage })));
+// Buyurtmalar ro'yxati — o'z sahifasi ochilganda.
+const OrdersPage = lazy(() => import('./orders/OrdersPage').then((m) => ({ default: m.OrdersPage })));
 
 function RequireOwner() {
   const { profile, ready } = useOwnerAuth();
@@ -37,6 +39,14 @@ export function cabinetRoutes() {
       <Route path="kirish" element={<CabinetLogin />} />
       <Route element={<RequireOwner />}>
         <Route index element={<CabinetHome />} />
+        <Route
+          path="buyurtmalar"
+          element={
+            <Suspense fallback={<RouteLoading label="Buyurtmalar yuklanmoqda…" />}>
+              <OrdersPage />
+            </Suspense>
+          }
+        />
         <Route path="kassa" element={<KassaPage />} />
         <Route path="obuna" element={<CabinetSubscription />} />
         <Route path="xodimlar" element={<StaffPage />} />

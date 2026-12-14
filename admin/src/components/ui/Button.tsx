@@ -147,6 +147,29 @@ export function ButtonLink({
 }
 
 /**
+ * Oddiy havola tugma ko'rinishida — `tel:` yoki `mailto:` kabi (yangi
+ * oyna ochilmaydi: telefonda to'g'ridan-to'g'ri qo'ng'iroq oynasi chiqadi).
+ */
+export function AnchorButton({
+  href,
+  variant,
+  size = 'md',
+  icon,
+  iconEnd,
+  block,
+  className,
+  children,
+}: Look & { href: string; className?: string; children?: ReactNode }) {
+  return (
+    <a className={buttonClass({ variant, size, block }, className)} href={href}>
+      <Content icon={icon} iconEnd={iconEnd} size={size}>
+        {children}
+      </Content>
+    </a>
+  );
+}
+
+/**
  * Tashqi havola (yangi oynada) — tugma ko'rinishida. `ButtonLink`
  * ilova ichidagi sahifalar uchun; bu esa Telegram kabi tashqi manzilga.
  */

@@ -184,6 +184,27 @@ export interface Order {
   courierName: string;
   /** `true` — ishda; topshirilganda `false`. Eski yozuvlarda yo'q. */
   active?: boolean;
+  /** Xodimlar izohlari (eskisi birinchi). Bo'lmasa — maydon yo'q. */
+  comments?: OrderComment[];
+}
+
+export interface OrderComment {
+  key: string;
+  text: string;
+  authorName: string;
+  at: number;
+}
+
+function parseComments(v: unknown): OrderComment[] {
+  const out: OrderComment[] = [];
+  for (const [key, raw] of Object.entries(asMap(v))) {
+    if (!raw || typeof raw !== 'object') continue;
+    const c = raw as Raw;
+    const text = str(c.text).trim();
+    if (!text) continue;
+    out.push({ key, text, authorName: str(c.authorName), at: Math.trunc(num(c.createdAt)) });
+  }
+  return out.sort((a, b) => a.at - b.at || a.key.localeCompare(b.key));
 }
 
 export function parseOrder(id: string, v: Raw): Order {
@@ -222,6 +243,7 @@ export function parseOrder(id: string, v: Raw): Order {
     courierId: str(v.courierId),
     courierName: str(v.courierName),
     ...(typeof v.active === 'boolean' ? { active: v.active } : {}),
+    ...(v.comments && typeof v.comments === 'object' ? { comments: parseComments(v.comments) } : {}),
   };
 }
 
@@ -252,6 +274,12 @@ export interface HistoryEntry {
   at: number;
   amount?: number;
   method?: string;
+  /** Holat o'zgarishi (buyurtma yoki xizmat holati kaliti). */
+  fromStatus?: string;
+  toStatus?: string;
+  /** Xizmat yozuvlarida — xizmat nomi. */
+  itemProductName?: string;
+  note?: string;
 }
 
 export function parseHistory(key: string, v: Raw): HistoryEntry {
@@ -264,6 +292,10 @@ export function parseHistory(key: string, v: Raw): HistoryEntry {
     at: Math.trunc(num(v.at)),
     ...(optNum(v.amount) !== undefined ? { amount: num(v.amount) } : {}),
     ...(typeof v.method === 'string' ? { method: v.method } : {}),
+    ...(typeof v.fromStatus === 'string' ? { fromStatus: v.fromStatus } : {}),
+    ...(typeof v.toStatus === 'string' ? { toStatus: v.toStatus } : {}),
+    ...(typeof v.itemProductName === 'string' ? { itemProductName: v.itemProductName } : {}),
+    ...(typeof v.note === 'string' ? { note: v.note } : {}),
   };
 }
 

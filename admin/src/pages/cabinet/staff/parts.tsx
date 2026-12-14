@@ -8,7 +8,7 @@ import { dayStartOf, type Period, periodFromParams, periodToParams } from '@/lib
 import { formatRelative } from '@/lib/dates';
 
 /** Sahifa davrdan boshqa URL parametrlari (filtr, qidiruv) — davr almashganda saqlanadi. */
-const KEEP = ['filtr', 'q'] as const;
+const KEEP = ['filtr', 'q', 'korinish', 'holat', 'sana'] as const;
 const PERIOD_KEYS = ['kun', 'oy', 'dan', 'gacha'] as const;
 
 /**

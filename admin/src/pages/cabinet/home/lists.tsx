@@ -22,6 +22,7 @@ import { DAY, dayLabel, dayStartOf, periodLabel } from '@/lib/cabinet/time';
 import { formatPhone } from '@/lib/format';
 import { formatTime } from '@/lib/dates';
 
+import { orderCardLink } from '../orders/links';
 import { MoneySplit } from './charts';
 
 export type ListId =
@@ -358,7 +359,9 @@ function OrdersList({ d, orders, time, delivered = false, emptyTitle }: { d: Das
         primary: true,
         cell: (o) => (
           <span className="cab-cell">
-            <b>№&nbsp;{o.id} · {o.customerName || 'Mijoz'}</b>
+            <Link className="cab-ord-link" {...orderCardLink(o.id)}>
+              №&nbsp;{o.id} · {o.customerName || 'Mijoz'}
+            </Link>
             <span className="cab-cell__sub">{itemsSummary(o)}</span>
           </span>
         ),
@@ -437,7 +440,9 @@ function DebtList({ d }: { d: Dashboard }) {
         primary: true,
         cell: (o) => (
           <span className="cab-cell">
-            <b>{o.customerName || 'Mijoz'}</b>
+            <Link className="cab-ord-link" {...orderCardLink(o.id)}>
+              {o.customerName || 'Mijoz'}
+            </Link>
             <span className="cab-cell__sub">
               № {o.id}
               {o.customerPhone ? ` · ${formatPhone(o.customerPhone)}` : ''}
