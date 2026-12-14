@@ -902,8 +902,6 @@ class _AccountCard extends StatelessWidget {
     final theme = Theme.of(context);
     final r = row;
     final p = r.pay;
-    final w = r.work;
-    final kinds = p?.activePieces ?? const <PieceKind>{};
     final remaining = r.remaining;
 
     return AppCard(
@@ -923,55 +921,13 @@ class _AccountCard extends StatelessWidget {
               ),
             )
           else ...[
-            if (p.type.hasFixed)
-              AmountLine(label: 'Qat\'iy oylik', amount: p.monthly),
-            if (kinds.contains(PieceKind.wash))
+            // Qatorlar yig'indisi = "Jami hisoblangan" (payroll_math.dart).
+            for (final line in accountLines(r))
               AmountLine(
-                label: 'Yuvish',
-                caption: w.wash.label(
-                    empty: w.washN > 0 ? '${w.washN} ta xizmat' : 'Ish yo\'q'),
-                amount: w.washPay,
-              ),
-            if (kinds.contains(PieceKind.wash) && w.rewashN > 0)
-              AmountLine(
-                label: 'Qayta yuvish ushlanmasi',
-                caption: '${w.rewashN} ta xizmat qaytdi',
-                amount: w.rewashPay,
-                negative: true,
-              ),
-            if (kinds.contains(PieceKind.pack))
-              AmountLine(
-                label: 'Qadoqlash',
-                caption: w.pack.label(
-                    empty: w.packN > 0 ? '${w.packN} ta xizmat' : 'Ish yo\'q'),
-                amount: w.packPay,
-              ),
-            if (kinds.contains(PieceKind.courier))
-              AmountLine(
-                label: 'Yetkazish',
-                caption: w.deliverN > 0
-                    ? '${w.deliverN} marta · ${formatSom(w.deliverSum)}'
-                    : 'Ish yo\'q',
-                amount: w.deliverPay,
-              ),
-            if (kinds.contains(PieceKind.dispatch))
-              AmountLine(
-                label: 'Dispetcherlik',
-                caption: w.createN > 0
-                    ? '${w.createN} ta buyurtma qabul qildi'
-                    : 'Ish yo\'q',
-                amount: w.createPay + w.dispatchPay,
-              ),
-            if (r.bonus > 0) AmountLine(label: 'Bonus', amount: r.bonus),
-            if (r.reward > 0) AmountLine(label: 'Mukofot', amount: r.reward),
-            if (r.fine > 0)
-              AmountLine(label: 'Jarima', amount: r.fine, negative: true),
-            if (r.rewashFine > 0)
-              AmountLine(
-                label: 'Qayta yuvish jarimasi',
-                caption: '${r.work.rewashN} ta qaytgan xizmat',
-                amount: r.rewashFine,
-                negative: true,
+                label: line.label,
+                caption: line.caption,
+                amount: line.amount,
+                negative: line.negative,
               ),
             Divider(height: 18, color: context.colorBorder),
             AmountLine(label: 'Jami hisoblangan', amount: r.accrued, strong: true),

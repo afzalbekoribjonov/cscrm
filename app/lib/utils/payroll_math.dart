@@ -180,3 +180,74 @@ List<({String label, String value})> workLines(WorkTally w) => [
         (label: 'Buyurtmasi topshirildi', value: '${w.dispatchN} ta'),
       if (w.rewashN > 0) (label: 'Qayta yuvishga qaytdi', value: '${w.rewashN} ta'),
     ];
+
+/// "Oylik hisob" kartasidagi bitta qator.
+class AccountEntry {
+  const AccountEntry(this.label, this.amount,
+      {this.caption, this.negative = false});
+
+  final String label;
+  final String? caption;
+
+  /// Musbat summa; [negative] — hisobdan ayiriladi ("−9 000 so'm").
+  final double amount;
+  final bool negative;
+
+  double get signed => negative ? -amount : amount;
+}
+
+/// "Oylik hisob" qatorlari (xodim maoshi ekrani).
+///
+/// Qatorlar yig'indisi DOIM [MonthPayroll.accrued] ga teng: dastavchikning
+/// olib kelish ulushi ham alohida qator (avval faqat topshirish ulushi
+/// ko'rinardi, jami esa to'g'ri edi). Hisobning O'ZI o'zgarmaydi — bu
+/// faqat ko'rinish; kabinetdagi `accountLines` bilan bir xil qatorlar.
+List<AccountEntry> accountLines(MonthPayroll r) {
+  final p = r.pay;
+  final w = r.work;
+  final out = <AccountEntry>[];
+  if (p != null) {
+    final kinds = p.activePieces;
+    if (p.type.hasFixed) out.add(AccountEntry('Qat\'iy oylik', r.fixed));
+    if (kinds.contains(PieceKind.wash)) {
+      out.add(AccountEntry('Yuvish', w.washPay,
+          caption: w.wash.label(
+              empty: w.washN > 0 ? '${w.washN} ta xizmat' : 'Ish yo\'q')));
+      if (w.rewashN > 0 || w.rewashPay != 0) {
+        out.add(AccountEntry('Qayta yuvish ushlanmasi', w.rewashPay,
+            caption: '${w.rewashN} ta xizmat qaytdi', negative: true));
+      }
+    }
+    if (kinds.contains(PieceKind.pack)) {
+      out.add(AccountEntry('Qadoqlash', w.packPay,
+          caption: w.pack.label(
+              empty: w.packN > 0 ? '${w.packN} ta xizmat' : 'Ish yo\'q')));
+    }
+    if (kinds.contains(PieceKind.courier)) {
+      out.add(AccountEntry('Yetkazish', w.deliverPay,
+          caption: w.deliverN > 0
+              ? '${w.deliverN} marta · ${formatSom(w.deliverSum)}'
+              : 'Ish yo\'q'));
+      if (w.pickupN > 0 || w.pickupPay != 0) {
+        out.add(AccountEntry('Olib kelish', w.pickupPay,
+            caption: '${w.pickupN} ta buyurtma · ${formatSom(w.pickupSum)}'));
+      }
+    }
+    if (kinds.contains(PieceKind.dispatch)) {
+      final parts = [
+        if (w.createN > 0) '${w.createN} ta buyurtma qabul qildi',
+        if (w.dispatchN > 0) '${w.dispatchN} tasi topshirildi',
+      ];
+      out.add(AccountEntry('Dispetcherlik', w.dispatcherPay,
+          caption: parts.isEmpty ? 'Ish yo\'q' : parts.join(' · ')));
+    }
+  }
+  if (r.bonus != 0) out.add(AccountEntry('Bonus', r.bonus));
+  if (r.reward != 0) out.add(AccountEntry('Mukofot', r.reward));
+  if (r.fine != 0) out.add(AccountEntry('Jarima', r.fine, negative: true));
+  if (r.rewashFine != 0) {
+    out.add(AccountEntry('Qayta yuvish jarimasi', r.rewashFine,
+        caption: '${w.rewashN} ta qaytgan xizmat', negative: true));
+  }
+  return out;
+}

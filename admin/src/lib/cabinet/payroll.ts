@@ -606,10 +606,9 @@ export interface AccountLine {
 }
 
 /**
- * "Oylik hisob" qatorlari. Ilovadagi kartadan farqi bitta: olib kelish
- * ulushi alohida qator (ilovada "Yetkazish" faqat topshirish ulushini
- * ko'rsatadi) — shunda qatorlar yig'indisi DOIM "Jami hisoblangan"ga teng.
- * Hisobning o'zi o'zgarmaydi.
+ * "Oylik hisob" qatorlari — ilovadagi `accountLines` (payroll_math.dart)
+ * bilan bir xil: olib kelish ulushi alohida qator, shunda qatorlar
+ * yig'indisi DOIM "Jami hisoblangan"ga teng. Hisobning o'zi o'zgarmaydi.
  */
 export function accountLines(r: MonthPayroll, formatSom: (n: number) => string): AccountLine[] {
   const lines: AccountLine[] = [];
@@ -635,7 +634,7 @@ export function accountLines(r: MonthPayroll, formatSom: (n: number) => string):
         value: w.deliverPay,
       });
       if (w.pickupN > 0 || w.pickupPay !== 0) {
-        lines.push({ key: 'pickup', label: 'Olib kelish', detail: `${w.pickupN} ta buyurtma`, value: w.pickupPay });
+        lines.push({ key: 'pickup', label: 'Olib kelish', detail: `${w.pickupN} ta buyurtma · ${formatSom(w.pickupSum)}`, value: w.pickupPay });
       }
     }
     if (kinds.has('dispatch')) {
