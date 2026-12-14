@@ -29,6 +29,52 @@ export const OWNER =
 /** To'xtatilgan biznes o'qiy oladi, lekin yoza olmaydi. */
 export const NOT_SUSPENDED = `${T}.child('license').child('suspended').val() !== true`;
 
+/*
+ * OBUNA MUDDATI (2026-12-14). Muddati o'tgan biznes ham o'qiy oladi,
+ * lekin yoza olmaydi — ilova qulfini chetlab o'tgan (o'zgartirilgan
+ * ilova yoki to'g'ridan-to'g'ri so'rov) holatga qarshi.
+ *
+ * Qoida backenddagi `evaluate()` (services/license.ts) bilan bir xil,
+ * IKKI farq bilan:
+ *  * qo'shimcha kunlar (`plans.json` → `grace`) shu yerga yoziladi —
+ *    o'zgarsa `node firebase/rules.mjs` qayta yig'iladi;
+ *  * yana WRITE_TOLERANCE_MS (24 soat): telefon oflayn paytida, muddat
+ *    TUGAMASDAN yozilgan buyurtmalar internet qaytganda ham saqlanadi.
+ *    Ilova o'zi esa muddat tugagan lahzadan qulflanadi.
+ *
+ * Faqat yozuv ANIQ "muddati o'tgan" desa to'siladi: litsenziya yo'q yoki
+ * sana raqam emas (eski/buzilgan yozuv) — to'smaymiz; bunday holatni
+ * ilova serverdan olgan imzoli javob orqali hal qiladi.
+ */
+const DAY_MS = 24 * 60 * 60 * 1000;
+export const WRITE_TOLERANCE_MS = DAY_MS;
+const PLANS = JSON.parse(readFileSync(new URL('../backend/src/data/plans.json', import.meta.url), 'utf8'));
+const graceMs = (days) => {
+  if (!Number.isInteger(days) || days < 0) throw new Error(`plans.json: grace noto'g'ri (${days})`);
+  return days * DAY_MS;
+};
+export const SUB_GRACE_MS = graceMs(PLANS.grace.days);
+export const FEE_GRACE_MS = graceMs(PLANS.grace.lifetimeAnnualFeeDays);
+
+const L = `${T}.child('license')`;
+const KIND = `${L}.child('kind').val()`;
+const EXPIRES = `${L}.child('expiresAt')`;
+const FEE_AT = `${L}.child('nextAnnualFeeAt')`;
+
+/** Sinov — qo'shimcha kunsiz; obuna — `grace.days`; bir umrlik — yillik to'lov sanasi. */
+const EXPIRED = [
+  `(${KIND} === 'lifetime' && ${FEE_AT}.isNumber() && now > ${FEE_AT}.val() + ${FEE_GRACE_MS + WRITE_TOLERANCE_MS})`,
+  SUB_GRACE_MS === 0
+    ? `(${KIND} !== 'lifetime' && ${EXPIRES}.isNumber() && now > ${EXPIRES}.val() + ${WRITE_TOLERANCE_MS})`
+    : `(${KIND} === 'trial' && ${EXPIRES}.isNumber() && now > ${EXPIRES}.val() + ${WRITE_TOLERANCE_MS}) || ` +
+      `(${KIND} !== 'trial' && ${KIND} !== 'lifetime' && ${EXPIRES}.isNumber() && now > ${EXPIRES}.val() + ${SUB_GRACE_MS + WRITE_TOLERANCE_MS})`,
+].join(' || ');
+
+export const NOT_EXPIRED = `!(${EXPIRED})`;
+
+/** Biznes ma'lumotini YOZISH sharti: to'xtatilmagan va muddati o'tmagan. */
+export const CAN_WRITE = `${NOT_SUSPENDED} && ${NOT_EXPIRED}`;
+
 /** Pul summasi: manfiy emas, aqlga sig'adigan chegara ichida. */
 const MONEY = 'newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000000';
 
@@ -65,11 +111,11 @@ const NUM = { '.validate': 'newData.isNumber()' };
  * o'chirib yoki almashtirib bo'lmaydi.
  */
 const CASHIER_KASSA_IN = {
-  '.write': `${NOT_SUSPENDED} && (${CASHIER}) && newData.isNumber() && ((data.exists() && newData.val() >= data.val()) || (!data.exists() && newData.val() >= 0))`,
+  '.write': `${CAN_WRITE} && (${CASHIER}) && newData.isNumber() && ((data.exists() && newData.val() >= data.val()) || (!data.exists() && newData.val() >= 0))`,
   '.validate': 'newData.isNumber()',
 };
 const CASHIER_HAND_OUT = {
-  '.write': `${NOT_SUSPENDED} && (${CASHIER}) && newData.isNumber() && ((data.exists() && newData.val() <= data.val()) || (!data.exists() && newData.val() <= 0))`,
+  '.write': `${CAN_WRITE} && (${CASHIER}) && newData.isNumber() && ((data.exists() && newData.val() <= data.val()) || (!data.exists() && newData.val() <= 0))`,
   '.validate': 'newData.isNumber()',
 };
 const str = (max) => ({ '.validate': `newData.isString() && newData.val().length <= ${max}` });
@@ -133,9 +179,11 @@ export const rules = {
     "darajasida BEKOR QILIB BO'LMAYDI. Shu sababli yozish ruxsati ro'yxat",
     'tugunida emas, har bir YOZUV darajasida (`$orderId` va h.k.) beriladi.',
     '',
-    "TO'XTATILGAN BIZNES (`license/suspended`) o'qiy oladi, yoza olmaydi.",
-    'Muddat tugashi bu yerda ATAYLAB tekshirilmaydi — uni server imzolagan',
-    'javob orqali ilova hal qiladi.',
+    "TO'XTATILGAN (`license/suspended`) yoki MUDDATI O'TGAN biznes o'qiy oladi,",
+    "yoza olmaydi (2026-12-14). Muddat backenddagi `evaluate()` bilan bir xil,",
+    "ustiga 24 soat: oflayn telefonda muddat tugamasdan yozilgan ma'lumot",
+    "internet qaytganda ham saqlanadi. Litsenziya yo'q yoki sana raqam bo'lmasa",
+    "— to'smaymiz (buni ilova serverning imzoli javobi orqali hal qiladi).",
   ],
 
   rules: {
@@ -212,7 +260,7 @@ export const rules = {
 
         employees: {
           '.read': MEMBER,
-          '.write': `${OWNER} && ${NOT_SUSPENDED}`,
+          '.write': `${OWNER} && ${CAN_WRITE}`,
           '.indexOn': ['phone', 'active'],
           $employeeId: {
             '//': "Xodim O'Z yozuvini bloklangan bo'lsa ham o'qiy oladi: ilova shu yozuvni kuzatib, `active: false` ni ko'rgach xodimni toza chiqarib yuboradi.",
@@ -221,13 +269,13 @@ export const rules = {
           },
         },
 
-        products: { '.read': MEMBER, '.write': `${OWNER} && ${NOT_SUSPENDED}` },
+        products: { '.read': MEMBER, '.write': `${OWNER} && ${CAN_WRITE}` },
 
         counters: {
           '.read': MEMBER,
           $counter: {
             '//': "Faqat O'SADI va o'chirilmaydi — aks holda keyingi buyurtma mavjud buyurtma raqamini olib, uning ustidan yozilardi. `!data.isNumber()` — eski matnli qiymatni ilova o'zi tuzatadi.",
-            '.write': `${MEMBER} && ${NOT_SUSPENDED} && newData.exists()`,
+            '.write': `${MEMBER} && ${CAN_WRITE} && newData.exists()`,
             '.validate':
               'newData.isNumber() && (!data.exists() || !data.isNumber() || newData.val() > data.val())',
           },
@@ -237,13 +285,13 @@ export const rules = {
           '//': "Yozish har bir BUYURTMA darajasida: butun ro'yxatni bitta so'rov bilan o'chirib bo'lmaydi. `customerPhone` indeksi — yangi buyurtmada doimiy mijozni telefon bo'yicha topish uchun (bitta yozuv so'raladi; indekssiz bunday so'rov butun ro'yxatni yuklardi).",
           '.read': MEMBER,
           '.indexOn': ['active', 'status', 'createdAt', 'deliveredAt', 'createdBy', 'debtAmount', 'customerPhone', 'pickedUpAt'],
-          $orderId: { '.write': `${MEMBER} && ${NOT_SUSPENDED}` },
+          $orderId: { '.write': `${MEMBER} && ${CAN_WRITE}` },
         },
 
         settings: {
           '//': "Biznes sozlamalari (\"Ilova qonuniyatlari\" — `policies`). Hamma a'zo O'QIYDI (xodim ilovasi qoidaga amal qiladi), faqat EGA yozadi. Kalitlar ro'yxati qat'iy — boshqa narsa yozilmaydi.",
           '.read': MEMBER,
-          '.write': `${OWNER} && ${NOT_SUSPENDED}`,
+          '.write': `${OWNER} && ${CAN_WRITE}`,
           policies: {
             '.validate': 'newData.hasChildren()',
             deadlineDays: { '.validate': 'newData.isNumber() && newData.val() >= 0 && newData.val() <= 30' },
@@ -281,14 +329,14 @@ export const rules = {
         expenses: {
           '.read': MEMBER,
           '.indexOn': ['spentAt'],
-          $expenseId: { '.write': `${MEMBER} && ${NOT_SUSPENDED}` },
+          $expenseId: { '.write': `${MEMBER} && ${CAN_WRITE}` },
         },
 
         order_history: {
           '//': "O'zgarishlar jurnali — FAQAT QO'SHILADI. Mavjud yozuvni o'zgartirib yoki o'chirib bo'lmaydi. Ilova har doim yangi (push) kalitga yozadi.",
           '.read': MEMBER,
           '.indexOn': ['orderId', 'at'],
-          $entryId: { '.write': `${MEMBER} && ${NOT_SUSPENDED} && !data.exists()` },
+          $entryId: { '.write': `${MEMBER} && ${CAN_WRITE} && !data.exists()` },
         },
 
         payments: { '.read': MEMBER, '.write': false },
@@ -298,7 +346,7 @@ export const rules = {
         payroll_rates: {
           '//': "Ishbayi narxlari va ulushlar. Hamma a'zo O'QIYDI — xodimning telefoni ish bajarilgan paytda shu narx bilan hisoblaydi. Faqat EGA yozadi. Kalitlar va chegaralar qat'iy.",
           '.read': MEMBER,
-          '.write': `${OWNER} && ${NOT_SUSPENDED}`,
+          '.write': `${OWNER} && ${CAN_WRITE}`,
           '.validate': 'newData.hasChildren()',
           products: {
             $productId: {
@@ -326,7 +374,7 @@ export const rules = {
           $employeeId: {
             '//': "Xodim O'Z maosh turini o'qiydi — \"Faoliyatim\"da hisoblanayotgan maoshini ko'rishi uchun.",
             '.read': SELF,
-            '.write': `${OWNER} && ${NOT_SUSPENDED}`,
+            '.write': `${OWNER} && ${CAN_WRITE}`,
             '.validate': "newData.hasChildren(['type'])",
             type: { '.validate': "newData.val() === 'piece' || newData.val() === 'fixed' || newData.val() === 'mixed'" },
             monthly: { '.validate': MONEY },
@@ -343,7 +391,7 @@ export const rules = {
           '.read': OWNER,
           '.indexOn': ['month'],
           $paymentId: {
-            '.write': `${OWNER} && ${NOT_SUSPENDED}`,
+            '.write': `${OWNER} && ${CAN_WRITE}`,
             '.validate': "newData.hasChildren(['employeeId', 'amount', 'kind', 'month', 'at'])",
             employeeId: { '.validate': 'newData.isString() && newData.val().length > 0 && newData.val().length <= 128' },
             amount: { '.validate': 'newData.isNumber() && newData.val() > 0 && newData.val() <= 1000000000' },
@@ -363,7 +411,7 @@ export const rules = {
           $day: {
             $employeeId: {
               '.read': SELF,
-              '.write': `${MEMBER} && ${NOT_SUSPENDED} && $day.matches(/^[0-9]{8}$/)`,
+              '.write': `${MEMBER} && ${CAN_WRITE} && $day.matches(/^[0-9]{8}$/)`,
               ...WORK_TALLY_FIELDS,
             },
           },
@@ -375,7 +423,7 @@ export const rules = {
           $month: {
             $employeeId: {
               '.read': SELF,
-              '.write': `${MEMBER} && ${NOT_SUSPENDED} && $month.matches(/^[0-9]{6}$/)`,
+              '.write': `${MEMBER} && ${CAN_WRITE} && $month.matches(/^[0-9]{6}$/)`,
               ...WORK_TALLY_FIELDS,
             },
           },
@@ -386,7 +434,7 @@ export const rules = {
           '.read': OWNER,
           '.indexOn': ['month'],
           $adjustmentId: {
-            '.write': `${OWNER} && ${NOT_SUSPENDED}`,
+            '.write': `${OWNER} && ${CAN_WRITE}`,
             '.validate': "newData.hasChildren(['employeeId', 'amount', 'kind', 'month', 'at'])",
             employeeId: { '.validate': 'newData.isString() && newData.val().length > 0 && newData.val().length <= 128' },
             amount: { '.validate': 'newData.isNumber() && newData.val() > 0 && newData.val() <= 1000000000' },
@@ -405,7 +453,7 @@ export const rules = {
           $month: {
             '.validate': '$month.matches(/^[0-9]{4}-[0-9]{2}$/)',
             $employeeId: {
-              '.write': `${OWNER} && ${NOT_SUSPENDED}`,
+              '.write': `${OWNER} && ${CAN_WRITE}`,
               '.validate': "newData.hasChildren(['at', 'accrued', 'paid'])",
               at: NUM,
               accrued: NUM,
@@ -421,7 +469,7 @@ export const rules = {
           '.read': OWNER,
           $employeeId: {
             '.read': SELF,
-            '.write': `${OWNER} && ${NOT_SUSPENDED}`,
+            '.write': `${OWNER} && ${CAN_WRITE}`,
             $month: {
               '.validate': '$month.matches(/^[0-9]{4}-[0-9]{2}$/)',
               advance: NUM,
@@ -439,7 +487,7 @@ export const rules = {
           '//': "Kassa va xodimlar qo'lidagi pul — JORIY qoldiq (`ServerValue.increment`). Har bir o'zgarish `cash_moves` dagi yozuv bilan BITTA update'da. Kassani EGA va KASSIR (pulni qabul qilganda) o'zgartiradi; xodim o'z qo'lidagi pulni (olgan to'lovi, o'z pulidan chiqim) o'zgartiradi va faqat o'zinikini o'qiydi.",
           '.read': `${OWNER} || (${CASHIER})`,
           kassa: {
-            '.write': `${OWNER} && ${NOT_SUSPENDED}`,
+            '.write': `${OWNER} && ${CAN_WRITE}`,
             naqd: CASHIER_KASSA_IN,
             karta: CASHIER_KASSA_IN,
             $other: { '.validate': false },
@@ -447,10 +495,10 @@ export const rules = {
           hand: {
             $employeeId: {
               '.read': SELF,
-              '.write': `${NOT_SUSPENDED} && (${OWNER} || (${MEMBER} && auth.token.employeeId === $employeeId))`,
+              '.write': `${CAN_WRITE} && (${OWNER} || (${MEMBER} && auth.token.employeeId === $employeeId))`,
               naqd: CASHIER_HAND_OUT,
               karta: CASHIER_HAND_OUT,
-              name: { ...str(120), '.write': `${NOT_SUSPENDED} && (${CASHIER}) && newData.isString()` },
+              name: { ...str(120), '.write': `${CAN_WRITE} && (${CASHIER}) && newData.isString()` },
               $other: { '.validate': false },
             },
           },
@@ -462,7 +510,7 @@ export const rules = {
           '.read': `${OWNER} || (${CASHIER})`,
           '.indexOn': ['at', 'employeeId'],
           $moveId: {
-            '.write': `${MEMBER} && ${NOT_SUSPENDED} && !data.exists() && (${OWNER} || (newData.child('employeeId').val() === auth.token.employeeId && (newData.child('kind').val() === 'collect' || ((newData.child('kind').val() === 'expense' || newData.child('kind').val() === 'expense_back') && newData.child('source').val() === 'hand' && ${PERM('hand_expense')}))) || ((${CASHIER}) && newData.child('kind').val() === 'accept'))`,
+            '.write': `${MEMBER} && ${CAN_WRITE} && !data.exists() && (${OWNER} || (newData.child('employeeId').val() === auth.token.employeeId && (newData.child('kind').val() === 'collect' || ((newData.child('kind').val() === 'expense' || newData.child('kind').val() === 'expense_back') && newData.child('source').val() === 'hand' && ${PERM('hand_expense')}))) || ((${CASHIER}) && newData.child('kind').val() === 'accept'))`,
             '.validate': "newData.hasChildren(['at', 'kind', 'amount', 'method', 'byId', 'byName'])",
             at: NUM,
             kind: { '.validate': MOVE_KINDS.map((k) => `newData.val() === '${k}'`).join(' || ') },
@@ -489,7 +537,7 @@ export const rules = {
             '.read': `${MEMBER} && auth.token.employeeId === $employeeId`,
             '.indexOn': ['at'],
             $alertId: {
-              '.write': `${MEMBER} && ${NOT_SUSPENDED} && (!data.exists() || ${OWNER} || (auth.token.employeeId === $employeeId && !newData.exists()))`,
+              '.write': `${MEMBER} && ${CAN_WRITE} && (!data.exists() || ${OWNER} || (auth.token.employeeId === $employeeId && !newData.exists()))`,
               '.validate': "newData.hasChildren(['at', 'type', 'orderId', 'byName'])",
               at: NUM,
               type: { '.validate': "newData.val() === 'call'" },
@@ -499,7 +547,7 @@ export const rules = {
               byId: str(128),
               byName: { '.validate': 'newData.isString() && newData.val().length <= 120' },
               seenAt: {
-                '.write': `${MEMBER} && ${NOT_SUSPENDED} && auth.token.employeeId === $employeeId && data.parent().exists()`,
+                '.write': `${MEMBER} && ${CAN_WRITE} && auth.token.employeeId === $employeeId && data.parent().exists()`,
                 '.validate': 'newData.isNumber()',
               },
               $other: { '.validate': false },
@@ -514,7 +562,7 @@ export const rules = {
             '.read': `${MEMBER} && auth.token.employeeId === $employeeId`,
             '.indexOn': ['at'],
             $warningId: {
-              '.write': `${MEMBER} && ${NOT_SUSPENDED} && (!data.exists() || ${OWNER})`,
+              '.write': `${MEMBER} && ${CAN_WRITE} && (!data.exists() || ${OWNER})`,
               '.validate': "newData.hasChildren(['at', 'orderId', 'byName'])",
               at: { '.validate': 'newData.isNumber()' },
               orderId: { '.validate': 'newData.isNumber()' },
@@ -526,7 +574,7 @@ export const rules = {
               deduction: { '.validate': 'newData.isNumber() && newData.val() >= 0' },
               fine: { '.validate': MONEY },
               seenAt: {
-                '.write': `${MEMBER} && ${NOT_SUSPENDED} && auth.token.employeeId === $employeeId && data.parent().exists()`,
+                '.write': `${MEMBER} && ${CAN_WRITE} && auth.token.employeeId === $employeeId && data.parent().exists()`,
                 '.validate': 'newData.isNumber()',
               },
               $other: { '.validate': false },

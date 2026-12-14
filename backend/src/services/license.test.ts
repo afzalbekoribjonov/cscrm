@@ -15,6 +15,7 @@ import {
   signEd25519With,
   verify,
   WARN_BEFORE_DAYS,
+  writeBlockReason,
 } from './license.js';
 import type { LicenseStatusPayload } from '../types/license.js';
 
@@ -286,5 +287,24 @@ describe('Ed25519 imzo (yangi ilova va veb)', () => {
       signEd25519With(key, p),
       'JKHD7u13WNwiD2RqFTxgUWc3ZGvfkF7efIcCRbXvwjN7J3ZAezYrzY-UIQPC2GrX7L_mkBKdJvkgJt-ybChPCg',
     );
+  });
+});
+
+describe('writeBlockReason — yozish (masalan, xodim qo\'shish) ruxsati', () => {
+  it('faol obuna — ruxsat', () => {
+    assert.equal(writeBlockReason(sub(), NOW), null);
+  });
+
+  it('muddati o\'tgan obuna — sabab bilan rad etiladi', () => {
+    const reason = writeBlockReason(sub({ expiresAt: NOW - DAY }), NOW);
+    assert.ok(reason && reason.includes('muddati tugagan'));
+  });
+
+  it('to\'xtatilgan — administrator yozgan sabab', () => {
+    assert.equal(writeBlockReason(sub({ suspended: true, suspendedReason: 'Shartnoma' }), NOW), 'Shartnoma');
+  });
+
+  it('litsenziya yozuvi yo\'q — to\'smaymiz (baza qoidalari bilan bir xil)', () => {
+    assert.equal(writeBlockReason(null, NOW), null);
   });
 });

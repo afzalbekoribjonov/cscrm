@@ -302,6 +302,20 @@ export function signed(payload: LicenseStatusPayload): SignedLicenseStatus {
   };
 }
 
+/**
+ * Biznes ma'lumot YOZA oladimi (masalan, xodim qo'shish). Bloklangan
+ * bo'lsa — foydalanuvchiga ko'rsatiladigan sabab, aks holda `null`.
+ *
+ * Litsenziya yozuvi yo'q bo'lsa — to'smaymiz: baza qoidalari bilan bir
+ * xil (aniq "to'xtatilgan" yoki "muddati o'tgan" deyilmaguncha yozish
+ * ochiq), aks holda eski yozuvli biznes sababsiz to'xtab qolardi.
+ */
+export function writeBlockReason(license: License | null, now: number): string | null {
+  if (!license) return null;
+  const status = evaluate(license, now);
+  return status.blocked ? status.message : null;
+}
+
 // --- Ma'lumotlar bazasi ---
 
 /** Tenant litsenziyasini o'qiydi. Topilmasa `null`. */

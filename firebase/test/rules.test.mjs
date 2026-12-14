@@ -29,6 +29,21 @@ import { rules, stripComments } from '../rules.mjs';
 
 const TS = { '.sv': 'timestamp' };
 
+// Obuna muddati sinovlari uchun haqiqiy vaqt (emulatordagi `now` ham shu).
+const NOW = Date.now();
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
+
+/** Muddat sinovi uchun biznes: litsenziyadan boshqa hammasi bir xil. */
+const expiryTenant = (n, license) => ({
+  profile: { name: `Muddat ${n}`, ownerUid: `owner${n}`, createdAt: 1 },
+  ...(license ? { license } : {}),
+  members: { [`owner${n}`]: true },
+  employees: { e1: { firstName: 'A', lastName: '', phone: `99890111224${n}`, active: true } },
+  counters: { orderId: 1 },
+  orders: { 1: { id: 1, status: 'qabul', active: true, createdAt: 1 } },
+});
+
 /** Ilova saqlaydigan to'liq qonuniyatlar (BusinessPolicies.toMap). */
 const POLICIES = {
   deadlineDays: 3,
@@ -96,6 +111,13 @@ const SEED = {
       counters: { orderId: 1 },
       orders: { 1: { id: 1, status: 'qabul', active: true, createdAt: 1 } },
     },
+    // --- Obuna muddati (2026-12-14) ---
+    t4: expiryTenant(4, { planId: 'trial', kind: 'trial', startedAt: 1, expiresAt: NOW - 2 * DAY }),
+    t5: expiryTenant(5, { planId: 'm1', kind: 'subscription', startedAt: 1, expiresAt: NOW - HOUR }),
+    t6: expiryTenant(6, { planId: 'life', kind: 'lifetime', startedAt: 1, nextAnnualFeeAt: NOW - 3 * DAY }),
+    t7: expiryTenant(7, { planId: 'life', kind: 'lifetime', startedAt: 1, nextAnnualFeeAt: NOW + 30 * DAY }),
+    t8: expiryTenant(8, null),
+    t9: expiryTenant(9, { planId: 'm1', kind: 'subscription', startedAt: 1, expiresAt: 'buzilgan' }),
   },
   broadcasts: { b1: { title: 'Yangilik', body: 'x', createdAt: 1, createdBy: 'SUPER_ADMIN_UID' } },
   telegram: {
@@ -644,6 +666,28 @@ const CASES = [
     (e) => staff(e, 'e1').ref('tenants/t1/products/p1/price').set(1), 'rad'],
   ['noma\'lum tugunga yozish',
     (e) => owner(e).ref('tenants/t1/boshqa').set({ a: 1 }), 'rad'],
+
+  // ================= OBUNA MUDDATI (2026-12-14) =================
+  ['hujum: sinov 2 kun oldin tugagan — xodim buyurtma holatini o\'zgartira olmaydi',
+    (e) => staff(e, 'e1', 't4').ref('tenants/t4/orders/1/status').set('yuvishda'), 'rad'],
+  ['hujum: sinov tugagan — yangi buyurtma (hisoblagich tranzaksiyasi) yo\'q',
+    (e) => increment(staff(e, 'e1', 't4'), 'tenants/t4/counters/orderId'), 'rad'],
+  ['hujum: sinov tugagan — ega xizmat turi qo\'sha olmaydi',
+    (e) => owner(e, 't4', 'owner4').ref('tenants/t4/products').push({ name: 'x', price: 1 }), 'rad'],
+  ['muddati o\'tgan biznes ma\'lumotini o\'qiy oladi (hisobot, eksport)',
+    (e) => read(staff(e, 'e1', 't4'), 'tenants/t4/orders'), 'ok'],
+  ['oflayn zaxira: muddat 1 soat oldin tugagan — yozuv hali qabul qilinadi',
+    (e) => staff(e, 'e1', 't5').ref('tenants/t5/orders/1/status').set('yuvishda'), 'ok'],
+  ['hujum: bir umrlik — yillik to\'lov 3 kun o\'tgan',
+    (e) => staff(e, 'e1', 't6').ref('tenants/t6/orders/1/status').set('yuvishda'), 'rad'],
+  ['bir umrlik — yillik to\'lov sanasi hali kelmagan',
+    (e) => staff(e, 'e1', 't7').ref('tenants/t7/orders/1/status').set('yuvishda'), 'ok'],
+  ['litsenziya yozuvi yo\'q — to\'smaymiz',
+    (e) => staff(e, 'e1', 't8').ref('tenants/t8/orders/1/status').set('yuvishda'), 'ok'],
+  ['litsenziya sanasi buzilgan (matn) — to\'smaymiz',
+    (e) => staff(e, 'e1', 't9').ref('tenants/t9/orders/1/status').set('yuvishda'), 'ok'],
+  ['hujum: muddati o\'tgan biznes litsenziyani o\'zi uzaytira olmaydi',
+    (e) => owner(e, 't4', 'owner4').ref('tenants/t4/license/expiresAt').set(NOW + 365 * DAY), 'rad'],
 ];
 
 // ================= KABINET (cscrm.uz/kabinet, 2026-12-12) =================
@@ -659,6 +703,8 @@ for (const c of CABINET) {
     (e) => withSetup(e, 't1', c.setup).then(() => owner(e).ref('tenants/t1').update(c.updates)), 'ok']);
   CASES.push([`hujum (kabinet): to'xtatilgan biznesda — ${c.name}`,
     (e) => withSetup(e, 't3', c.setup).then(() => owner(e, 't3', 'owner3').ref('tenants/t3').update(c.updates)), 'rad']);
+  CASES.push([`hujum (kabinet): obuna muddati o'tgan biznesda — ${c.name}`,
+    (e) => withSetup(e, 't4', c.setup).then(() => owner(e, 't4', 'owner4').ref('tenants/t4').update(c.updates)), 'rad']);
   // Pul, xodim va maosh yozuvlari (o'ziga vakolat, maosh, avans, bonus,
   // oyni yopish) — faqat ega.
   if (Object.keys(c.updates).some((k) => /^(cash_|employees\/|payroll_)/.test(k))) {

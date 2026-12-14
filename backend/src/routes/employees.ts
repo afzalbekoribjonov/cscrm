@@ -4,6 +4,7 @@ import { z } from 'zod';
 
 import { requireAuth, requireTenant } from '../middleware/auth.js';
 import { ApiError, asyncRoute } from '../middleware/error.js';
+import { loadLicense, writeBlockReason } from '../services/license.js';
 import { PIN_RULE_MESSAGE } from '../services/pin.js';
 import { staffPaySchema } from '../services/staff-pay.js';
 import {
@@ -80,6 +81,10 @@ employeesRouter.post(
         parsed.error.flatten().fieldErrors,
       );
     }
+    // Obunasi to'xtagan biznes yangi xodim qo'sha olmaydi (ilova va
+    // kabinet ham yopiq; bu — to'g'ridan-to'g'ri so'rovga qarshi).
+    const blocked = writeBlockReason(await loadLicense(tenantId), Date.now());
+    if (blocked) throw new ApiError(403, blocked, 'license_blocked');
     const result = await createEmployee({
       tenantId,
       createdBy: uid,
