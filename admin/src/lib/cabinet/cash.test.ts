@@ -26,6 +26,16 @@ import {
 } from './cash';
 import { memorySource } from './data/memory-source';
 import { type Expense, parseExpense } from './model';
+import {
+  adjustmentAddUpdate,
+  adjustmentDeleteUpdate,
+  closeMonthUpdate,
+  paymentAddUpdate,
+  paymentDeleteUpdate,
+  parseAdjustment,
+  parsePayment,
+  reopenUpdate,
+} from './payroll';
 import { accessUpdate, activeUpdate, nameUpdate, payUpdate } from './staff';
 
 const OWNER: Actor = { id: 'owner1', name: 'Boshqaruvchi' };
@@ -462,6 +472,49 @@ function fixtureCases(): FixtureCase[] {
     },
     { name: 'maosh turini ishbayiga o\'tkazish', updates: payUpdate('e1', { type: 'piece', monthly: 0, pieces: new Set(['courier'] as const) }) },
     { name: 'maosh turini qat\'iy oylikka o\'tkazish', updates: payUpdate('e1', { type: 'fixed', monthly: 3200000, pieces: new Set() }) },
+    // Maosh (2026-12-14): ilovadagi PayrollService bilan AYNAN bir xil yozuvlar.
+    {
+      name: 'maosh: avans kassadan (naqd)',
+      updates: paymentAddUpdate({ employeeId: 'e1', employeeName: 'Ali', amount: 400000, kind: 'advance', month: '2026-12', note: ' Dekabr avansi ', method: 'naqd', cash: true, actor: OWNER, newKey: keys('kab_p') }),
+    },
+    {
+      name: 'maosh: oylik kassasiz (kassa hali yoqilmagan)',
+      updates: paymentAddUpdate({ employeeId: 'e1', employeeName: 'Ali', amount: 2500000, kind: 'salary', month: '2026-11', note: '', method: 'karta', cash: false, actor: OWNER, newKey: keys('kab_q') }),
+    },
+    {
+      name: 'maosh: kassadan berilgan oylikni o\'chirish (pul kassaga qaytadi)',
+      setup: { 'payroll_payments/pp9': { employeeId: 'e1', amount: 300000, kind: 'salary', month: '2026-11', at: 1, byName: 'Boshqaruvchi', method: 'karta' } },
+      updates: paymentDeleteUpdate({
+        payment: parsePayment('pp9', { employeeId: 'e1', amount: 300000, kind: 'salary', month: '2026-11', at: 1, byName: 'Boshqaruvchi', method: 'karta' })!,
+        employeeName: 'Ali',
+        cash: true,
+        actor: OWNER,
+        newKey: keys('kab_r'),
+      }),
+    },
+    {
+      name: 'maosh: kassasiz to\'lovni o\'chirish (kassaga tegmaydi)',
+      updates: paymentDeleteUpdate({ payment: parsePayment('pp1', { employeeId: 'e1', amount: 500000, kind: 'advance', month: '2026-11', at: 1 })!, employeeName: 'Ali', cash: true, actor: OWNER, newKey: keys('kab_s') }),
+    },
+    { name: 'maosh: bonus yozish', updates: adjustmentAddUpdate({ employeeId: 'e1', amount: 150000, kind: 'bonus', month: '2026-12', note: 'Reja bajarildi', actor: OWNER, newKey: keys('kab_t') }) },
+    { name: 'maosh: jarima yozish', updates: adjustmentAddUpdate({ employeeId: 'e1', amount: 50000, kind: 'fine', month: '2026-12', note: 'Ishga kechikdi', actor: OWNER, newKey: keys('kab_u') }) },
+    {
+      name: 'maosh: bonusni o\'chirish',
+      updates: adjustmentDeleteUpdate(parseAdjustment('ad1', { employeeId: 'e1', amount: 100000, kind: 'bonus', month: '2026-12', at: 1 })!),
+    },
+    {
+      name: 'maosh: oyni yopish (qolgan oylik kassadan beriladi)',
+      updates: closeMonthUpdate({ employeeId: 'e1', employeeName: 'Ali', month: '2026-12', accrued: 3500000, paidBefore: 700000, method: 'naqd', actor: OWNER, newKey: keys('kab_v') }),
+    },
+    {
+      name: 'maosh: oyni yopish (hammasi berilgan — faqat belgi)',
+      updates: closeMonthUpdate({ employeeId: 'e1', employeeName: 'Ali', month: '2026-12', accrued: 700000, paidBefore: 700000, method: 'naqd', actor: OWNER, newKey: keys('kab_w') }),
+    },
+    {
+      name: 'maosh: oyni qayta ochish',
+      setup: { 'payroll_closed/2026-12/e1': { at: 1, accrued: 3500000, paid: 3500000, byName: 'Boshqaruvchi' }, 'payroll_self/e1/2026-12/closedAt': 1 },
+      updates: reopenUpdate('e1', '2026-12'),
+    },
   ];
 }
 

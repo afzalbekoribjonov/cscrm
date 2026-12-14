@@ -10,7 +10,10 @@
  * Bir xil `seed` va `now` — har doim bir xil ma'lumot (deterministik).
  */
 import { makePushIdGenerator } from '../cash';
-import { DAY, dayKeyOf, dayStartOf, HOUR, weekdayOf, ymdOf } from '../time';
+import { listOf, parseEmployee, parseStaffPay } from '../model';
+import { monthPayroll, parsePayment, type PayrollPayment } from '../payroll';
+import { parseWorkDays, tallyByEmployee } from '../tally';
+import { DAY, HOUR, dayKeyOf, dayStartFromYmd, dayStartOf, monthKeyOf, weekdayOf, ymdOf } from '../time';
 
 type Raw = Record<string, unknown>;
 
@@ -416,7 +419,22 @@ export function sampleTree(now: number, seed = 11): Raw {
     };
   }
 
-  const { moves: cash_moves, hands, kassa } = sampleMoves({ orders, history, expenses, now, today, seed, nameOf });
+  const payroll = samplePayroll({ now, today, seed, workDays: work_days, employees, staff: payroll_staff });
+  const { moves: cash_moves, hands, kassa } = sampleMoves({ orders, history, expenses, now, today, seed, nameOf, payments: payroll.payments });
+  const payroll_payments: Raw = Object.fromEntries(
+    payroll.payments.map((p) => [
+      p.id,
+      { employeeId: p.employeeId, amount: p.amount, kind: p.kind, month: p.month, at: p.at, ...(p.note ? { note: p.note } : {}), byName: 'Boshqaruvchi', method: p.method },
+    ]),
+  );
+  const { adjustments: payroll_adjustments, closed: payroll_closed } = payroll;
+  const payroll_rates: Raw = {
+    products: Object.fromEntries(PRODUCTS.map((p) => [p.id, { wash: p.wash, pack: p.pack }])),
+    courierPct: DELIVER_PCT * 100,
+    pickupPct: PICKUP_PCT * 100,
+    dispatcherMode: 'fixed',
+    dispatcherValue: DISPATCH_FIXED,
+  };
 
   return {
     employees,
@@ -427,6 +445,10 @@ export function sampleTree(now: number, seed = 11): Raw {
     cash_moves,
     work_days,
     payroll_staff,
+    payroll_payments,
+    payroll_adjustments,
+    payroll_closed,
+    payroll_rates,
     settings: { policies: { warehouseEnabled: true, warehouseDays: 15, handLimitEnabled: true, handLimit: 1_500_000 } },
     cash_balance: {
       // Kassa va qo'llardagi pul — jurnaldan yuritilgan qoldiq.
@@ -434,6 +456,97 @@ export function sampleTree(now: number, seed = 11): Raw {
       hand: { ...hands, e6: { naqd: 0.0000001, karta: 0, name: 'Madina' } },
     },
   };
+}
+
+interface SamplePayment {
+  id: string;
+  employeeId: string;
+  amount: number;
+  kind: 'advance' | 'salary';
+  month: string;
+  at: number;
+  method: 'naqd' | 'karta';
+  note?: string;
+}
+
+/**
+ * Maosh — ilova qoidalari bilan haqiqatga yaqin. Maosh hisobi 2026-12 dan
+ * boshlanadi: undan oldingi oyda bonus, jarima va oyni yopish YO'Q.
+ *
+ *  * o'tgan oy: 10-sanada dastavchiklarga, 20-sanada qolganlarga avans;
+ *    joriy oyning 5-sanasida o'tgan oy oyligi — hisob bo'yicha qolgani
+ *    (bittasiga qisman, bittasiga ortiqcha — barcha holat ko'rinsin);
+ *  * joriy oy: avanslar, bonus/mukofot/jarima; Nodira (qat'iy oylik) oy
+ *    o'rtasida to'liq hisob-kitob qilingan — uning oyi yopilgan.
+ *
+ * Har bir to'lov kassa jurnalida ham bor (`salary`, paymentId bir xil).
+ */
+function samplePayroll(input: { now: number; today: number; seed: number; workDays: Raw; employees: Raw; staff: Raw }): {
+  payments: SamplePayment[];
+  adjustments: Raw;
+  closed: Raw;
+} {
+  const { now } = input;
+  const from = input.today - 45 * DAY;
+  const r = rng(input.seed * 131 + 7);
+  const emps = listOf(input.employees, parseEmployee);
+  const staff = new Map(Object.entries(input.staff).map(([id, v]) => [id, parseStaffPay(v)]));
+  const days = parseWorkDays(input.workDays);
+  const cur = ymdOf(now);
+  const curKey = monthKeyOf(now);
+  const prevLast = dayStartFromYmd(cur.y, cur.m, 1) - DAY;
+  const prev = ymdOf(prevLast);
+  const prevKey = monthKeyOf(prevLast);
+  const at = (y: number, m: number, d: number, h: number) => dayStartFromYmd(y, m, d) + h * HOUR + r.int(0, 40) * 60_000;
+  const payments: SamplePayment[] = [];
+  const pay = (p: Omit<SamplePayment, 'id'>) => {
+    if (p.at > now || p.at < from || p.amount <= 0) return;
+    payments.push({ ...p, id: `pp-${dayKeyOf(p.at)}-${p.employeeId}-${p.kind}` });
+  };
+  const asPayments = (list: readonly SamplePayment[]): PayrollPayment[] =>
+    list.map((p) => parsePayment(p.id, { ...p })!).filter(Boolean);
+
+  // O'tgan oy avanslari.
+  for (const e of ['e4', 'e5']) pay({ employeeId: e, amount: r.int(3, 6) * 100_000, kind: 'advance', month: prevKey, at: at(prev.y, prev.m, 10, 18), method: 'naqd' });
+  for (const e of ['e1', 'e2', 'e3', 'e6', 'e8']) {
+    pay({ employeeId: e, amount: r.int(5, 10) * 100_000, kind: 'advance', month: prevKey, at: at(prev.y, prev.m, 20, 17), method: e === 'e6' ? 'karta' : 'naqd' });
+  }
+
+  // Joriy oyning 5-sanasi: o'tgan oy oyligi — hisob bo'yicha qolgani.
+  const prevWork = tallyByEmployee(days, dayKeyOf(dayStartFromYmd(prev.y, prev.m, 1)), dayKeyOf(prevLast));
+  const salaryAt = at(cur.y, cur.m, 5, 17);
+  for (const row of monthPayroll({ employees: emps, staff, work: prevWork, payments: asPayments(payments) })) {
+    if (!row.configured) continue;
+    const left = Math.round(row.remaining);
+    const amount = row.employeeId === 'e3' ? Math.round((left * 0.8) / 1_000) * 1_000 : row.employeeId === 'e5' ? left + 150_000 : left;
+    pay({ employeeId: row.employeeId, amount, kind: 'salary', month: prevKey, at: salaryAt, method: 'naqd' });
+  }
+
+  // Joriy oy: avanslar, bonus va jarima.
+  for (const e of ['e4', 'e5']) pay({ employeeId: e, amount: r.int(3, 6) * 100_000, kind: 'advance', month: curKey, at: at(cur.y, cur.m, 10, 18), method: 'naqd' });
+  pay({ employeeId: 'e8', amount: 1_000_000, kind: 'advance', month: curKey, at: at(cur.y, cur.m, 3, 12), method: 'karta' });
+  const adjustments: Raw = {};
+  const adjust = (id: string, employeeId: string, amount: number, kind: string, d: number, h: number, note: string) => {
+    const when = dayStartFromYmd(cur.y, cur.m, d) + h * HOUR;
+    if (when <= now) adjustments[id] = { employeeId, amount, kind, month: curKey, at: when, note, byName: 'Boshqaruvchi' };
+  };
+  adjust('pa-fine-e4', 'e4', 50_000, 'fine', 6, 9, 'Ishga kechikdi');
+  adjust('pa-bonus-e2', 'e2', 150_000, 'bonus', 9, 19, 'Reja bajarildi');
+  adjust('pa-reward-e6', 'e6', 200_000, 'reward', 11, 19, 'Mijozlardan maqtov');
+
+  // Nodira: 12-sanada to'liq hisob-kitob — qolgani berilib, oyi yopilgan.
+  const closed: Raw = {};
+  const closeAt = dayStartFromYmd(cur.y, cur.m, 12) + 18 * HOUR;
+  if (closeAt <= now) {
+    const mine = payments.filter((p) => p.employeeId === 'e8' && p.month === curKey);
+    const row = monthPayroll({ employees: emps, staff, work: new Map(), payments: asPayments(mine) }).find((x) => x.employeeId === 'e8');
+    if (row?.configured) {
+      const left = Math.round(row.accrued - row.paid);
+      pay({ employeeId: 'e8', amount: left, kind: 'salary', month: curKey, at: closeAt, method: 'naqd', note: 'Oy yopildi' });
+      closed[curKey] = { e8: { at: closeAt + 1_000, accrued: row.accrued, paid: row.paid + Math.max(left, 0), byName: 'Boshqaruvchi' } };
+    }
+  }
+  return { payments, adjustments, closed };
 }
 
 /**
@@ -454,6 +567,7 @@ function sampleMoves(input: {
   today: number;
   seed: number;
   nameOf: (id: string) => string;
+  payments: readonly SamplePayment[];
 }): { moves: Raw; hands: Raw; kassa: { naqd: number; karta: number } } {
   const { now, today, nameOf } = input;
   const from = today - 45 * DAY;
@@ -496,21 +610,25 @@ function sampleMoves(input: {
       note: e.title,
     });
   }
-  for (let day = from; day <= today; day += DAY) {
-    const dom = ymdOf(day).d;
-    if (dom !== 5 && dom !== 20) continue;
-    for (const emp of ['e1', 'e2', 'e3', 'e6']) {
-      add({
-        at: day + 17 * HOUR + r.int(0, 40) * 60_000,
-        kind: 'salary',
-        amount: r.int(5, 12) * 100_000,
-        method: 'naqd',
-        employeeId: emp,
-        employeeName: nameOf(emp),
-        paymentId: `pp-${dayKeyOf(day)}-${emp}`,
-        ...owner,
-      });
+  // Maosh to'lovlari — kassadan (ilovadagi `PayrollService.addPayment`).
+  // Oylik kuni egasi kassaga pul qo'yadi: oylik summasi kassadagidan ko'p.
+  for (const p of input.payments) {
+    const label = p.kind === 'advance' ? 'Avans' : 'Oylik';
+    if (p.kind === 'salary') {
+      add({ at: p.at - 60_000, kind: 'income', source: 'kassa', amount: p.amount, method: p.method, note: 'Egasi oylik uchun kassaga pul qo\'ydi', ...owner });
     }
+    add({
+      at: p.at,
+      kind: 'salary',
+      amount: p.amount,
+      method: p.method,
+      source: 'kassa',
+      employeeId: p.employeeId,
+      employeeName: nameOf(p.employeeId),
+      paymentId: p.id,
+      note: `${label} · ${p.month}${p.note === 'Oy yopildi' ? ' (oy yopildi)' : ''}`,
+      ...owner,
+    });
   }
 
   // Vaqt bo'yicha yuritish.

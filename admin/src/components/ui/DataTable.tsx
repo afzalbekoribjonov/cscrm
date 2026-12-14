@@ -103,6 +103,7 @@ export function DataTable<T>({
   refreshing = false,
   empty,
   rowActions,
+  rowActionsLabel,
   pagination,
   skeletonRows = 5,
 }: {
@@ -117,6 +118,8 @@ export function DataTable<T>({
   refreshing?: boolean;
   empty?: ReactNode;
   rowActions?: (row: T) => MenuItem[];
+  /** Menyu tugmasi nomi — ekran o'quvchi qaysi qatorniki ekanini aytsin ("Bekzod — amallar"). */
+  rowActionsLabel?: (row: T) => string;
   pagination?: { slice: PageSlice<unknown>; onPageChange: (p: number) => void };
   skeletonRows?: number;
 }) {
@@ -246,7 +249,7 @@ export function DataTable<T>({
                     ))}
                     {rowActions && (
                       <td className="ui-table__actions">
-                        <DropdownMenu items={rowActions(row)} />
+                        <DropdownMenu items={rowActions(row)} label={rowActionsLabel?.(row)} />
                       </td>
                     )}
                   </tr>

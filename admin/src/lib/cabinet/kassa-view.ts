@@ -102,10 +102,16 @@ export function moveEffect(m: CashMove): { value: number; onKassa: boolean } {
   return k !== 0 ? { value: k, onKassa: true } : { value: handDelta(m), onKassa: false };
 }
 
-/** Ilovadagi sarlavha: "Chiqim: Benzin" (to'lov olinganda — faqat tur). */
+/**
+ * Ilovadagi sarlavha: "Chiqim: Benzin" (to'lov olinganda — faqat tur).
+ * Bekor qilingan maosh izohi ilovada "Avans bekor qilindi · 2026-12" —
+ * tur nomida "bekor qilindi" bor, takrorlanmasin (faqat ko'rinish).
+ */
 export function moveTitle(m: CashMove): string {
   const label = MOVE_KIND_LABEL[m.kind];
-  return m.note && m.kind !== 'collect' ? `${label}: ${m.note}` : label;
+  if (!m.note || m.kind === 'collect') return label;
+  const note = m.kind.endsWith('_back') ? m.note.replace(/\s*bekor qilindi(?=\s*(·|$))/u, '').trim() || m.note : m.note;
+  return `${label}: ${note}`;
 }
 
 const fold = (s: string) => s.toLocaleLowerCase('uz').replace(/[ʻʼ'`‘’]/g, '');

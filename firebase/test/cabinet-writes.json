@@ -506,5 +506,248 @@
         }
       }
     }
+  },
+  {
+    "name": "maosh: avans kassadan (naqd)",
+    "updates": {
+      "payroll_payments/kab_p1": {
+        "employeeId": "e1",
+        "amount": 400000,
+        "kind": "advance",
+        "month": "2026-12",
+        "at": {
+          ".sv": "timestamp"
+        },
+        "note": "Dekabr avansi",
+        "byName": "Boshqaruvchi",
+        "method": "naqd"
+      },
+      "cash_moves/kab_p2": {
+        "at": {
+          ".sv": "timestamp"
+        },
+        "kind": "salary",
+        "amount": 400000,
+        "method": "naqd",
+        "source": "kassa",
+        "employeeId": "e1",
+        "employeeName": "Ali",
+        "byId": "owner1",
+        "byName": "Boshqaruvchi",
+        "paymentId": "kab_p1",
+        "note": "Avans · 2026-12"
+      },
+      "cash_balance/kassa/naqd": {
+        ".sv": {
+          "increment": -400000
+        }
+      },
+      "payroll_self/e1/2026-12/advance": {
+        ".sv": {
+          "increment": 400000
+        }
+      }
+    }
+  },
+  {
+    "name": "maosh: oylik kassasiz (kassa hali yoqilmagan)",
+    "updates": {
+      "payroll_payments/kab_q1": {
+        "employeeId": "e1",
+        "amount": 2500000,
+        "kind": "salary",
+        "month": "2026-11",
+        "at": {
+          ".sv": "timestamp"
+        },
+        "byName": "Boshqaruvchi"
+      }
+    }
+  },
+  {
+    "name": "maosh: kassadan berilgan oylikni o'chirish (pul kassaga qaytadi)",
+    "setup": {
+      "payroll_payments/pp9": {
+        "employeeId": "e1",
+        "amount": 300000,
+        "kind": "salary",
+        "month": "2026-11",
+        "at": 1,
+        "byName": "Boshqaruvchi",
+        "method": "karta"
+      }
+    },
+    "updates": {
+      "payroll_payments/pp9": null,
+      "cash_moves/kab_r1": {
+        "at": {
+          ".sv": "timestamp"
+        },
+        "kind": "salary_back",
+        "amount": 300000,
+        "method": "karta",
+        "source": "kassa",
+        "employeeId": "e1",
+        "employeeName": "Ali",
+        "byId": "owner1",
+        "byName": "Boshqaruvchi",
+        "paymentId": "pp9",
+        "note": "Oylik bekor qilindi · 2026-11"
+      },
+      "cash_balance/kassa/karta": {
+        ".sv": {
+          "increment": 300000
+        }
+      },
+      "payroll_self/e1/2026-11/salary": {
+        ".sv": {
+          "increment": -300000
+        }
+      }
+    }
+  },
+  {
+    "name": "maosh: kassasiz to'lovni o'chirish (kassaga tegmaydi)",
+    "updates": {
+      "payroll_payments/pp1": null
+    }
+  },
+  {
+    "name": "maosh: bonus yozish",
+    "updates": {
+      "payroll_adjustments/kab_t1": {
+        "employeeId": "e1",
+        "amount": 150000,
+        "kind": "bonus",
+        "month": "2026-12",
+        "at": {
+          ".sv": "timestamp"
+        },
+        "note": "Reja bajarildi",
+        "byName": "Boshqaruvchi"
+      },
+      "payroll_self/e1/2026-12/bonus": {
+        ".sv": {
+          "increment": 150000
+        }
+      }
+    }
+  },
+  {
+    "name": "maosh: jarima yozish",
+    "updates": {
+      "payroll_adjustments/kab_u1": {
+        "employeeId": "e1",
+        "amount": 50000,
+        "kind": "fine",
+        "month": "2026-12",
+        "at": {
+          ".sv": "timestamp"
+        },
+        "note": "Ishga kechikdi",
+        "byName": "Boshqaruvchi"
+      },
+      "payroll_self/e1/2026-12/fine": {
+        ".sv": {
+          "increment": 50000
+        }
+      }
+    }
+  },
+  {
+    "name": "maosh: bonusni o'chirish",
+    "updates": {
+      "payroll_adjustments/ad1": null,
+      "payroll_self/e1/2026-12/bonus": {
+        ".sv": {
+          "increment": -100000
+        }
+      }
+    }
+  },
+  {
+    "name": "maosh: oyni yopish (qolgan oylik kassadan beriladi)",
+    "updates": {
+      "payroll_payments/kab_v1": {
+        "employeeId": "e1",
+        "amount": 2800000,
+        "kind": "salary",
+        "month": "2026-12",
+        "at": {
+          ".sv": "timestamp"
+        },
+        "note": "Oy yopildi",
+        "byName": "Boshqaruvchi",
+        "method": "naqd"
+      },
+      "cash_moves/kab_v2": {
+        "at": {
+          ".sv": "timestamp"
+        },
+        "kind": "salary",
+        "amount": 2800000,
+        "method": "naqd",
+        "source": "kassa",
+        "employeeId": "e1",
+        "employeeName": "Ali",
+        "byId": "owner1",
+        "byName": "Boshqaruvchi",
+        "paymentId": "kab_v1",
+        "note": "Oylik · 2026-12 (oy yopildi)"
+      },
+      "cash_balance/kassa/naqd": {
+        ".sv": {
+          "increment": -2800000
+        }
+      },
+      "payroll_self/e1/2026-12/salary": {
+        ".sv": {
+          "increment": 2800000
+        }
+      },
+      "payroll_closed/2026-12/e1": {
+        "at": {
+          ".sv": "timestamp"
+        },
+        "accrued": 3500000,
+        "paid": 3500000,
+        "byName": "Boshqaruvchi"
+      },
+      "payroll_self/e1/2026-12/closedAt": {
+        ".sv": "timestamp"
+      }
+    }
+  },
+  {
+    "name": "maosh: oyni yopish (hammasi berilgan — faqat belgi)",
+    "updates": {
+      "payroll_closed/2026-12/e1": {
+        "at": {
+          ".sv": "timestamp"
+        },
+        "accrued": 700000,
+        "paid": 700000,
+        "byName": "Boshqaruvchi"
+      },
+      "payroll_self/e1/2026-12/closedAt": {
+        ".sv": "timestamp"
+      }
+    }
+  },
+  {
+    "name": "maosh: oyni qayta ochish",
+    "setup": {
+      "payroll_closed/2026-12/e1": {
+        "at": 1,
+        "accrued": 3500000,
+        "paid": 3500000,
+        "byName": "Boshqaruvchi"
+      },
+      "payroll_self/e1/2026-12/closedAt": 1
+    },
+    "updates": {
+      "payroll_closed/2026-12/e1": null,
+      "payroll_self/e1/2026-12/closedAt": null
+    }
   }
 ]

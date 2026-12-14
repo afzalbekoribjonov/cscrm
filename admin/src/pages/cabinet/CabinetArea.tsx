@@ -14,6 +14,8 @@ import { CabinetMessages } from './CabinetMessages';
 import { CabinetSubscription } from './CabinetSubscription';
 import { CabinetHome } from './home/CabinetHome';
 import { KassaPage } from './kassa/KassaPage';
+import { EmployeePayrollPage } from './payroll/EmployeePayrollPage';
+import { PayrollPage } from './payroll/PayrollPage';
 import { EmployeePage } from './staff/EmployeePage';
 import { StaffPage } from './staff/StaffPage';
 
@@ -35,6 +37,8 @@ export function cabinetRoutes() {
         <Route path="obuna" element={<CabinetSubscription />} />
         <Route path="xodimlar" element={<StaffPage />} />
         <Route path="xodimlar/:id" element={<EmployeePage />} />
+        <Route path="maosh" element={<PayrollPage />} />
+        <Route path="maosh/:id" element={<EmployeePayrollPage />} />
         <Route path="xabarlar" element={<CabinetMessages />} />
         <Route path="*" element={<Navigate to="/kabinet" replace />} />
       </Route>

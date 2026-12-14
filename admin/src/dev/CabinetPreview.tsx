@@ -6,8 +6,9 @@
  * Haqiqiy server va bazaga ULANMAYDI: javoblar shu fayldagi NAMUNAVIY
  * ma'lumot. Prod yig'ilishiga kirmaydi.
  *
- * Holatlar (URL): ?holat=bosh | xato | bloklangan | kutilmoqda | qoidasiz | oflayn
+ * Holatlar (URL): ?holat=bosh | xato | bloklangan | kutilmoqda | qoidasiz | kassasiz | oflayn
  *   qoidasiz — kassa va maosh yo'llari bazada hali ochilmagan holat;
+ *   kassasiz — eski qoidalar: maosh bor, kassa/bonus/yopish yo'q;
  *   oflayn — bazaga aloqa yo'q.
  * Sahifa: ?yol=/kabinet/obuna  (kun hisoboti: ?yol=/kabinet?kun=2026-12-01)
  *
@@ -221,7 +222,12 @@ if (scenario === 'oddiy') {
 }
 const db = memorySource(tree, {
   delayMs: 450,
-  denied: scenario === 'qoidasiz' ? ['cash_balance', 'payroll_staff', 'work_days'] : [],
+  denied:
+    scenario === 'qoidasiz'
+      ? ['cash_balance', 'payroll_staff', 'work_days', 'payroll_payments', 'payroll_adjustments', 'payroll_closed']
+      : scenario === 'kassasiz'
+        ? ['cash_balance', 'payroll_adjustments', 'payroll_closed']
+        : [],
 });
 if (scenario === 'oflayn') setTimeout(() => db.setOnline(false), 1200);
 

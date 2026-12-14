@@ -71,7 +71,12 @@ export type IconName =
   | 'unlock'
   | 'key'
   | 'user-plus'
-  | 'ban';
+  | 'ban'
+  | 'wallet'
+  | 'gift'
+  | 'award'
+  | 'gavel'
+  | 'verified';
 
 /** Har bir ikonka — 24x24 to'rda, faqat chiziqlar (stroke). */
 const PATHS: Record<IconName, React.ReactNode> = {
@@ -353,6 +358,40 @@ const PATHS: Record<IconName, React.ReactNode> = {
     <>
       <circle cx="12" cy="12" r="9" />
       <path d="m5.6 5.6 12.8 12.8" />
+    </>
+  ),
+  // --- Maosh ---
+  wallet: (
+    <>
+      <path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3" />
+      <rect x="3.5" y="8" width="17" height="11" rx="2.5" />
+      <path d="M20.5 11.5H17a2 2 0 0 0 0 4h3.5" />
+    </>
+  ),
+  gift: (
+    <>
+      <rect x="3.5" y="8.5" width="17" height="4" rx="1" />
+      <path d="M5 12.5V20h14v-7.5M12 8.5V20" />
+      <path d="M12 8.5c-1.5-3.5-5.5-4-5.5-1.5 0 1.3 1.6 1.5 5.5 1.5ZM12 8.5c1.5-3.5 5.5-4 5.5-1.5 0 1.3-1.6 1.5-5.5 1.5Z" />
+    </>
+  ),
+  award: (
+    <>
+      <circle cx="12" cy="9" r="5.5" />
+      <path d="m8.5 13.5-1.5 7 5-2.5 5 2.5-1.5-7" />
+    </>
+  ),
+  gavel: (
+    <>
+      <path d="m13 3.5 7.5 7.5-3 3L10 6.5Z" />
+      <path d="m12.5 10-8 8" />
+      <path d="M3.5 21h9" />
+    </>
+  ),
+  verified: (
+    <>
+      <path d="M12 3 14.4 4.8 17.4 4.6 18.3 7.5 20.8 9.2 19.8 12 20.8 14.8 18.3 16.5 17.4 19.4 14.4 19.2 12 21 9.6 19.2 6.6 19.4 5.7 16.5 3.2 14.8 4.2 12 3.2 9.2 5.7 7.5 6.6 4.6 9.6 4.8Z" />
+      <path d="m8.5 12 2.5 2.5 4.5-5" />
     </>
   ),
 };

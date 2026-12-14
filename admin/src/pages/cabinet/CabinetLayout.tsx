@@ -14,6 +14,7 @@ const NAV: { to: string; label: string; short: string; icon: IconName; end?: boo
   { to: '/kabinet', label: 'Biznes boshqaruvi', short: 'Asosiy', icon: 'grid', end: true },
   { to: '/kabinet/kassa', label: 'Kassa', short: 'Kassa', icon: 'money' },
   { to: '/kabinet/xodimlar', label: 'Xodimlar', short: 'Xodimlar', icon: 'people' },
+  { to: '/kabinet/maosh', label: 'Maosh', short: 'Maosh', icon: 'wallet' },
   { to: '/kabinet/obuna', label: 'Obuna va to\'lov', short: 'Obuna', icon: 'card' },
   { to: '/kabinet/xabarlar', label: 'Xabarlar', short: 'Xabarlar', icon: 'bell' },
 ];
@@ -61,6 +62,13 @@ export function CabinetLayout() {
   const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => setMenuOpen(false), [pathname]);
+
+  // Yangi sahifa doim yuqoridan boshlansin (ro'yxatdan xodim sahifasiga
+  // o'tganda pastda qolib ketmasin). Faqat YO'L o'zgarganda: oy, davr yoki
+  // filtr (URL parametrlari) almashsa skroll joyida qoladi.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
 
   if (!profile) return null;
   const status = profile.status;

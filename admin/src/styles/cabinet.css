@@ -1467,3 +1467,229 @@ button.cab-steps__btn:focus-visible { outline: none; box-shadow: var(--focus-rin
   .cab-pin > .btn { width: 100%; }
   .cab-kpi__text { font-size: var(--fs-16); }
 }
+
+/* ------------------------------------------------------------------ */
+/* Maosh (2026-12-13)                                                  */
+/* ------------------------------------------------------------------ */
+
+.cab-pay-head { flex-wrap: wrap; }
+.cab-pay-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--cab-gap); align-items: start; }
+.cab-pay-grid.is-wide { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); }
+.cab-pay-grid > :only-child { grid-column: 1 / -1; }
+.cab-pay-summary { display: grid; gap: var(--space-5, 20px); }
+.cab-pay-sticky { margin-inline: 0; }
+.cab-due { color: var(--info-ink); }
+
+/* Oy tanlash */
+.cab-month {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1, 4px);
+  min-width: 260px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.cab-month.is-closed { border-color: color-mix(in srgb, var(--success-ink) 35%, var(--border)); background: var(--success-soft); }
+.cab-month__label {
+  display: grid;
+  flex: 1;
+  justify-items: center;
+  gap: 1px;
+  min-width: 0;
+  padding: 4px var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.cab-month__label:hover { background: color-mix(in srgb, var(--text) 5%, transparent); }
+.cab-month__label:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.cab-month__name { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-16); font-weight: var(--fw-bold); white-space: nowrap; }
+.cab-month__name svg:last-child { color: var(--text-muted); }
+.cab-month__sub { font-size: var(--fs-12); color: var(--text-muted); }
+.cab-month.is-closed .cab-month__name,
+.cab-month.is-closed .cab-month__sub { color: var(--success-ink); }
+.cab-month.is-closed .cab-month__sub { font-weight: var(--fw-semibold); }
+.cab-cal__month { display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+.cab-cal__month.is-closed { border-color: color-mix(in srgb, var(--success-ink) 40%, var(--border)); background: var(--success-soft); color: var(--success-ink); }
+.cab-cal__month.is-closed.is-selected { background: var(--success-ink); border-color: var(--success-ink); color: #fff; }
+
+/* Hisob qatorlari */
+.cab-pay-lines { display: grid; margin: 0; }
+.cab-pay-lines > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 9px 0;
+  border-bottom: 1px solid var(--border);
+}
+.cab-pay-lines > div:first-child { padding-top: 0; }
+.cab-pay-lines dt { display: grid; gap: 1px; min-width: 0; font-weight: var(--fw-semibold); }
+.cab-pay-lines dt small { font-size: var(--fs-12); font-weight: var(--fw-regular, 400); color: var(--text-muted); overflow-wrap: anywhere; }
+.cab-pay-lines dd { flex: none; margin: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cab-pay-lines .is-total { border-bottom-width: 2px; border-bottom-color: var(--border-strong); }
+.cab-pay-lines .is-total dt,
+.cab-pay-lines .is-total dd,
+.cab-pay-lines .is-strong dt,
+.cab-pay-lines .is-strong dd { font-weight: var(--fw-heavy); font-size: var(--fs-16); }
+.cab-pay-lines .is-result,
+.cab-pay-lines .is-total.is-due,
+.cab-pay-lines .is-total.is-over {
+  margin-top: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+}
+.cab-pay-lines .is-due { background: var(--success-soft); }
+.cab-pay-lines .is-over { background: var(--danger-soft); }
+.cab-pay-lines .is-result.is-settled,
+.cab-pay-lines .is-result.is-zero { background: var(--surface-muted); }
+.cab-pay-lines .is-result.is-due dt,
+.cab-pay-lines .is-total.is-due dt,
+.cab-pay-lines .is-result.is-due .cab-money,
+.cab-pay-lines .is-total.is-due dd { color: var(--success-ink); }
+.cab-pay-lines .is-result.is-over dt,
+.cab-pay-lines .is-total.is-over dt,
+.cab-pay-lines .is-result.is-over .cab-money,
+.cab-pay-lines .is-total.is-over dd { color: var(--danger-ink); }
+.cab-pay-lines .is-result dt { align-self: center; font-weight: var(--fw-bold); }
+
+/* To'lov chizig'i: avans + oylik + qoldiq */
+.cab-paid { display: grid; gap: var(--space-2); }
+.cab-paid__track { display: flex; gap: 2px; height: 14px; border-radius: 7px; background: var(--surface-muted); overflow: hidden; }
+.cab-paid.is-compact .cab-paid__track { height: 6px; width: 96px; border-radius: 3px; justify-self: end; }
+.cab-paid__track > span { height: 100%; min-width: 3px; }
+.cab-paid__adv { background: color-mix(in srgb, var(--brand) 45%, var(--surface)); }
+.cab-paid__sal { background: var(--brand); }
+.cab-paid__over { background: var(--danger); }
+.cab-paid__rest { background: var(--surface-muted); box-shadow: inset 0 0 0 1px var(--border-strong); }
+.cab-paid__legend { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; font-size: var(--fs-13); color: var(--text-muted); }
+.cab-paid__legend > span { display: inline-flex; align-items: center; gap: 6px; }
+.cab-paid__legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
+.cab-paid__legend b { color: var(--text); font-variant-numeric: tabular-nums; }
+.cab-paid__legend .cab-neg b { color: var(--danger-ink); }
+.cab-paid__pct { margin-inline-start: auto; font-weight: var(--fw-bold); color: var(--text); }
+.cab-paid-cell { justify-items: end; gap: 3px; }
+
+/* Bo'limlar bo'yicha */
+.cab-dept { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.cab-dept__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px var(--space-3);
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.cab-dept__row:hover { background: var(--surface-muted); }
+.cab-dept__row:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.cab-dept__row.is-active { border-color: var(--brand); background: var(--brand-soft); }
+.cab-dept__head { display: flex; align-items: baseline; gap: var(--space-2); grid-column: 1 / -1; min-width: 0; }
+.cab-dept__name { overflow: hidden; font-weight: var(--fw-semibold); text-overflow: ellipsis; white-space: nowrap; }
+.cab-dept__people { flex: none; font-size: var(--fs-12); color: var(--text-muted); }
+.cab-dept__sum { flex: none; margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+.cab-dept__track { height: 8px; border-radius: 4px; background: var(--surface-muted); overflow: hidden; align-self: center; }
+.cab-dept__track > span { display: block; height: 100%; min-width: 3px; border-radius: 4px; background: var(--brand); }
+.cab-dept__share { font-size: var(--fs-12); font-weight: var(--fw-bold); color: var(--text-muted); font-variant-numeric: tabular-nums; min-width: 3ch; text-align: end; }
+
+/* Bugun */
+.cab-today { display: grid; margin: 0; padding: 0; list-style: none; }
+.cab-today li { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; border-bottom: 1px solid var(--border); min-width: 0; }
+.cab-today li:first-child { padding-top: 0; }
+.cab-today li:last-child { border-bottom: 0; }
+.cab-today__text { display: grid; flex: 1; gap: 1px; min-width: 0; }
+.cab-today__name { overflow: hidden; color: var(--text); font-weight: var(--fw-semibold); text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.cab-today__name:hover { color: var(--brand-ink); text-decoration: underline; }
+.cab-today__name:focus-visible { outline: none; border-radius: 4px; box-shadow: var(--focus-ring); }
+.cab-today__sub { overflow: hidden; font-size: var(--fs-12); color: var(--text-muted); text-overflow: ellipsis; white-space: nowrap; }
+.cab-today__sum { flex: none; font-variant-numeric: tabular-nums; }
+
+/* Jadval asboblari */
+.cab-pay-table { scroll-margin-top: calc(var(--sticky-offset, 0px) + 16px); }
+.cab-pay-tools { display: grid; gap: var(--space-3); }
+.cab-pay-tools__row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.cab-pay-tools .chips { flex-wrap: wrap; }
+.cab-pay-hint { display: flex; align-items: flex-start; gap: 6px; margin: 0; font-size: var(--fs-13); color: var(--text-muted); }
+.cab-pay-hint svg { flex: none; margin-top: 2px; }
+
+/* Oynalar */
+.cab-pay-brief { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); margin: 0; }
+.cab-pay-brief > div { display: grid; gap: 2px; padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: var(--surface-muted); min-width: 0; }
+.cab-pay-brief dt { font-size: var(--fs-12); color: var(--text-muted); }
+.cab-pay-brief dd { margin: 0; overflow: hidden; font-weight: var(--fw-bold); font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
+.cab-pay-brief .is-due { background: var(--success-soft); }
+.cab-pay-brief .is-due dd,
+.cab-pay-brief .is-due dt { color: var(--success-ink); }
+.cab-pay-brief .is-over { background: var(--danger-soft); }
+.cab-pay-brief .is-over dd,
+.cab-pay-brief .is-over dt { color: var(--danger-ink); }
+.cab-pay-change { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: var(--surface-muted); font-size: var(--fs-14); }
+.cab-pay-change span { color: var(--text-muted); }
+.cab-pay-change b { font-variant-numeric: tabular-nums; }
+
+/* Xodim sahifasi */
+.cab-pay-emp-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: var(--cab-gap); align-items: start; }
+.cab-pay-emp-col { display: grid; gap: var(--cab-gap); min-width: 0; }
+.cab-pay-actions { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: var(--space-2); }
+.cab-pay-actions .btn { justify-content: center; }
+.cab-pay-close.btn { background: var(--success); border-color: var(--success); color: #fff; }
+.cab-pay-close.btn:hover:not(:disabled) { background: color-mix(in srgb, var(--success) 88%, #000); }
+.cab-pay-today { display: grid; gap: var(--space-3); }
+.cab-pay-today ul,
+.cab-pay-day ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.cab-pay-today li,
+.cab-pay-day li { display: flex; justify-content: space-between; gap: var(--space-3); font-size: var(--fs-14); }
+.cab-pay-today li span,
+.cab-pay-day li span { color: var(--text-muted); }
+.cab-pay-today li b,
+.cab-pay-day li b { text-align: end; font-weight: var(--fw-semibold); }
+.cab-pay-today p { margin: 0; padding-top: var(--space-2); border-top: 1px solid var(--border); }
+.cab-pay-today p b { font-variant-numeric: tabular-nums; }
+.cab-pay-day { display: grid; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-muted); }
+.cab-pay-day__head { display: flex; align-items: center; gap: var(--space-3); }
+.cab-pay-day__head span { margin-inline-start: auto; font-weight: var(--fw-semibold); font-variant-numeric: tabular-nums; }
+.cab-pay-work { white-space: normal; }
+
+.cab-pay-list { display: grid; margin: 0; padding: 0; list-style: none; }
+.cab-pay-list li { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; border-bottom: 1px solid var(--border); min-width: 0; }
+.cab-pay-list li:first-child { padding-top: 0; }
+.cab-pay-list li:last-child { border-bottom: 0; padding-bottom: 0; }
+.cab-pay-list__icon { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--surface-muted); color: var(--text-muted); }
+.cab-pay-list__icon.is-advance { background: color-mix(in srgb, var(--brand) 12%, var(--surface)); color: var(--brand-ink); }
+.cab-pay-list__icon.is-salary { background: var(--brand-soft); color: var(--brand-ink); }
+.cab-pay-list__icon.is-bonus,
+.cab-pay-list__icon.is-reward { background: var(--success-soft); color: var(--success-ink); }
+.cab-pay-list__icon.is-fine { background: var(--danger-soft); color: var(--danger-ink); }
+.cab-pay-list__text { display: grid; flex: 1; gap: 1px; min-width: 0; }
+.cab-pay-list__text > span { font-size: var(--fs-12); color: var(--text-muted); overflow-wrap: anywhere; }
+.cab-pay-list__sum { flex: none; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+@media (max-width: 1180px) {
+  .cab-pay-grid.is-wide { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 980px) {
+  .cab-pay-grid,
+  .cab-pay-emp-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 720px) {
+  .cab-pay-head .cab-month { width: 100%; min-width: 0; }
+  .cab-pay-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cab-pay-actions .cab-pay-close { grid-column: 1 / -1; }
+  .cab-pay-tools__row .ui-input-wrap { flex: 1 1 100%; min-width: 0; }
+}
+@media (max-width: 520px) {
+  .cab-pay-brief { grid-template-columns: minmax(0, 1fr); }
+  .cab-pay-brief > div { display: flex; justify-content: space-between; align-items: baseline; }
+  .cab-paid__pct { margin-inline-start: 0; flex-basis: 100%; }
+}

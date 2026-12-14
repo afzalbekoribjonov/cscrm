@@ -33,7 +33,7 @@ const MODES: { id: Mode; label: string }[] = [
   { id: 'month', label: 'Oy' },
 ];
 
-const SHORT_MONTHS = ['Yan', 'Fev', 'Mar', 'Apr', 'May', 'Iyn', 'Iyl', 'Avg', 'Sen', 'Okt', 'Noy', 'Dek'];
+export const SHORT_MONTHS = ['Yan', 'Fev', 'Mar', 'Apr', 'May', 'Iyn', 'Iyl', 'Avg', 'Sen', 'Okt', 'Noy', 'Dek'];
 
 /**
  * Ko'rsatilayotgan oy kunlarining tushumi — kalendar "issiqlik" rangi

@@ -611,6 +611,47 @@ qilish), maosh turi, vakolatlar.
   vakolat yoki maosh yozishga urinish) rad etiladi. Baza qoidalari
   o'zgarmadi.
 
+### Maosh (2026-12-14)
+
+`/kabinet/maosh?oy=YYYY-MM` — oy bo'yicha har bir xodimning hisobi
+(ilovadagi "Maosh" sahifasi bilan AYNAN bir xil hisob,
+`lib/cabinet/payroll.ts` ↔ `payroll.dart` / `payroll_math.dart`):
+hisoblangan, berilgan, qoldiq va "oy yopildi X/Y" ko'rsatkichlari; oy
+tarkibi (qat'iy, ishbayi, bonus, jarima) va to'lov chizig'i; bo'limlar
+bo'yicha (bosilsa jadval filtrlanadi); kunlik ishbayi grafigi; "Bugun"
+(kim qancha ishlab topdi); xodimlar jadvali (bo'lim va holat filtri,
+qidiruv, 10 qatordan sahifalab, filtrlar URL'da). `/kabinet/maosh/:id` —
+xodimning oylik hisobi: hisob qatorlari (yig'indisi = jami hisoblangan),
+avans va oylik, natija, to'lovlar, bonus/mukofot/jarima, kunlar bo'yicha
+ish (grafik + jadval).
+
+* **Formula** (o'zgarmadi): hisoblangan = qat'iy + ishbayi + bonus +
+  mukofot − jarima − qayta yuvish jarimasi; qoldiq = hisoblangan − berilgan.
+  Ro'yxatga kiradi: faol xodimlar va oyda ishi, to'lovi yoki bonus/jarimasi
+  bo'lgan har qanday xodim (o'chirilganlar — yo'q). Saralash, bo'limlar
+  (eng ko'p topgan ish turi bo'yicha) va yashil oylar ilova bilan bir xil.
+* **Umumiy qoldiq** — faqat qoldig'i bor xodimlar yig'indisi; ortiqcha
+  berilgan pul ALOHIDA ko'rsatiladi (birining ortiqchasi boshqasining
+  qoldig'ini yopmaydi). Ilovada sof farq ko'rsatiladi — kabinet aniqroq,
+  hisobning o'zi bir xil.
+* **Yozuvlar ilovadagi `PayrollService` bilan aynan bir xil**: avans/oylik
+  (`payroll_payments`; kassa yoqilgan bo'lsa — `salary` kassa harakati va
+  `payroll_self`), to'lovni o'chirish (kassadan berilgan bo'lsa pul kassaga
+  qaytadi — `salary_back`), bonus/mukofot/jarima (`payroll_adjustments` +
+  `payroll_self`, kassaga tegmaydi), oyni yopish (qolgan oylik kassadan
+  beriladi va oy belgilanadi — BITTA yozuvda), qayta ochish.
+* **Ilovadagi shartlar**: avans va oylik — maosh turi belgilangan va oy
+  yopilmagan bo'lsa; bonus, mukofot, jarima va oyni yopish — kassa yoqilgan
+  va oy maosh hisobida bo'lsa (2026-12 dan). Kassa holati aniqlanmaguncha
+  pul yozilmaydi. O'chirishdan oldin yozuv hali borligi tekshiriladi (ikki
+  marta qaytarilmaydi). Joriy oyni yopishda ogohlantirish chiqadi.
+* Kassa jurnalida bekor qilingan maosh: "Maosh to'lovi bekor qilindi:
+  Avans · 2026-12" (izohdagi takror ko'rsatilmaydi; bazadagi yozuv —
+  ilovadagi kabi).
+* Qoidalar sinovi: 10 ta yangi yozuv `cabinet-writes.json` da — ega nomidan
+  o'tadi; to'xtatilgan biznesda va xodim nomidan rad etiladi (jami 263
+  holat). Baza qoidalari o'zgarmadi.
+
 ## Ilova qonuniyatlari, ombor va bo'lib topshirish (2026-11)
 
 | Narsa | Qayerda | Izoh |

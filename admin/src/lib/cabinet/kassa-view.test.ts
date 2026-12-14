@@ -107,6 +107,10 @@ describe('jurnal guruhlari va matnlar', () => {
     const paid = mv({ kind: 'collect', amount: 1, orderId: 1840, note: 'izoh', employeeId: 'e1' });
     expect(moveTitle(paid)).toBe("To'lov olindi");
     expect(moveSub(paid)).toBe('№ 1840 · Naqd');
+    // Bekor qilingan maosh: "bekor qilindi" ikki marta yozilmaydi.
+    expect(moveTitle(mv({ kind: 'salary_back', amount: 1, note: 'Avans bekor qilindi · 2026-12' }))).toBe("Maosh to'lovi bekor qilindi: Avans · 2026-12");
+    expect(moveTitle(mv({ kind: 'salary', amount: 1, note: 'Oylik · 2026-12 (oy yopildi)' }))).toBe('Maosh berildi: Oylik · 2026-12 (oy yopildi)');
+    expect(moveTitle(mv({ kind: 'salary_back', amount: 1, note: 'bekor qilindi' }))).toBe("Maosh to'lovi bekor qilindi: bekor qilindi");
   });
 
   it("qidiruv: tutuq belgisiz, bir nechta so'z, buyurtma raqami", () => {

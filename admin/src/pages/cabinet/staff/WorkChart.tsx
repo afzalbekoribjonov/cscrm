@@ -9,7 +9,7 @@ import { dayLabel, WEEKDAY_NAMES, weekdayOf, ymdOf } from '@/lib/cabinet/time';
 
 import { niceScale } from '../home/DailyChart';
 
-function useWidth<T extends HTMLElement>() {
+export function useWidth<T extends HTMLElement>() {
   const ref = useRef<T | null>(null);
   const [width, setWidth] = useState(0);
   useEffect(() => {

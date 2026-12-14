@@ -221,8 +221,10 @@ qoplangan).
   maosh turi, bloklash va o'chirish; jamoa ko'rsatkichlari, kim qancha
   ishladi, bo'limlar qamrovi, xodim kartasi (kunlik ish grafigi, ishbayi
   tafsiloti, qo'lidagi pul)
-- Qoldi: maosh bo'limi, hisobotni yuklab olish (Excel/PDF), buyurtmalar
-  ro'yxati
+- ✅ Maosh (2026-12-14): oy bo'yicha hisob (ilovadagi bilan aynan bir
+  xil), bo'limlar, kunlik ishbayi grafigi, xodim hisobi; kabinetdan avans,
+  oylik (kassadan), bonus, mukofot, jarima, oyni yopish va qayta ochish
+- Qoldi: hisobotni yuklab olish (Excel/PDF), buyurtmalar ro'yxati
 
 ## ✅ 6-bosqich — to'lovni rasmiylashtirish (bajarildi)
 

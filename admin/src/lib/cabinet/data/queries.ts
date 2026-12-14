@@ -26,6 +26,7 @@ import {
   asMap,
 } from '../model';
 import { type CashMove, parseMoves } from '../cash';
+import { parseAdjustments, parseCloses, parsePayments, parseRates } from '../payroll';
 import { parseWorkDays, type WorkTally } from '../tally';
 import { dayKeyOf, type Period, periodEnd } from '../time';
 import { describeError, type QuerySpec } from './source';
@@ -83,6 +84,8 @@ export const SPEC = {
   cash: { path: 'cash_balance' } as QuerySpec,
   active: { path: 'orders', orderByChild: 'active', equalTo: true, limitToLast: ACTIVE_LIMIT } as QuerySpec,
   debtors: { path: 'orders', orderByChild: 'debtAmount', startAt: 0.01 } as QuerySpec,
+  closes: { path: 'payroll_closed' } as QuerySpec,
+  rates: { path: 'payroll_rates' } as QuerySpec,
 };
 
 /* ------------------------------------------------------------------ */
@@ -166,6 +169,24 @@ export function useEmployeeMoves(employeeId: string | null) {
     ),
   );
 }
+
+/* ------------------------------------------------------------------ */
+/* Maosh (ilovadagi `PayrollService` so'rovlari)                       */
+/* ------------------------------------------------------------------ */
+
+/** Oy hisobidan berilgan avans va oyliklar — `month` indeksi bilan. */
+export function usePayments(month: string | null) {
+  return slot(useLive(month ? { path: 'payroll_payments', orderByChild: 'month', equalTo: month } : null, parsePayments));
+}
+
+/** Oyning bonus, mukofot va jarimalari. */
+export function useAdjustments(month: string | null) {
+  return slot(useLive(month ? { path: 'payroll_adjustments', orderByChild: 'month', equalTo: month } : null, parseAdjustments));
+}
+
+/** Barcha yopilgan oylar (oylar × xodimlar — kichik tugun). */
+export const useCloses = () => slot(useLive(SPEC.closes, parseCloses));
+export const useRates = () => slot(useLive(SPEC.rates, parseRates));
 
 /* ------------------------------------------------------------------ */
 /* Ikki oynani birlashtirish                                           */

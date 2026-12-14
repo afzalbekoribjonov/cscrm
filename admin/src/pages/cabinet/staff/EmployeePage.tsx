@@ -580,12 +580,12 @@ export function EmployeePage() {
   );
 }
 
-function BackLink({ to }: { to: string }) {
+export function BackLink({ to, label = 'Xodimlar' }: { to: string; label?: string }) {
   return (
     <nav className="cab-back" aria-label="Orqaga">
       <Link to={to} className="cab-back__link">
         <Icon name="chevron-left" size={18} />
-        Xodimlar
+        {label}
       </Link>
     </nav>
   );

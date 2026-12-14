@@ -309,7 +309,7 @@ export class CashBatch {
 }
 
 /** Yangi (push) kalit: `path` — biznes ildiziga nisbatan to'plam. */
-export type NewKey = (path: 'cash_moves' | 'expenses') => string;
+export type NewKey = (path: 'cash_moves' | 'expenses' | 'payroll_payments' | 'payroll_adjustments') => string;
 
 /* ------------------------------------------------------------------ */
 /* Amallar                                                             */

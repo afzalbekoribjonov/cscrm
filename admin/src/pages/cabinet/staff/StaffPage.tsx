@@ -521,6 +521,7 @@ export function StaffPage() {
           sort={table.sort}
           onSortChange={table.setSort}
           rowActions={menu}
+          rowActionsLabel={(x) => `${x.name} — amallar`}
           pagination={table.slice && visible.length > PAGE ? { slice: table.slice, onPageChange: table.setPage } : undefined}
           empty={
             rows.length === 0 ? (
