@@ -10,12 +10,17 @@ import { useOnline, useUnsavedGuard } from '@/lib/cabinet/data/store';
 import { useOwnerAuth } from '@/lib/owner-auth';
 import { useTheme } from '@/lib/theme';
 
-const NAV: { to: string; label: string; short: string; icon: IconName; end?: boolean }[] = [
+/**
+ * Kabinet bo'limlari. `tab: false` — telefondagi pastki menyuda yo'q (joy
+ * tor): yon menyuda (☰) va obuna ogohlantirishidagi havolada bor.
+ */
+const NAV: { to: string; label: string; short: string; icon: IconName; end?: boolean; tab?: false }[] = [
   { to: '/kabinet', label: 'Biznes boshqaruvi', short: 'Asosiy', icon: 'grid', end: true },
   { to: '/kabinet/kassa', label: 'Kassa', short: 'Kassa', icon: 'money' },
   { to: '/kabinet/xodimlar', label: 'Xodimlar', short: 'Xodimlar', icon: 'people' },
   { to: '/kabinet/maosh', label: 'Maosh', short: 'Maosh', icon: 'wallet' },
-  { to: '/kabinet/obuna', label: 'Obuna va to\'lov', short: 'Obuna', icon: 'card' },
+  { to: '/kabinet/hisobotlar', label: 'Hisobotlar', short: 'Hisobot', icon: 'doc' },
+  { to: '/kabinet/obuna', label: 'Obuna va to\'lov', short: 'Obuna', icon: 'card', tab: false },
   { to: '/kabinet/xabarlar', label: 'Xabarlar', short: 'Xabarlar', icon: 'bell' },
 ];
 
@@ -187,7 +192,7 @@ export function CabinetLayout() {
 
           {/* Telefonda — bosh barmoq yetadigan pastki menyu. */}
           <nav className="cab-tabbar" aria-label="Kabinet bo'limlari">
-            {NAV.map((item) => (
+            {NAV.filter((item) => item.tab !== false).map((item) => (
               <NavLink key={item.to} to={item.to} end={item.end} className={({ isActive }) => cx('cab-tabbar__link', isActive && 'is-active')}>
                 <Icon name={item.icon} size={21} />
                 <span>{item.short}</span>

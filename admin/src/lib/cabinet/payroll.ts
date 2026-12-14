@@ -453,6 +453,15 @@ export function payrollTotals(rows: readonly MonthPayroll[]): PayrollTotals {
 /** Ro'yxatdagi holat (filtr uchun). Yarim so'mdan kichik farq — hisob tugagan. */
 export type PayStatus = 'closed' | 'due' | 'over' | 'settled' | 'unset';
 
+/** Holat nomi — ro'yxatda, hisobotda va Excelda bir xil. */
+export const PAY_STATUS_LABEL: Record<PayStatus, string> = {
+  closed: 'Oy yopilgan',
+  due: 'Beriladi',
+  over: 'Ortiqcha berilgan',
+  settled: 'To\'liq berilgan',
+  unset: 'Sozlanmagan',
+};
+
 export function payStatus(r: MonthPayroll): PayStatus {
   if (r.closed) return 'closed';
   if (!r.configured) return 'unset';

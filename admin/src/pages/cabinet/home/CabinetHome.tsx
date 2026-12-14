@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
-import { Alert, ChartCard } from '@/components/ui';
+import { Alert, ButtonLink, ChartCard } from '@/components/ui';
 import { useNow } from '@/lib/cabinet/data/provider';
 import { useCabinetData } from '@/lib/cabinet/data/store';
 import { useDashboard } from '@/lib/cabinet/data/useDashboard';
@@ -9,6 +9,7 @@ import { som } from '@/lib/cabinet/format';
 import { dayLabel, dayPeriod, dayStartOf, type Period, periodFromParams, periodToParams, weekdayOf, WEEKDAY_NAMES } from '@/lib/cabinet/time';
 import { useOwnerAuth } from '@/lib/owner-auth';
 
+import { reportsHref } from '../reports/link';
 import { Sheet } from '../Sheet';
 import { DebtBlock, ExpensesBlock, IncomeMixBlock, KassaBlock, QualityBlock, SalesBlock, TeamBlock, WorkBlock } from './blocks';
 import { DailyChart, SERIES } from './DailyChart';
@@ -93,6 +94,9 @@ export function CabinetHome() {
             {dayLabel(now, now)}, {WEEKDAY_NAMES[weekdayOf(now)]} · barcha raqamlar ilovadagi hisob bilan bir xil
           </p>
         </div>
+        <ButtonLink to={reportsHref(periodToParams(period, now))} variant="outline" icon="download">
+          Hisobot (Excel, PDF)
+        </ButtonLink>
       </header>
 
       <div className="cab-sticky">

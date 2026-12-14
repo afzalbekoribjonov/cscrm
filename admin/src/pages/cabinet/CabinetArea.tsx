@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 
 import { RouteLoading } from '@/components/RouteLoading';
@@ -19,6 +20,9 @@ import { PayrollPage } from './payroll/PayrollPage';
 import { EmployeePage } from './staff/EmployeePage';
 import { StaffPage } from './staff/StaffPage';
 
+// Hisobotlar (Excel yozuvchisi, hujjat) — faqat shu sahifa ochilganda yuklanadi.
+const ReportsPage = lazy(() => import('./reports/ReportsPage').then((m) => ({ default: m.ReportsPage })));
+
 function RequireOwner() {
   const { profile, ready } = useOwnerAuth();
   if (!ready) return <RouteLoading label="Tekshirilmoqda…" />;
@@ -39,6 +43,14 @@ export function cabinetRoutes() {
         <Route path="xodimlar/:id" element={<EmployeePage />} />
         <Route path="maosh" element={<PayrollPage />} />
         <Route path="maosh/:id" element={<EmployeePayrollPage />} />
+        <Route
+          path="hisobotlar"
+          element={
+            <Suspense fallback={<RouteLoading label="Hisobotlar yuklanmoqda…" />}>
+              <ReportsPage />
+            </Suspense>
+          }
+        />
         <Route path="xabarlar" element={<CabinetMessages />} />
         <Route path="*" element={<Navigate to="/kabinet" replace />} />
       </Route>

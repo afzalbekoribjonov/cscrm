@@ -6,6 +6,7 @@ import {
   Alert,
   Badge,
   Button,
+  ButtonLink,
   Card,
   ChartCard,
   ChipGroup,
@@ -57,6 +58,7 @@ import { formatTime } from '@/lib/dates';
 import { useOwnerAuth } from '@/lib/owner-auth';
 
 import { RankBars } from '../home/charts';
+import { DOC_BACK_STATE, reportsHref } from '../reports/link';
 import { BlockState, Money } from '../home/parts';
 import { PeriodBar } from '../home/PeriodBar';
 import { Sheet } from '../Sheet';
@@ -172,6 +174,9 @@ export function KassaPage() {
           <Button icon="edit" disabled={writeDisabled} onClick={() => setExpenseState({ mode: 'add' })}>
             Xarajat
           </Button>
+          <ButtonLink variant="outline" icon="download" to={reportsHref(periodToParams(period, now), 'kassa')} state={DOC_BACK_STATE}>
+            Hisobot
+          </ButtonLink>
         </div>
       </header>
 

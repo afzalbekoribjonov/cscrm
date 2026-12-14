@@ -55,6 +55,16 @@ export interface Block<T> {
   unavailable?: boolean;
 }
 
+/** Hisobot uchun davrdagi xom ro'yxatlar. */
+export interface PeriodLists {
+  /** Davrda topshirilgan buyurtmalar. */
+  delivered: Order[];
+  /** Davrda qabul qilingan buyurtmalar. */
+  created: Order[];
+  /** Davr kunlaridagi ish; `null` — ish hisobi bazada hali ochilmagan. */
+  workDays: WorkDays | null;
+}
+
 export interface Dashboard {
   period: Period;
   compare: Period;
@@ -71,6 +81,8 @@ export interface Dashboard {
   expenses: Block<ExpenseSummary>;
   kassa: Block<KassaSummary>;
   debts: Block<DebtSummary>;
+  /** Hisobot uchun xom ro'yxatlar (faqat davrniki). */
+  lists: Block<PeriodLists>;
   employees: Employee[];
   /** Asosiy ma'lumotga umuman ruxsat yo'q — sahifa ogohlantiradi. */
   denied: boolean;
@@ -296,6 +308,17 @@ export function useDashboard(period: Period, now: number): Dashboard {
     return { data: debtSummary(debtors.data ?? []), loading: false, error: null };
   }, [...sig(debtors)]);
 
+  const lists = useMemo((): Block<PeriodLists> => {
+    const s = combine(deliveredMain, created, workMain);
+    if (s.error) return failed(s.error);
+    if (s.loading) return pending();
+    return {
+      data: { delivered: delivered.current, created: created.data ?? [], workDays: workUnavailable ? null : (workMain.data ?? EMPTY_DAYS) },
+      loading: false,
+      error: null,
+    };
+  }, [delivered.current, workUnavailable, ...sig(deliveredMain, created, workMain)]);
+
   return {
     period,
     compare,
@@ -311,6 +334,7 @@ export function useDashboard(period: Period, now: number): Dashboard {
     expenses: expenseBlock,
     kassa,
     debts,
+    lists,
     employees: employeeList,
     denied: deliveredMain.unavailable || created.unavailable || employees.unavailable,
   };

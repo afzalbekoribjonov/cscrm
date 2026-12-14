@@ -4,15 +4,15 @@ import { Icon } from '@/components/Icon';
 import { Badge } from '@/components/ui';
 import { cx } from '@/components/ui/logic';
 import { som } from '@/lib/cabinet/format';
-import type { MonthPayroll, PayrollTotals, PayStatus } from '@/lib/cabinet/payroll';
+import { type MonthPayroll, PAY_STATUS_LABEL, type PayrollTotals, type PayStatus } from '@/lib/cabinet/payroll';
 
 /** Ro'yxatdagi holat — matn bilan (rang yolg'iz emas). */
 export const STATUS_META: Record<PayStatus, { label: string; tone: 'success' | 'info' | 'danger' | 'neutral' | 'warning' }> = {
-  closed: { label: 'Oy yopilgan', tone: 'success' },
-  due: { label: 'Beriladi', tone: 'info' },
-  over: { label: 'Ortiqcha berilgan', tone: 'danger' },
-  settled: { label: 'To\'liq berilgan', tone: 'success' },
-  unset: { label: 'Sozlanmagan', tone: 'warning' },
+  closed: { label: PAY_STATUS_LABEL.closed, tone: 'success' },
+  due: { label: PAY_STATUS_LABEL.due, tone: 'info' },
+  over: { label: PAY_STATUS_LABEL.over, tone: 'danger' },
+  settled: { label: PAY_STATUS_LABEL.settled, tone: 'success' },
+  unset: { label: PAY_STATUS_LABEL.unset, tone: 'warning' },
 };
 
 export function StatusBadge({ status }: { status: PayStatus }) {

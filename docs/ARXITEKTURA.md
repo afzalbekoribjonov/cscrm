@@ -652,6 +652,46 @@ ish (grafik + jadval).
   o'tadi; to'xtatilgan biznesda va xodim nomidan rad etiladi (jami 263
   holat). Baza qoidalari o'zgarmadi.
 
+### Hisobotlar — Excel va PDF (2026-12-14)
+
+`/kabinet/hisobotlar` — davr URL'da (`kun`, `dan`/`gacha`, `oy` — bosh
+sahifadagidek). "To'liq hisobot" (barcha bo'limlar bitta faylda) va 9 ta
+bo'lim: umumiy, tushumlar, chiqimlar, buyurtmalar, xizmatlar, xodimlar ishi,
+kassa jurnali, maosh (davr oyi), qarzdorlar (hozirgi holat).
+`?hujjat=<bo'lim|toliq>` — hujjatni ochadi (Kassa va Maosh sahifalaridagi
+"Hisobot" tugmasi shu havola; yopilganda o'sha sahifaga qaytadi).
+
+* **Model** — `lib/cabinet/report.ts`: ma'lumotdan bitta `ReportDoc`
+  (bo'limlar → ko'rsatkich guruhlari, jadvallar, izohlar). Excel ham, ekran
+  va PDF ham SHU modeldan chiziladi — ikki xil hisob yo'q. Kirish
+  `useDashboard` + `usePayrollMonth` dan (`reports/data.ts`), shuning uchun
+  raqamlar bosh sahifa, Kassa va Maosh bilan aynan bir xil. Sinovlar
+  (`report.test.ts`): kunlar yig'indisi = davr tushumi, to'langan + qarz =
+  yakuniy narx, xodimlar ishbayi = bosh sahifadagi ishbayi, kassa jurnali
+  sofi = kirdi − chiqdi, maosh qoldig'i va h.k.; NaN yo'qligi; bo'sh biznes.
+* **Excel** — `lib/cabinet/xlsx.ts`: qo'lda yozilgan OOXML (yangi kutubxona
+  yo'q), ZIP siqish brauzerning `CompressionStream` bilan (bo'lmasa —
+  siqilmagan). Har jadval alohida varaq: sarlavha, muzlatilgan sarlavha
+  qatori, filtr, A4 (kenglikka sig'adi, keng jadval — yotiq), har sahifada
+  sarlavha qatori; sanalar haqiqiy Excel sanasi; jami qatori
+  `SUBTOTAL(9, …)` formulasi (filtrlansa — ko'rinayotganlar jami).
+  `Xulosa` varag'ida ko'rsatkichlar. Excel 2016 da tekshirildi: fayllar
+  tiklashsiz ochiladi, formulalar qayta hisoblanganda farq 0.
+* **PDF** — brauzerning chop etish oynasi ("PDF sifatida saqlash"):
+  `@page` A4, keng bo'limlar yotiq sahifada (`page: wide`), jadval sarlavhasi
+  har sahifada takrorlanadi; ekrandagi uzun jadvallar 25 qatordan
+  yig'iladi, chop etishda hammasi chiqadi. Hujjat ochiq paytda
+  `document.title` = fayl nomi (saqlanadigan PDF nomi shu).
+* **Fayl nomi**: `Biznes-nomi_bo'lim_davr.xlsx` (masalan
+  `Toza-Gilam_hisobot_2026-12.xlsx`, `…_kassa_2026-12-01_2026-12-14.xlsx`).
+* Ma'lumoti o'qilmagan bo'lim (baza qoidalari joylanmagan) hujjatga
+  kirmaydi va izohda aytiladi; oflayn bo'lsa — "oxirgi yuklangan
+  ma'lumot" izohi. Qayta yuvish jarimasi: bosh sahifa va "Xodimlar ishi"da
+  ishbayidan ayirilgan, Maoshda "Jarimalar" qatorida — hujjatda shu
+  izohlanadi.
+* Sahifa alohida bo'lak bo'lib yuklanadi (`React.lazy`) — kabinetning
+  qolgan qismi og'irlashmaydi.
+
 ## Ilova qonuniyatlari, ombor va bo'lib topshirish (2026-11)
 
 | Narsa | Qayerda | Izoh |

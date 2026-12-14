@@ -6,6 +6,7 @@ import {
   Avatar,
   Badge,
   Button,
+  ButtonLink,
   Card,
   ChipGroup,
   type Column,
@@ -40,6 +41,7 @@ import { useOwnerAuth } from '@/lib/owner-auth';
 
 import { KpiCard } from '../home/Hero';
 import { BlockState, Empty, Money } from '../home/parts';
+import { DOC_BACK_STATE, reportsHref } from '../reports/link';
 import { useMonthParam, usePayrollActions } from './actions';
 import { usePayrollMonth } from './data';
 import { CloseMonthDialog, monthTitle, PaymentDialog } from './dialogs';
@@ -310,7 +312,12 @@ export function PayrollPage() {
           <h1 className="cab-home__title">Maosh</h1>
           <p className="cab-home__sub">Har bir xodimning oylik hisobi · ilovadagi maosh hisobi bilan bir xil</p>
         </div>
-        <MonthSwitcher month={month} current={current} onChange={setMonth} closed={data.green} />
+        <div className="cab-pay-head__end">
+          <MonthSwitcher month={month} current={current} onChange={setMonth} closed={data.green} />
+          <ButtonLink variant="outline" icon="download" to={reportsHref({ oy: month }, 'maosh')} state={DOC_BACK_STATE}>
+            Hisobot
+          </ButtonLink>
+        </div>
       </header>
 
       {actions.lock && rows.length > 0 && (

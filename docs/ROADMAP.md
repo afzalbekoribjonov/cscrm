@@ -224,7 +224,11 @@ qoplangan).
 - ✅ Maosh (2026-12-14): oy bo'yicha hisob (ilovadagi bilan aynan bir
   xil), bo'limlar, kunlik ishbayi grafigi, xodim hisobi; kabinetdan avans,
   oylik (kassadan), bonus, mukofot, jarima, oyni yopish va qayta ochish
-- Qoldi: hisobotni yuklab olish (Excel/PDF), buyurtmalar ro'yxati
+- ✅ Hisobotlar (2026-12-14): istalgan kun/oraliq/oy uchun Excel (.xlsx)
+  va PDF (A4, chop etish oynasi orqali) — to'liq hisobot yoki 9 bo'limdan
+  biri (umumiy, tushumlar, chiqimlar, buyurtmalar, xizmatlar, xodimlar ishi,
+  kassa jurnali, maosh, qarzdorlar); raqamlar sahifalardagi bilan bir xil
+- Qoldi: buyurtmalar ro'yxati
 
 ## ✅ 6-bosqich — to'lovni rasmiylashtirish (bajarildi)
 
