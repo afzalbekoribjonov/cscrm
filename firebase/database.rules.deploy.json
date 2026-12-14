@@ -56,6 +56,10 @@
         "tenantId"
       ]
     },
+    "web_push_subs": {
+      ".read": false,
+      ".write": false
+    },
     "telegram": {
       ".read": false,
       ".write": false

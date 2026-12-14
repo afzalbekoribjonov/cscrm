@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart' hide Text;
 import 'package:package_info_plus/package_info_plus.dart';
 
@@ -14,6 +15,7 @@ import 'change_account_pin_screen.dart';
 import 'set_app_pin_screen.dart';
 import 'widgets/account_header.dart';
 import 'widgets/settings_group.dart';
+import 'widgets/web_push_group.dart';
 
 /// Ilova sozlamalari: yozuv (lotin/kirill), mavzu, xavfsizlik va hisob.
 class SettingsScreen extends StatefulWidget {
@@ -186,6 +188,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ],
           ),
           const SizedBox(height: 24),
+
+          // Veb-versiyada (iPhone, brauzer) bildirishnomani foydalanuvchi o'zi yoqadi.
+          if (kIsWeb) ...[
+            const WebPushGroup(),
+            const SizedBox(height: 24),
+          ],
 
           SettingsGroup(
             title: 'Xavfsizlik',

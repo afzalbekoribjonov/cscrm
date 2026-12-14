@@ -686,6 +686,10 @@ const CASES = [
     (e) => staff(e, 'e1', 't8').ref('tenants/t8/orders/1/status').set('yuvishda'), 'ok'],
   ['litsenziya sanasi buzilgan (matn) — to\'smaymiz',
     (e) => staff(e, 'e1', 't9').ref('tenants/t9/orders/1/status').set('yuvishda'), 'ok'],
+  ['hujum: veb-push obunalarini o\'qish (boshqalarning manzil va kalitlari)',
+    (e) => read(owner(e), 'web_push_subs'), 'rad'],
+  ['hujum: veb-push obunasini to\'g\'ridan-to\'g\'ri yozish (faqat backend orqali)',
+    (e) => owner(e).ref('web_push_subs/x').set({ endpoint: 'https://web.push.apple.com/x', tenantId: 't1' }), 'rad'],
   ['hujum: muddati o\'tgan biznes litsenziyani o\'zi uzaytira olmaydi',
     (e) => owner(e, 't4', 'owner4').ref('tenants/t4/license/expiresAt').set(NOW + 365 * DAY), 'rad'],
 ];

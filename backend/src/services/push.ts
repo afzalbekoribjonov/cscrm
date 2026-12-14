@@ -1,11 +1,21 @@
 import { getMessaging } from 'firebase-admin/messaging';
 
+import { env } from '../config/env.js';
 import { db } from '../lib/firebase.js';
 import {
   audienceMatches,
   type Audience,
   type AudienceGroup,
 } from './audience.js';
+import {
+  deriveVapidKeys,
+  isAllowedEndpoint,
+  isValidKeys,
+  sendWebPush,
+  subscriptionId,
+  type VapidKeys,
+  type WebPushKeys,
+} from './webpush.js';
 
 /**
  * Push bildirishnomalar (FCM).
@@ -123,15 +133,24 @@ export async function sendToAudience(
   return sendPush({ ...params, filter: (t) => tokenInAudience(t, audience) });
 }
 
-/**
- * Qurilmalarga xabar yuboradi; [filter] berilsa — faqat mos kelganlariga.
- */
-export async function sendPush(params: {
+type PushParams = {
   title: string;
   body: string;
   data?: Record<string, string>;
   filter?: (token: PushToken) => boolean;
-}): Promise<{ sent: number; failed: number; removed: number }> {
+};
+type PushResult = { sent: number; failed: number; removed: number };
+
+/**
+ * Qurilmalarga xabar yuboradi; [filter] berilsa — faqat mos kelganlariga.
+ * Android ilova — FCM orqali; veb-ilova (iPhone, brauzer) — Web Push orqali.
+ */
+export async function sendPush(params: PushParams): Promise<PushResult> {
+  const [fcm, web] = await Promise.all([sendFcm(params), sendWeb(params)]);
+  return { sent: fcm.sent + web.sent, failed: fcm.failed + web.failed, removed: fcm.removed + web.removed };
+}
+
+async function sendFcm(params: PushParams): Promise<PushResult> {
   const result = { sent: 0, failed: 0, removed: 0 };
 
   let tokens: string[];
@@ -197,5 +216,123 @@ export async function sendPush(params: {
     }
   }
 
+  return result;
+}
+
+/* ------------------------------------------------------------------ */
+/* Veb-push (iPhone'dagi veb-ilova va brauzerlar)                       */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Veb-push obunasi. `push_tokens` bilan bir xil maydonlar (auditoriya
+ * filtri ikkalasiga bir xil qo'llanadi) + brauzer bergan manzil va kalitlar.
+ */
+export interface WebPushSub extends PushToken {
+  endpoint: string;
+  keys: WebPushKeys;
+}
+
+/** `undefined` — hali hosil qilinmagan, `null` — kalit yo'q (mahalliy kompyuter). */
+let vapid: VapidKeys | null | undefined;
+
+/**
+ * VAPID kalitlari litsenziya imzo kalitidan (Ed25519, PKCS#8) alohida
+ * yorliq bilan hosil qilinadi — Render'da yangi sozlama kerak emas.
+ * Litsenziya kaliti almashtirilsa, veb-push obunalari ham yangilanadi
+ * (ilova keyingi ochilishida o'zi qayta obuna bo'ladi).
+ */
+export function vapidKeys(): VapidKeys | null {
+  if (vapid === undefined) {
+    const raw = env.LICENSE_ED25519_PRIVATE_KEY.trim();
+    vapid = raw ? deriveVapidKeys(Buffer.from(raw, 'base64')) : null;
+  }
+  return vapid;
+}
+
+/** Obunani saqlaydi. Manzil yoki kalitlar yaroqsiz bo'lsa — `false`. */
+export async function registerWebSub(params: {
+  endpoint: string;
+  keys: WebPushKeys;
+  tenantId: string;
+  uid: string;
+  now: number;
+  groups?: AudienceGroup[];
+  build?: number | null;
+}): Promise<boolean> {
+  if (!isAllowedEndpoint(params.endpoint) || !isValidKeys(params.keys)) return false;
+  const record: WebPushSub = {
+    endpoint: params.endpoint,
+    keys: { p256dh: params.keys.p256dh, auth: params.keys.auth },
+    tenantId: params.tenantId,
+    uid: params.uid,
+    platform: 'web',
+    updatedAt: params.now,
+  };
+  if (params.groups && params.groups.length > 0) {
+    record.groups = Object.fromEntries(params.groups.map((g) => [g, true]));
+  }
+  if (typeof params.build === 'number') record.build = params.build;
+  await db().ref(`web_push_subs/${subscriptionId(params.endpoint)}`).set(record);
+  return true;
+}
+
+/** Chiqishda yoki foydalanuvchi o'chirganda. */
+export async function removeWebSub(endpoint: string): Promise<void> {
+  if (!endpoint || endpoint.length > 1024) return;
+  await db().ref(`web_push_subs/${subscriptionId(endpoint)}`).remove();
+}
+
+/** Bir vaqtda shuncha so'rov — push xizmatlarini (va o'zimizni) bosmaslik uchun. */
+const WEB_CONCURRENCY = 8;
+
+async function sendWeb(params: PushParams): Promise<PushResult> {
+  const result = { sent: 0, failed: 0, removed: 0 };
+  const keys = vapidKeys();
+  if (!keys) return result;
+
+  let subs: [string, WebPushSub][];
+  try {
+    const snap = await db().ref('web_push_subs').get();
+    if (!snap.exists()) return result;
+    subs = Object.entries(snap.val() as Record<string, WebPushSub>).filter(
+      ([, sub]) => !params.filter || params.filter(sub),
+    );
+  } catch {
+    return result;
+  }
+
+  const message = {
+    title: params.title,
+    body: params.body,
+    url: '/',
+    // Bir xil xabar ikki marta kelsa — bildirishnoma takrorlanmaydi.
+    ...(params.data?.id ? { tag: `${params.data.type ?? 'cscrm'}-${params.data.id}` } : {}),
+    ...(params.data ? { data: params.data } : {}),
+  };
+  const gone: string[] = [];
+  let next = 0;
+  const worker = async () => {
+    while (next < subs.length) {
+      const [id, sub] = subs[next++]!;
+      const r = await sendWebPush(sub, message, keys);
+      if (r === 'ok') result.sent++;
+      else {
+        result.failed++;
+        if (r === 'gone') gone.push(id);
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(WEB_CONCURRENCY, subs.length) }, worker));
+
+  if (gone.length > 0) {
+    const updates: Record<string, null> = {};
+    for (const id of gone) updates[`web_push_subs/${id}`] = null;
+    try {
+      await db().ref().update(updates);
+      result.removed += gone.length;
+    } catch {
+      /* tozalash keyingi safar */
+    }
+  }
   return result;
 }

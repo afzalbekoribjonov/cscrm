@@ -14,7 +14,7 @@ import {
   submitPaymentRequest,
   toOwnerPaymentRequest,
 } from '../services/payment-request.js';
-import { registerToken, removeToken } from '../services/push.js';
+import { registerToken, registerWebSub, removeToken, removeWebSub, vapidKeys } from '../services/push.js';
 import { botLinks, botStore, telegramEnabled } from '../services/telegram.js';
 import { loadViewerGroups, parseAppBuild } from '../services/viewer.js';
 
@@ -229,6 +229,64 @@ licenseRouter.delete(
   asyncRoute(async (req, res) => {
     requireTenant(req);
     await removeToken(req.params.token!);
+    res.json({ ok: true });
+  }),
+);
+
+/* ------------------------------------------------------------------ */
+/* Veb-push (iPhone'dagi veb-ilova, 2026-12-14)                          */
+/* ------------------------------------------------------------------ */
+
+/** Brauzer obunasi uchun server ochiq kaliti (VAPID). Sozlanmagan bo'lsa — `null`. */
+licenseRouter.get(
+  '/web-push/key',
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    requireTenant(req);
+    res.json({ ok: true, publicKey: vapidKeys()?.publicKey ?? null });
+  }),
+);
+
+const webPushBody = z.object({
+  endpoint: z.string().url().max(1024),
+  keys: z.object({
+    p256dh: z.string().min(80).max(100),
+    auth: z.string().min(16).max(32),
+  }),
+});
+
+/**
+ * Brauzer obunasini saqlaydi. Veb-ilova har ochilishda qayta yuboradi:
+ * vakolat (auditoriya guruhlari) o'zgarsa yangilanadi.
+ */
+licenseRouter.post(
+  '/web-push',
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const { tenantId, uid, claims } = requireTenant(req);
+    const parsed = webPushBody.safeParse(req.body);
+    if (!parsed.success) throw ApiError.badRequest('Obuna ma\'lumoti noto\'g\'ri.');
+    const saved = await registerWebSub({
+      ...parsed.data,
+      tenantId,
+      uid,
+      now: Date.now(),
+      groups: await loadViewerGroups(tenantId, claims),
+      build: parseAppBuild(req.header('x-app-build')),
+    });
+    if (!saved) throw ApiError.badRequest('Bu brauzerning bildirishnoma xizmati qo\'llab-quvvatlanmaydi.');
+    res.json({ ok: true });
+  }),
+);
+
+/** Foydalanuvchi bildirishnomalarni o'chirdi yoki tizimdan chiqdi. */
+licenseRouter.post(
+  '/web-push/remove',
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    requireTenant(req);
+    const endpoint = typeof req.body?.endpoint === 'string' ? req.body.endpoint : '';
+    await removeWebSub(endpoint);
     res.json({ ok: true });
   }),
 );

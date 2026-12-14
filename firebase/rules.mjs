@@ -224,6 +224,9 @@ export const rules = {
     ),
 
     push_tokens: backendOnly('Qurilma FCM tokenlari.', { '.indexOn': ['tenantId'] }),
+    web_push_subs: backendOnly(
+      "Veb-push obunalari (iPhone'dagi veb-ilova, 2026-12-14): brauzer manzili va shifrlash kalitlari. Faqat backend yozadi va yuboradi.",
+    ),
 
     telegram: backendOnly(
       "Telegram bot: qo'llanma videolari va APK versiyalari (`file_id`), bot boshqaruvchilari, bir martalik bog'lash kodlari. Ilova bularni `/license/messages` orqali — faqat havola ko'rinishida oladi. Bog'lash kodi bilan bot boshqaruvchisi bo'lish mumkin, shuning uchun mijozga BUTUNLAY berk.",

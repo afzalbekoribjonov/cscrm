@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../platform/app_platform.dart';
 import 'api_client.dart';
 import 'message_center.dart';
+import 'web_push.dart';
 
 /// Ilova YOPIQ bo'lganda kelgan xabar.
 ///
@@ -59,7 +60,11 @@ class PushService {
 
   /// Tizimga kirgandan keyin chaqiriladi.
   Future<void> start() async {
-    // Veb-versiyada push hozircha yo'q (keyingi bosqich: web push).
+    // Veb-versiya (iPhone, brauzer) — standart Web Push (web_push.dart).
+    if (kIsWeb) {
+      unawaited(WebPushController.instance.refresh());
+      return;
+    }
     if (!AppPlatform.hasNativeFeatures) return;
     if (_started) return;
     _started = true;
@@ -145,6 +150,10 @@ class PushService {
   /// ketgan foydalanuvchining biznesi haqidagi xabar unga bormasligi
   /// kerak.
   Future<void> stop() async {
+    if (kIsWeb) {
+      await WebPushController.instance.signOut();
+      return;
+    }
     if (!AppPlatform.hasNativeFeatures) return;
     _started = false;
     try {

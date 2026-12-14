@@ -145,7 +145,8 @@ export async function announceRelease(release: BotRelease): Promise<number> {
     title: `CSCRM yangilandi: ${release.version}`,
     body: 'Yangi versiyani yuklab olish uchun bosing.',
     data: { type: 'release', build: String(release.build) },
-    filter: (t) => t.build === undefined || t.build < release.build,
+    // Veb-ilova (iPhone) APK yuklamaydi — u o'zi yangilanadi.
+    filter: (t) => t.platform !== 'web' && (t.build === undefined || t.build < release.build),
   });
   return result.sent;
 }
