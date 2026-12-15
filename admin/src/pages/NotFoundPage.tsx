@@ -1,11 +1,12 @@
 import { Link } from 'react-router-dom';
 
-import { useNoIndex } from '@/lib/seo';
+import { useNoIndex, useSeo } from '@/lib/seo';
 
 export function NotFoundPage() {
-  // Server mavjud bo'lmagan manzilga ham index.html qaytaradi (SPA) —
-  // bu sahifa qidiruv natijasiga "haqiqiy sahifa" bo'lib tushmasin.
+  // Server noma'lum manzilga 404 holati bilan SPA qobig'ini beradi;
+  // `noindex` — qo'shimcha kafolat (masalan, sayt ichida o'tilganda).
   useNoIndex();
+  useSeo('Sahifa topilmadi');
   return (
     <section
       className="container"

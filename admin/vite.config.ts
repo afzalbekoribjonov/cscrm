@@ -23,7 +23,7 @@ const REQUIRED_FOR_BUILD = [
   'VITE_FIREBASE_APP_ID',
 ];
 
-export default defineConfig(({ command, mode }) => {
+export default defineConfig(({ command, mode, isSsrBuild }) => {
   // Qiymatlar `.env*` fayllaridan ham, muhit o'zgaruvchilaridan ham
   // olinadi — Render aynan ikkinchi yo'l bilan beradi.
   const env = loadEnv(mode, process.cwd(), 'VITE_');
@@ -60,7 +60,13 @@ export default defineConfig(({ command, mode }) => {
       },
     },
     build: {
-      outDir: 'dist',
+      // Ikki bosqich (`npm run build`): avval brauzer uchun `dist/`, keyin
+      // `--ssr` bilan prerender skripti uchun `dist-ssr/` (u yig'ish
+      // tugagach o'chiriladi — serverga chiqmaydi).
+      outDir: isSsrBuild ? 'dist-ssr' : 'dist',
+      // Manifest: qaysi sahifa bo'lagiga qaysi CSS/JS fayl tegishli —
+      // prerender tayyor sahifaning `<head>` iga shularni qo'yadi.
+      manifest: !isSsrBuild,
       // Manba xaritasi prod'ga CHIQARILMAYDI. U butun manba kodini
       // izohlari bilan ochib beradi — izohlarda esa xavfsizlik qanday
       // qurilgani batafsil yozilgan. `hidden` ham yetmaydi: fayl

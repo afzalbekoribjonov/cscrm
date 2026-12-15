@@ -1,20 +1,28 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useSyncExternalStore } from 'react';
 
 import { foldText } from '@/lib/text';
 
-/** Media so'rovni kuzatadi (ekran kengligi o'zgarsa — qayta chizadi). */
+/**
+ * Media so'rovni kuzatadi (ekran kengligi o'zgarsa — qayta chizadi).
+ *
+ * Serverda (prerender) va jonlantirishning birinchi chizishida `false`,
+ * keyin React o'zi haqiqiy qiymat bilan qayta chizadi — tayyor HTML bilan
+ * nomuvofiqlik bo'lmaydi.
+ */
 export function useMediaQuery(query: string): boolean {
-  const [matches, setMatches] = useState(
-    () => typeof window !== 'undefined' && window.matchMedia(query).matches,
+  const subscribe = useCallback(
+    (notify: () => void) => {
+      const mq = window.matchMedia(query);
+      mq.addEventListener('change', notify);
+      return () => mq.removeEventListener('change', notify);
+    },
+    [query],
   );
-  useEffect(() => {
-    const mq = window.matchMedia(query);
-    const onChange = (e: MediaQueryListEvent) => setMatches(e.matches);
-    setMatches(mq.matches);
-    mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
-  }, [query]);
-  return matches;
+  return useSyncExternalStore(
+    subscribe,
+    () => window.matchMedia(query).matches,
+    () => false,
+  );
 }
 
 export function prefersReducedMotion(): boolean {

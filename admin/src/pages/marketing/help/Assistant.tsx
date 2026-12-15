@@ -2,7 +2,6 @@ import {
   useCallback,
   useEffect,
   useId,
-  useLayoutEffect,
   useRef,
   useState,
   type FormEvent,
@@ -11,6 +10,7 @@ import {
 import { Link, useLocation } from 'react-router-dom';
 
 import { Icon } from '@/components/Icon';
+import { useIsomorphicLayoutEffect } from '@/lib/hydration';
 import { branding } from '@/lib/branding';
 
 import { answer, GREETING, type BotReply } from './bot';
@@ -157,13 +157,13 @@ export function Assistant() {
   }, [location.key, mobile, close]);
 
   // Yangi xabar — pastga.
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     const el = logRef.current;
     if (!el) return;
     el.scrollTo({ top: el.scrollHeight, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
   }, [messages, pendingReplies]);
 
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     if (isOpen && logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight;
   }, [isOpen]);
 

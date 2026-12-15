@@ -3,6 +3,7 @@ import { Link, useLocation, useSearchParams } from 'react-router-dom';
 
 import { Icon, type IconName } from '@/components/Icon';
 import { branding } from '@/lib/branding';
+import { useHydrated } from '@/lib/hydration';
 import { useNoIndex, useSeo } from '@/lib/seo';
 
 import { useAssistant } from './assistant-context';
@@ -45,7 +46,10 @@ const ROLES: { icon: IconName; title: string; text: string; slugs: string[] }[] 
 
 export function HelpHome() {
   const [params] = useSearchParams();
-  const query = (params.get('q') ?? '').trim();
+  // `?q=` faqat brauzerda ma'lum: tayyor HTML (prerender) bosh sahifani
+  // ko'rsatadi, jonlantirilgach esa darhol natijalar chiziladi.
+  const hydrated = useHydrated();
+  const query = hydrated ? (params.get('q') ?? '').trim() : '';
 
   useSeo(query ? `«${query}» — qidiruv` : 'Yordam markazi', DESCRIPTION);
 

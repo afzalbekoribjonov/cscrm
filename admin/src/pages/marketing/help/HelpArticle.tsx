@@ -3,7 +3,7 @@ import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
 
 import { Icon } from '@/components/Icon';
 import { branding } from '@/lib/branding';
-import { useSeo } from '@/lib/seo';
+import { canonicalUrl, useSeo } from '@/lib/seo';
 
 import { ArticleBody } from './ArticleBody';
 import { useAssistant } from './assistant-context';
@@ -217,30 +217,51 @@ function useActiveHeading(ids: string[]): string | null {
 /* ------------------------------------------------------------------ */
 
 function CopyLink() {
-  const [copied, setCopied] = useState(false);
+  const [status, setStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
   const { pathname } = useLocation();
   useEffect(() => {
-    if (!copied) return;
-    const t = window.setTimeout(() => setCopied(false), 2000);
+    if (status === 'idle') return;
+    const t = window.setTimeout(() => setStatus('idle'), 2000);
     return () => window.clearTimeout(t);
-  }, [copied]);
+  }, [status]);
 
-  if (typeof navigator === 'undefined' || !navigator.clipboard) return null;
+  const label = status === 'copied' ? 'Nusxalandi' : status === 'failed' ? "Nusxalab bo'lmadi" : 'Havolani nusxalash';
   return (
     <button
       type="button"
       className="hc-copy"
       onClick={() => {
-        navigator.clipboard
-          .writeText(`${branding.websiteUrl}${pathname}`)
-          .then(() => setCopied(true))
-          .catch(() => setCopied(false));
+        copyText(canonicalUrl(pathname)).then(
+          () => setStatus('copied'),
+          () => setStatus('failed'),
+        );
       }}
     >
-      <Icon name={copied ? 'check' : 'copy'} size={16} />
-      <span aria-live="polite">{copied ? 'Nusxalandi' : 'Havolani nusxalash'}</span>
+      <Icon name={status === 'copied' ? 'check' : 'copy'} size={16} />
+      <span aria-live="polite">{label}</span>
     </button>
   );
+}
+
+/**
+ * Buferga nusxalash. Zamonaviy usul bo'lmasa (eski brauzer, ichki
+ * brauzerlar) — yashirin matn maydoni orqali eski usul.
+ */
+function copyText(text: string): Promise<void> {
+  if (navigator.clipboard?.writeText) return navigator.clipboard.writeText(text);
+  return new Promise((resolve, reject) => {
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.select();
+    const ok = document.execCommand('copy');
+    area.remove();
+    if (ok) resolve();
+    else reject(new Error('Nusxalab bo\'lmadi'));
+  });
 }
 
 /* ------------------------------------------------------------------ */

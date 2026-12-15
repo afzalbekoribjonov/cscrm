@@ -479,6 +479,10 @@ ul { margin: 0; padding: 0; list-style: none; }
 }
 .site-nav a:hover { color: var(--text); background: var(--surface-muted); }
 .site-nav a.is-active { color: var(--brand-ink); background: var(--surface-muted); }
+/* Menyu ichidagi asosiy tugma (tor ekran): yuqoridagi havola rangi uni
+   bosib ketmasin — aks holda ko'k fonda kulrang matn o'qilmasdi. */
+.site-nav a.btn--primary { color: #fff; background: var(--brand); }
+.site-nav a.btn--primary:hover { color: #fff; background: var(--brand-dark); }
 
 /* Menyu ichidagi "Kirish" faqat TOR ekran uchun — keng ekranda uning
    o'rniga sarlavhadagi alohida tugma turadi. Ikkalasi birga
@@ -520,7 +524,9 @@ ul { margin: 0; padding: 0; list-style: none; }
     border-bottom: 1px solid var(--border);
     box-shadow: var(--shadow);
   }
-  .site-nav[hidden] { display: none; }
+  /* Yopiq menyu — CSS bilan (`data-open` yo'q): sahifa tayyor HTML bo'lib
+     kelganda ham skript yuklanguncha menyu ochilib turmaydi. */
+  .site-nav:not([data-open]) { display: none; }
   .site-nav a { padding: 12px 14px; font-size: 1rem; }
   .site-nav .btn { margin-top: 6px; }
 }

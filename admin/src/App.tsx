@@ -3,6 +3,7 @@ import { Route, Routes } from 'react-router-dom';
 
 import { RouteLoading } from './components/RouteLoading';
 import { SiteLayout } from './components/SiteLayout';
+import { lazyPage, type LazyPage } from './lib/lazy-page';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { LandingPage } from './pages/marketing/LandingPage';
 import { SOLUTIONS, SolutionPage } from './pages/marketing/SolutionPage';
@@ -20,16 +21,50 @@ import { SOLUTIONS, SolutionPage } from './pages/marketing/SolutionPage';
 const named = <K extends string>(load: () => Promise<Record<K, React.ComponentType>>, name: K) =>
   lazy(() => load().then((m) => ({ default: m[name] })));
 
-const FeaturesPage = named(() => import('./pages/marketing/FeaturesPage'), 'FeaturesPage');
-const PricingPage = named(() => import('./pages/marketing/PricingPage'), 'PricingPage');
-const DownloadPage = named(() => import('./pages/marketing/DownloadPage'), 'DownloadPage');
-const HelpLayout = named(() => import('./pages/marketing/help/HelpArea'), 'HelpLayout');
-const HelpHome = named(() => import('./pages/marketing/help/HelpArea'), 'HelpHome');
-const HelpCategory = named(() => import('./pages/marketing/help/HelpArea'), 'HelpCategory');
-const HelpArticle = named(() => import('./pages/marketing/help/HelpArea'), 'HelpArticle');
-const ContactPage = named(() => import('./pages/marketing/ContactPage'), 'ContactPage');
-const PrivacyPage = named(() => import('./pages/marketing/PrivacyPage'), 'PrivacyPage');
-const OfferPage = named(() => import('./pages/marketing/OfferPage'), 'OfferPage');
+/*
+ * Marketing sahifalari tayyor HTML bo'lib keladi (prerender) — ularning
+ * bo'lagi jonlantirishdan OLDIN yuklanadi (`preloadRoute`). Uchinchi
+ * qiymat — manba fayl: prerender shu bo'yicha sahifaga kerakli CSS'ni
+ * `<head>` ga qo'yadi (fayl ko'chirilsa, yig'ish xato bilan to'xtaydi).
+ */
+const FeaturesPage = lazyPage(() => import('./pages/marketing/FeaturesPage'), 'FeaturesPage', 'src/pages/marketing/FeaturesPage.tsx');
+const PricingPage = lazyPage(() => import('./pages/marketing/PricingPage'), 'PricingPage', 'src/pages/marketing/PricingPage.tsx');
+const DownloadPage = lazyPage(() => import('./pages/marketing/DownloadPage'), 'DownloadPage', 'src/pages/marketing/DownloadPage.tsx');
+const loadHelp = () => import('./pages/marketing/help/HelpArea');
+const HELP_SOURCE = 'src/pages/marketing/help/HelpArea.ts';
+const HelpLayout = lazyPage(loadHelp, 'HelpLayout', HELP_SOURCE);
+const HelpHome = lazyPage(loadHelp, 'HelpHome', HELP_SOURCE);
+const HelpCategory = lazyPage(loadHelp, 'HelpCategory', HELP_SOURCE);
+const HelpArticle = lazyPage(loadHelp, 'HelpArticle', HELP_SOURCE);
+const ContactPage = lazyPage(() => import('./pages/marketing/ContactPage'), 'ContactPage', 'src/pages/marketing/ContactPage.tsx');
+const PrivacyPage = lazyPage(() => import('./pages/marketing/PrivacyPage'), 'PrivacyPage', 'src/pages/marketing/PrivacyPage.tsx');
+const OfferPage = lazyPage(() => import('./pages/marketing/OfferPage'), 'OfferPage', 'src/pages/marketing/OfferPage.tsx');
+
+/**
+ * Yo'lning birinchi bo'lagi → shu sahifa chizilishi uchun kerak bo'laklar.
+ * Bosh sahifa va soha sahifalari asosiy bo'lakda — ular bu yerda yo'q.
+ * (`src/ssr/pages.test.ts` har bir sahifa shu ro'yxatda borligini tekshiradi.)
+ */
+const SECTION_PAGES = new Map<string, LazyPage[]>([
+  ['imkoniyatlar', [FeaturesPage]],
+  ['narxlar', [PricingPage]],
+  ['yuklab-olish', [DownloadPage]],
+  ['yordam', [HelpLayout, HelpHome, HelpCategory, HelpArticle]],
+  ['aloqa', [ContactPage]],
+  ['maxfiylik', [PrivacyPage]],
+  ['oferta', [OfferPage]],
+]);
+
+/** Shu manzildagi sahifaga kerak bo'laklar. */
+export function pagesFor(pathname: string): LazyPage[] {
+  const section = pathname.split('/')[1]?.toLowerCase() ?? '';
+  return SECTION_PAGES.get(section) ?? [];
+}
+
+/** Sahifa bo'laklarini yuklaydi — jonlantirish va prerender'dan oldin. */
+export function preloadRoute(pathname: string): Promise<void> {
+  return Promise.all(pagesFor(pathname).map((p) => p.preload())).then(() => undefined);
+}
 
 const AdminArea = lazy(() => import('./pages/admin/AdminArea'));
 const AdminRoutes = lazy(() => import('./pages/admin/AdminRoutes'));

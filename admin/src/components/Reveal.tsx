@@ -33,6 +33,12 @@ export function Reveal({ children, delay = 0, className }: RevealProps) {
     ).matches;
     if (reduced || typeof IntersectionObserver === 'undefined') return;
 
+    // Ekranda (yoki undan yuqorida) turgan blok yashirilmaydi: sahifa
+    // tayyor HTML bo'lib keladi va odam uni allaqachon ko'rib turibdi —
+    // "yo'qolib, qayta paydo bo'lish" miltillash bo'lardi. Animatsiya faqat
+    // pastdagi, hali ko'rinmagan bloklar uchun.
+    if (el.getBoundingClientRect().top < window.innerHeight) return;
+
     setState('armed');
 
     const io = new IntersectionObserver(

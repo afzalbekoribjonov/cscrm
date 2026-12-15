@@ -31,6 +31,11 @@
   outline: 2px solid var(--brand);
   outline-offset: 2px;
 }
+/* Belgi bosilganda NIMA bo'lishini ko'rsatadi: kunduzi — oy, tunda — quyosh. */
+.theme-toggle__icon { display: inline-flex; }
+.theme-toggle__icon--sun,
+[data-theme='dark'] .theme-toggle__icon--moon { display: none; }
+[data-theme='dark'] .theme-toggle__icon--sun { display: inline-flex; }
 
 /* ---------------------------------------------------------------- */
 /* Skrollda paydo bo'lish                                            */

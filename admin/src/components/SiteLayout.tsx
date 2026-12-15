@@ -29,9 +29,9 @@ const LEGAL = [
 /** Marketing sahifalari uchun umumiy karkas (header + footer). */
 export function SiteLayout() {
   const [menuOpen, setMenuOpen] = useState(false);
-  const narrow = useIsNarrow();
   const { pathname } = useLocation();
   const toggleRef = useRef<HTMLButtonElement>(null);
+  const firstPath = useRef(pathname);
 
   // Sahifa almashganda menyu yopiladi — aks holda u ochiq qolib,
   // yangi sahifaning ustini bosib turardi.
@@ -45,7 +45,13 @@ export function SiteLayout() {
   // `scrollTo` qaytargan qiymatni qaytarib yuboradi, React esa uni
   // "tozalash funksiyasi" deb qabul qiladi va keyin chaqirmoqchi
   // bo'lganda butun sahifa qulaydi.
+  //
+  // Birinchi ochilishda SURILMAYDI: sahifa tayyor HTML bo'lib keladi va
+  // odam skript yuklanguncha o'qishni boshlagan bo'lishi mumkin; brauzer
+  // ham yangilangan sahifada skroll joyini o'zi tiklaydi.
   useEffect(() => {
+    if (pathname === firstPath.current) return;
+    firstPath.current = '';
     window.scrollTo(0, 0);
   }, [pathname]);
 
@@ -81,10 +87,11 @@ export function SiteLayout() {
             id="site-nav"
             className="site-nav"
             aria-label="Asosiy menyu"
-            // Tor ekranda tugma boshqaradi; keng ekranda CSS uni doim
-            // ko'rsatadi, shuning uchun `hidden` faqat tor ekranda
-            // ma'noga ega.
-            hidden={!menuOpen && narrow}
+            // Tor ekranda menyu yopiq turadi va tugma bilan ochiladi —
+            // buni CSS hal qiladi (`data-open`). JavaScript'dagi ekran
+            // o'lchami emas: sahifa tayyor HTML bo'lib kelganda menyu
+            // skript yuklanguncha ochilib turmasligi kerak.
+            data-open={menuOpen || undefined}
           >
             {NAV.map((item) => (
               <NavLink
@@ -206,7 +213,9 @@ export function SiteLayout() {
           </div>
 
           <div className="site-footer__bottom">
-            <span>
+            {/* Yil sahifa yig'ilgan paytdagi bilan farq qilishi mumkin
+                (yangi yil) — jonlantirishda bu xato hisoblanmasin. */}
+            <span suppressHydrationWarning>
               © {new Date().getFullYear()} {branding.name}. Barcha huquqlar
               himoyalangan.
             </span>
@@ -231,30 +240,4 @@ export function SiteLayout() {
       </div>
     </>
   );
-}
-
-/**
- * Ekran tor ekanini KUZATADI — CSS'dagi 820px chegarasi bilan bir xil.
- *
- * Kerak, chunki `hidden` atributi CSS'dan kuchliroq: keng ekranda uni
- * qo'ysak, menyu butunlay yo'qolib qolardi.
- *
- * Kuzatuv shart: bir martalik tekshiruv bo'lsa, oynani kattalashtirgan
- * foydalanuvchida menyu yo'qolgan holicha qolardi.
- */
-function useIsNarrow(): boolean {
-  const query = '(max-width: 820px)';
-  const [narrow, setNarrow] = useState(
-    () => typeof window !== 'undefined' && window.matchMedia(query).matches,
-  );
-
-  useEffect(() => {
-    const mq = window.matchMedia(query);
-    const onChange = (e: MediaQueryListEvent) => setNarrow(e.matches);
-    mq.addEventListener('change', onChange);
-    setNarrow(mq.matches);
-    return () => mq.removeEventListener('change', onChange);
-  }, []);
-
-  return narrow;
 }

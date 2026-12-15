@@ -22,7 +22,15 @@ export function ThemeToggle() {
       aria-label={`${next} rejimga o'tish`}
       title={`${next} rejim`}
     >
-      <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={19} />
+      {/* Ikkala belgi ham chiziladi, ko'rinadiganini CSS tanlaydi
+          (`[data-theme]`): sahifa tayyor HTML bo'lib kelganda ham tun
+          rejimidagi odam birinchi lahzadan to'g'ri belgini ko'radi. */}
+      <span className="theme-toggle__icon theme-toggle__icon--moon" aria-hidden="true">
+        <Icon name="moon" size={19} />
+      </span>
+      <span className="theme-toggle__icon theme-toggle__icon--sun" aria-hidden="true">
+        <Icon name="sun" size={19} />
+      </span>
     </button>
   );
 }

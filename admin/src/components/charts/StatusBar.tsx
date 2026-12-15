@@ -1,4 +1,6 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
+
+import { useIsomorphicLayoutEffect } from '@/lib/hydration';
 
 export type StatusSegment = { label: string; value: number; color: string };
 
@@ -55,7 +57,7 @@ export function StatusBar({ segments, totalLabel }: StatusBarProps) {
   const refs = useRef<(HTMLDivElement | null)[]>([]);
   const [inks, setInks] = useState<string[]>([]);
 
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     const update = () =>
       setInks(refs.current.map((el) => (el ? inkFor(getComputedStyle(el).backgroundColor) : WHITE)));
     update();

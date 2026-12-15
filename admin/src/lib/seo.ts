@@ -1,29 +1,67 @@
-import { useEffect } from 'react';
+import { createContext, useContext, useEffect } from 'react';
 
 import { branding } from './branding';
 
 /**
- * Sahifa sarlavhasi va tavsifi.
+ * Sahifa sarlavhasi, tavsifi va kanonik manzili.
  *
- * Sayt bitta HTML fayldan iborat (SPA) — ya'ni `index.html` dagi
- * `<title>` barcha sahifalar uchun bir xil bo'lib qolardi. Bu ikki
- * joyda ziyon: brauzer yorlig'ida va Google natijasida har bir sahifa
- * bir xil nom bilan chiqardi.
- *
- * Bu ilgak sahifa ochilganda teglarni almashtiradi va sahifadan
- * chiqilganda hech narsa qilmaydi — keyingi sahifa o'zinikini qo'yadi.
+ * Ikki joyda ishlaydi:
+ *  * BRAUZERDA — sahifa ochilganda `<head>` dagi teglarni almashtiradi
+ *    (sayt bitta HTML fayldan iborat, aks holda hamma sahifa bir xil nom
+ *    bilan chiqardi: brauzer yorlig'ida ham, Google natijasida ham);
+ *  * YIG'ISHDA (prerender, `src/entry-server.tsx`) — qiymatlar
+ *    `HeadContext` ga yoziladi va tayyor HTML faylning `<head>` iga
+ *    tushadi. Qidiruv tizimi va Telegram havola kartochkasi JavaScript'ni
+ *    kutmasdan to'g'ri sarlavhani ko'radi.
  */
+
+/** Yig'ish paytida bitta sahifa uchun to'planadigan `<head>` qiymatlari. */
+export interface HeadData {
+  title?: string;
+  description?: string;
+  noindex?: boolean;
+}
+
+/**
+ * Faqat serverda beriladi. Brauzerda qiymati `null` — ilgaklar faqat
+ * `useEffect` orqali ishlaydi.
+ */
+export const HeadContext = createContext<HeadData | null>(null);
+
+/** Brauzer yorlig'idagi to'liq nom: "Narxlar — CSCRM". */
+export function fullTitle(title: string): string {
+  return `${title} — ${branding.name}`;
+}
+
+/**
+ * Kanonik manzil: doim asosiy domen, so'rov parametrlarisiz va oxirgi
+ * "/" belgisisiz. Sayt boshqa manzilda (masalan, Render'ning texnik
+ * domenida) ochilsa ham qidiruv tizimi asl sahifani bitta deb biladi.
+ */
+export function canonicalUrl(pathname: string): string {
+  const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
+  return `${branding.websiteUrl}${path || '/'}`;
+}
+
 export function useSeo(title: string, description?: string): void {
+  const sink = useContext(HeadContext);
+  if (sink) {
+    // Ota va bola sahifa ikkalasi chaqirsa — keyin chizilgani (aniqrog'i) yutadi.
+    sink.title = title;
+    if (description) sink.description = description;
+  }
+
   useEffect(() => {
-    document.title = `${title} — ${branding.name}`;
+    document.title = fullTitle(title);
 
     if (description) {
       setMeta('name', 'description', description);
       setMeta('property', 'og:description', description);
     }
     setMeta('property', 'og:title', title);
-    setMeta('property', 'og:url', window.location.href);
-    setCanonical(window.location.href);
+    const canonical = canonicalUrl(window.location.pathname);
+    setMeta('property', 'og:url', canonical);
+    setCanonical(canonical);
   }, [title, description]);
 }
 
@@ -44,9 +82,7 @@ function setCanonical(href: string): void {
     el.rel = 'canonical';
     document.head.appendChild(el);
   }
-  // Qidiruv tizimi uchun manzil bitta bo'lishi kerak — so'rov
-  // parametrlari (utm_source va h.k.) nusxa sahifa yasab qo'ymasin.
-  el.href = href.split('?')[0]?.split('#')[0] ?? href;
+  el.href = href;
 }
 
 /**
@@ -57,6 +93,9 @@ function setCanonical(href: string): void {
  * chiqilganda teg olib tashlanadi — keyingi marketing sahifasi indekslansin.
  */
 export function useNoIndex(): void {
+  const sink = useContext(HeadContext);
+  if (sink) sink.noindex = true;
+
   useEffect(() => {
     const el = document.createElement('meta');
     el.name = 'robots';

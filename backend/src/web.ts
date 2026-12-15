@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -35,12 +35,19 @@ export function resolveWebDir(configured?: string): string | null {
 export function mountWeb(app: Express, webDir: string): void {
   const indexHtml = join(webDir, 'index.html');
   const assetsDir = join(webDir, 'assets');
+  const pages = loadPrerendered(webDir);
+  // eslint-disable-next-line no-console
+  console.log(`[cscrm-web] ${webDir} — tayyor sahifalar: ${pages.size}`);
 
   app.use(
     express.static(webDir, {
       // `index.html` ni express.static bermaydi — uni quyidagi SPA
       // yo'naltirishi beradi, shunda kesh sarlavhasi bir joyda boshqariladi.
       index: false,
+      // Nuqtali papkalar (`.prerender/`, `.vite/`) TARQATILMAYDI. Sukut
+      // bo'yicha faqat nuqtali FAYL nomlari yashiriladi, papka ichidagilar
+      // esa ochiq qolardi — tayyor sahifalar ikkinchi manzilda ham chiqardi.
+      dotfiles: 'ignore',
       setHeaders(res, filePath) {
         // Vite `assets/` ichidagi fayl nomiga hash qo'yadi: mazmuni
         // o'zgarsa nom ham o'zgaradi, ya'ni uzoq keshlash xavfsiz.
@@ -55,9 +62,14 @@ export function mountWeb(app: Express, webDir: string): void {
   );
 
   /**
-   * SPA: `/narxlar`, `/admin/tenants/...` kabi yo'llar serverda mavjud
-   * emas, ularni brauzerdagi router hal qiladi. Shuning uchun har qanday
-   * noma'lum yo'lga `index.html` beriladi.
+   * Sahifalar:
+   *  * ochiq sahifalar (`/narxlar`, `/yordam/...`) — yig'ishda tayyorlangan
+   *    HTML (prerender): mazmun JavaScript'siz ko'rinadi, qidiruv tizimi
+   *    uni to'liq o'qiydi;
+   *  * panel, kirish, kabinet — SPA qobig'i (`index.html`), ularni
+   *    brauzerdagi router hal qiladi;
+   *  * qolgani — o'sha qobiq, lekin 404 holati bilan: sahifa "topilmadi"
+   *    deb chiziladi, qidiruv tizimi esa uni bo'sh sahifa deb saqlamaydi.
    *
    * `/api/` ISTISNO: noma'lum API yo'li HTML emas, JSON 404 qaytarishi
    * kerak - aks holda ilova "server buzildi" deb tushunadi.
@@ -65,13 +77,83 @@ export function mountWeb(app: Express, webDir: string): void {
   app.get('*', (req: Request, res: Response, next: NextFunction) => {
     if (!isSpaRoute(req.path)) return next();
 
+    const page = resolvePage(req.path, pages);
     // Yangi joylashdan keyin foydalanuvchi eski ilovada qolib
-    // ketmasligi uchun index keshlanmaydi.
+    // ketmasligi uchun sahifalar keshlanmaydi.
     res.setHeader('cache-control', 'no-cache');
-    res.sendFile(indexHtml, (err) => {
-      if (err) next(err);
-    });
+    res.status(page.status);
+    res.sendFile(
+      page.file ?? indexHtml,
+      {
+        // Tayyor sahifalar `.prerender/` da (nuqtali papka statik fayl
+        // sifatida tarqatilmaydi) — bu yerda ruxsat: fayl yo'li
+        // so'rovdan emas, `routes.json` ro'yxatidan olinadi.
+        dotfiles: 'allow',
+        // 404 javobi "o'zgarmagan" (304) bo'lib qolmasin.
+        etag: page.status === 200,
+        lastModified: page.status === 200,
+      },
+      (err) => {
+        if (err) next(err);
+      },
+    );
   });
+}
+
+/** Tayyor sahifalar papkasi (`admin/scripts/prerender.mjs` yozadi). */
+const PRERENDER_DIR = '.prerender';
+
+/**
+ * Prerender ro'yxati: sahifa yo'li → faylning to'liq yo'li.
+ *
+ * Ro'yxat bo'lmasa (eski yig'ish, mahalliy ishlab chiqish) — bo'sh: sayt
+ * avvalgidek oddiy SPA bo'lib ishlaydi. Fayl nomi qat'iy tekshiriladi —
+ * `..` kabi yo'llar bilan papkadan chiqib bo'lmaydi.
+ */
+export function loadPrerendered(webDir: string): Map<string, string> {
+  const dir = join(webDir, PRERENDER_DIR);
+  const pages = new Map<string, string>();
+  let raw: unknown;
+  try {
+    raw = JSON.parse(readFileSync(join(dir, 'routes.json'), 'utf8'));
+  } catch {
+    return pages;
+  }
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return pages;
+
+  for (const [route, file] of Object.entries(raw)) {
+    if (!/^\/([a-z0-9-]+(\/[a-z0-9-]+)*)?$/.test(route)) continue;
+    if (typeof file !== 'string' || !/^[a-z0-9-]+(\/[a-z0-9-]+)*\.html$/.test(file)) continue;
+    if (!existsSync(join(dir, file))) continue;
+    pages.set(route, join(dir, file));
+  }
+  return pages;
+}
+
+/** Brauzerdagi ilova yo'llari — prerender qilinmaydi, lekin mavjud. */
+const APP_SECTIONS = ['/kabinet', '/admin', '/kirish'];
+
+/**
+ * So'ralgan yo'lga qaysi fayl va qaysi holat (status) beriladi.
+ * `file: null` — SPA qobig'i (`index.html`).
+ *
+ * Sof funksiya — sinovda tekshiriladi.
+ */
+export function resolvePage(
+  path: string,
+  pages: ReadonlyMap<string, string>,
+): { file: string | null; status: 200 | 404 } {
+  // `/narxlar/` va `/Narxlar` — o'sha sahifa (brauzerdagi router ham
+  // shunday tushunadi).
+  const clean = (path.length > 1 ? path.replace(/\/+$/, '') : path).toLowerCase() || '/';
+  const file = pages.get(clean);
+  if (file) return { file, status: 200 };
+
+  // Prerender umuman yo'q bo'lsa — avvalgi xatti-harakat: hamma narsa 200.
+  if (pages.size === 0) return { file: null, status: 200 };
+
+  const isApp = APP_SECTIONS.some((s) => clean === s || clean.startsWith(`${s}/`));
+  return { file: null, status: isApp ? 200 : 404 };
 }
 
 /**
