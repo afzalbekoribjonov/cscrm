@@ -61,7 +61,7 @@ if [ "$ENV_NAME" = "prod" ]; then
   fi
 fi
 
-VERSION_NAME="$(sed -n's/^version:[[:space:]]*\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\).*/\1/p' pubspec.yaml | head -n 1)"
+VERSION_NAME="$(sed -n 's/^version:[[:space:]]*\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\).*/\1/p' pubspec.yaml | head -n 1)"
 if [ -z "$VERSION_NAME" ]; then
   echo "XATO: pubspec.yaml da 'version: X.Y.Z' topilmadi." >&2
   exit 1
