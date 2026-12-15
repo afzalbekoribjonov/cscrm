@@ -131,6 +131,9 @@ tuzilishi (K1, K2).
 - Muddat tugashiga oz qolganda tepada eslatma chizig'i
 - To'lov rekvizitlari serverdan keladi (kodda qattiq yozilmagan)
 - Ilova old planga qaytganda va har 15 daqiqada holat yangilanadi
+- ✅ Baza qoidalarida ham (2026-12-15): muddati o'tgan biznes ma'lumotni
+  o'qiydi, lekin yoza olmaydi — ilovani chetlab o'tgan mijoz uchun ham
+  (oflayn yozuvlar uchun 24 soat zaxira). Qoidalarni foydalanuvchi joylaydi
 
 ### Eski reja
 
@@ -159,6 +162,10 @@ tuzilishi (K1, K2).
 **Arxitektura qarori:** bildirishnomalar bazaga YOZILMAYDI, buyurtma
 tarixidan hisoblanadi. Shu sabab qo'shimcha yozuv, qo'shimcha so'rov va
 cheksiz o'sadigan tugun yo'q — hamda oflayn ham ishlaydi.
+
+- ✅ Veb-push (2026-12-15): work.cscrm.uz (iPhone — bosh ekranga
+  qo'shilgan veb-ilova, iOS 16.4+; kompyuter brauzeri) CSCRM xabarlarini
+  Android ilova bilan bir xil oladi — standart Web Push, FCM'siz
 
 ### Eski reja
 
@@ -228,7 +235,12 @@ qoplangan).
   va PDF (A4, chop etish oynasi orqali) — to'liq hisobot yoki 9 bo'limdan
   biri (umumiy, tushumlar, chiqimlar, buyurtmalar, xizmatlar, xodimlar ishi,
   kassa jurnali, maosh, qarzdorlar); raqamlar sahifalardagi bilan bir xil
-- Qoldi: buyurtmalar ro'yxati
+- ✅ Buyurtmalar (2026-12-15): «Ishda» (kechikkanlar birinchi), «Davr
+  bo'yicha», «Qarzdorlar»; aqlli qidiruv (№, telefon, ism, manzil,
+  xizmat), buyurtma kartasi (to'lov, izohlar, tarix), Excel
+- ✅ Firebase'ni tejash (2026-12-15): kabinet tinglovchilari bo'limlar
+  orasida 5 daqiqa saqlanadi — sahifa almashganda ma'lumot qayta yuklanmaydi
+- Qoldi: kabinetdan xodimlarga xabar yuborish
 
 ## ✅ 6-bosqich — to'lovni rasmiylashtirish (bajarildi)
 
@@ -255,13 +267,16 @@ butun bazani yuklashi — shu jumladan).
 
 ## 8-bosqich — websaytni to'ldirish
 
-- Blog / yordam markazi
-- Skrinshotlar, demo video
-- ✅ SEO, sitemap, Open Graph — `robots.txt`, `sitemap.xml` (sinov bilan
-  App marshrutlariga bog'langan), `og.png` 1200×630, panel/kirish/404 da
-  `noindex`. Qoldi: sahifalarni oldindan render qilish (prerender) —
-  Telegram JS ishlatmaydi, shuning uchun hamma sahifa havolasi bosh sahifa
-  sarlavhasi bilan chiqadi.
+- ✅ Yordam markazi (2026-12-15): `/yordam` — 7 bo'lim, 36 qo'llanma,
+  10 ta savol-javob; brauzerdagi aqlli qidiruv (kirill/lotin, qo'shimchalar,
+  xato yozilgan so'z) va tayyor javobli yordamchi (chatbot); Firebase'ga
+  hech qanday so'rov yo'q
+- ✅ SEO, sitemap, Open Graph — `robots.txt`, `og.png` 1200×630,
+  panel/kirish/404 da `noindex`
+- ✅ Prerender (2026-12-15): 54 ta ochiq sahifa yig'ishda tayyor HTML —
+  Google va Telegram kartochkasi har sahifaning o'z sarlavhasini ko'radi;
+  `sitemap.xml` shu ro'yxatdan avtomatik; noma'lum manzil — 404
+- Qoldi: skrinshotlar, demo video
 
 ## ✅ 9-bosqich — ilovaning yangi ko'rinishi va ish oqimi (2026-11)
 

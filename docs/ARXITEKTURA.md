@@ -291,6 +291,23 @@ Kodda emas, server sozlamasida (`PAYMENT_*`). Karta almashsa ilovani
 qayta yig'ish shart emas — Render'da qiymatni o'zgartirish kifoya.
 Sozlanmagan bo'lsa ilova soxta karta ko'rsatmaydi, aloqaga yo'naltiradi.
 
+### Baza qoidalarida (2026-12-15)
+
+Ilovadagi blok mijozda ishlaydi — kodni o'zgartirgan odam (ayniqsa
+veb-versiyada) uni chetlab o'tishi mumkin edi. Endi **baza o'zi** yozishni
+to'xtatadi (`firebase/rules.mjs`):
+
+| Qism | Qanday |
+|---|---|
+| Qoida | `CAN_WRITE = NOT_SUSPENDED && NOT_EXPIRED` — biznesdagi 27 ta yozish qoidasining hammasida (buyurtma, chiqim, kassa, maosh, xodim, sozlama…). O'qish ochiq: ega ma'lumotini ko'radi va to'lay oladi |
+| Muddat | Backenddagi `evaluate()` bilan bir xil: sinov — qo'shimcha kunsiz; obuna — `plans.json` → `grace.days`; bir umrlik — yillik to'lov sanasi + `lifetimeAnnualFeeDays` |
+| Oflayn zaxira | Ustiga **24 soat** (`WRITE_TOLERANCE_MS`): telefon internetsiz turganda muddat tugashidan OLDIN yozilgan ma'lumot internet qaytganda ham saqlanadi. Ilova o'zi muddat lahzasida qulflanadi |
+| Xavfsiz sukut | Faqat yozuv ANIQ "muddati o'tgan" desa to'siladi. Litsenziya yo'q yoki sana raqam emas — to'silmaydi (ilova imzoli javob orqali hal qiladi) |
+| Backend | Obunasi to'xtagan biznes API orqali ham xodim qo'sha olmaydi |
+| Sinov | Emulyatorda: sinov/obuna/bir umrlik, oflayn zaxira chegarasi, litsenziyasiz va buzilgan yozuv, kabinetning barcha yozuvlari |
+
+Qoidalarni Firebase'ga **foydalanuvchi joylaydi** (`firebase/database.rules.deploy.json`).
+
 ---
 
 ## Bildirishnomalar
@@ -327,6 +344,21 @@ quriladi — tarix endi alohida tugunda va ro'yxat so'roviga tushmaydi.
 | Qarz to'landi | |
 
 O'z harakati hech qachon qaytmaydi — tarixdagi `byEmployeeId` tekshiriladi.
+
+### Veb-push (2026-12-15)
+
+work.cscrm.uz (iPhone'da bosh ekranga qo'shilgan veb-ilova — iOS 16.4+;
+kompyuter brauzeri) CSCRM xabarlarini Android ilova bilan bir xil oladi.
+
+| Qism | Qanday |
+|---|---|
+| Protokol | Standart Web Push, FCM'siz: RFC 8291 (`aes128gcm` shifrlash) va RFC 8292 (VAPID imzo) — `backend/src/services/webpush.ts`, rasmiy RFC namunasi bilan bayt-baytigacha sinovda |
+| Kalit | VAPID kaliti litsenziya kalitidan (`LICENSE_ED25519_PRIVATE_KEY`) HKDF bilan hosil qilinadi — yangi sozlama kerak emas |
+| SSRF himoyasi | So'rov faqat ma'lum push xizmatlariga: `web.push.apple.com`, `fcm.googleapis.com`, `*.push.services.mozilla.com`, `*.notify.windows.com` |
+| API | `GET /license/web-push/key`, `POST /license/web-push` (obuna), `POST /license/web-push/remove` |
+| Saqlash | `web_push_subs` — faqat backend o'qiydi va yozadi (qoidalar mijozga yopiq) |
+| Yuborish | `sendPush`: FCM tokenlari va veb obunalarga birga, bir xil auditoriya filtri bilan; bekor bo'lgan obuna (404/410) o'chiriladi; APK yangilanishi vebga yuborilmaydi |
+| Ilova | `web/push-sw.js` (faqat bildirishnoma, hech narsani keshlamaydi), `push_bridge.js`; Sozlamalar → «Bildirishnomalar»: iPhone'da avval «Bosh ekranga qo'shish» yo'riqnomasi, ruxsat rad etilgan bo'lsa — qanday yoqish. Chiqishda obuna o'chiriladi |
 
 ---
 
@@ -476,11 +508,43 @@ Sayt va panel bitta React ilovasi, lekin **alohida bo'laklarda**:
 | Bo'lak | Qachon yuklanadi | Tarkibi |
 |---|---|---|
 | asosiy (~234 KB, gzip ~76 KB) | har qanday sahifa | React, marshrutlar, bosh sahifa, soha sahifalari, sayt uslublari |
-| sahifa bo'laklari (1–10 KB) | shu sahifaga o'tganda | Narxlar, Imkoniyatlar, Yordam va h.k. |
+| sahifa bo'laklari (1–10 KB) | shu sahifaga o'tganda | Narxlar, Imkoniyatlar, Aloqa va h.k. |
+| `HelpArea` (~121 KB, gzip ~37 KB) + `help.css` | `/yordam/*` | Yordam markazi: maqolalar, qidiruv, yordamchi |
 | `AdminArea` + `auth` + `AdminRoutes` | faqat `/kirish` va `/admin` | Firebase Auth SDK, panel komponentlari va uslublari (`ui.css`) |
 
 Ya'ni saytga reklamadan kelgan mijoz Firebase SDK'ni ham, panel kodini ham
 umuman yuklamaydi (ilgari hammasi bitta 558 KB faylda edi).
+
+## Websayt: tayyor sahifalar — prerender (2026-12-15)
+
+Ochiq sahifalar yig'ishda **tayyor HTML** bo'ladi: mazmun JavaScript'siz
+ko'rinadi, Google va Telegram/Facebook kartochkasi har sahifaning o'z
+sarlavhasi, tavsifi va kanonik manzilini oladi.
+
+| Qism | Qanday |
+|---|---|
+| Ro'yxat | `admin/src/ssr/pages.ts` → `SITE_PAGES` (54 ta: bosh, imkoniyatlar, narxlar, yuklab olish, 3 soha, yordam — 7 bo'lim va 36 maqola, aloqa, maxfiylik, oferta). Sinov App.tsx dagi yo'llar bilan solishtiradi |
+| Yig'ish | `npm run build`: `vite build` → `vite build --ssr src/entry-server.tsx` → `node scripts/prerender.mjs`. Natija `dist/.prerender/*.html` + `routes.json`; `dist/sitemap.xml` shu ro'yxatdan (qo'lda yozilmaydi). Xato bo'lsa (sarlavha yo'q, «Yuklanmoqda» qolgan, `<h1>` yo'q) yig'ish to'xtaydi |
+| `<head>` | `useSeo`/`useNoIndex` serverda `HeadContext` ga yozadi; `ssr/document.ts` qolipga title, description, og:*, canonical (doim `https://cscrm.uz/...`) va sahifa bo'lagining CSS/JS fayllarini (Vite manifestidan) qo'yadi |
+| Jonlantirish | `main.tsx`: `#root[data-ssr]` bo'lsa — sahifa bo'lagi oldindan yuklanadi (`lazyPage().preload()`), keyin `hydrateRoot`; aks holda `createRoot` (panel, kabinet, 404). `lazyPage` oldindan yuklangach sinxron chiziladi — `React.lazy` dagi bir lahzalik kutish (va miltillash) yo'q |
+| Moslik | Faqat brauzerda ma'lum narsa (`?q=`, ekran o'lchami) `useHydrated`/`useSyncExternalStore` orqali jonlantirishdan keyin; tor ekranda menyu CSS bilan yopiq (`data-open`); birinchi ochilishda sahifa tepaga sakramaydi; ekrandagi `Reveal` bloklari yashirilmaydi; rejim belgisini CSS tanlaydi |
+| Server | `backend/src/web.ts` → `resolvePage`: ro'yxatdagi yo'l — tayyor HTML (200); `/kabinet`, `/admin`, `/kirish` — SPA qobig'i (200); qolgani — qobiq **404** holati bilan. Nuqtali papkalar (`.prerender/`, `.vite/`) statik tarqatilmaydi. Hammasi `no-cache` |
+| Eski bo'lak | Yangi joylashdan keyin eski sahifadagi odam o'tgan bo'lak topilmasa (`vite:preloadError`) — sahifa bir marta yangilanadi (30 soniyada bir martadan ko'p emas) |
+
+## Yordam markazi (2026-12-15)
+
+`/yordam` — bosh sahifa (bo'limlar, tezkor boshlash, ko'p o'qiladigan
+maqolalar, savol-javob), `/yordam/:bo'lim`, `/yordam/:bo'lim/:maqola`.
+Firebase'ga ham, serverga ham **hech qanday so'rov yo'q** — mazmun va
+qidiruv brauzerda (`admin/src/pages/marketing/help/`).
+
+| Qism | Qanday |
+|---|---|
+| Mazmun | `content.ts`: 7 bo'lim, 36 maqola (bloklar: matn, qadamlar, ro'yxat, ilovadagi yo'l, eslatma, jadval), 10 ta savol-javob. Ichki havolalar `[matn](maqola:slug)`. Narx, sinov va eslatma kunlari `plans.json` dan — qo'lda yozilmaydi |
+| Qidiruv | `search.ts`: kirill→lotin, tutuq belgisisiz; o'zbekcha qo'shimchalarni kesish ("qo'shaman" ~ "qo'shish"); xato yozilgan so'z (OSA masofasi); maydon og'irliklari (sarlavha 10, kalit so'z 7, tavsif 4, bo'lim sarlavhasi 3, matn 1). Yozish bilan natija, ↑/↓/Enter, "/" — qidiruvga o'tish |
+| Yordamchi | `bot.ts`: ~45 mavzu, tayyor va tekshirilgan javoblar (sun'iy intellekt EMAS — o'ylab topmaydi). Mavzu topilmasa maqolalardan qidiradi, u ham bo'lmasa Telegram va qo'ng'iroqqa yo'naltiradi. Suhbat `sessionStorage` da (40 xabar), sahifalar orasida saqlanadi |
+| SEO | Har maqola tayyor HTML; `FAQPage` va `BreadcrumbList` (JSON-LD); qidiruv natijalari `noindex` |
+| Sinovlar | Havolalar butunligi, matn sifati (qo'sh bo'shliq, tugallanmagan belgilash, taqiqlangan iboralar), qidiruv sifati (so'rov → kutilgan maqola), yordamchi mavzulari |
 
 ## Biznes egasining kabineti
 
@@ -692,6 +756,31 @@ kassa jurnali, maosh (davr oyi), qarzdorlar (hozirgi holat).
 * Sahifa alohida bo'lak bo'lib yuklanadi (`React.lazy`) — kabinetning
   qolgan qismi og'irlashmaydi.
 
+### Buyurtmalar (2026-12-15)
+
+`/kabinet/buyurtmalar` — uch ko'rinish: **Ishda** (kechikkanlar birinchi),
+**Davr bo'yicha** (qabul yoki topshirilgan sana), **Qarzdorlar**. Har birida
+ko'rsatkichlar, filtr chiplari, saralash, 20 talik sahifalar va Excel.
+
+* Qidiruv: № — bazadan bitta yozuv; to'liq telefon — shu mijozning
+  buyurtmalari (indeks) va mijoz xulosasi; ism, manzil, xizmat — ro'yxat
+  ichida (kirill/lotin, tutuq belgisining har xil shakli bir xil).
+* Buyurtma kartasi: mijoz, sanalar, xizmatlar, to'lov (ilovadagi qoidalar
+  bilan), izohlar va tarix — tarix faqat karta ochilganda o'qiladi; eski
+  yoki qisman yozilgan tarixda asosiy bosqichlar buyurtmaning o'zidan.
+* Bosh sahifa ro'yxatlaridan kartaga havola; yopilganda o'sha ro'yxatga
+  qaytiladi. Telefondagi pastki menyuda «Xabarlar» o'rnida.
+
+### Firebase o'qishlarini tejash (2026-12-15)
+
+`LiveStore`: bir xil so'rovga bitta tinglovchi (takrorlanmaydi); oxirgi
+obunachi ketgach tinglovchi darhol yopilmaydi — **5 daqiqa** kutadi (eng
+ko'pi 24 ta, eskisi birinchi yopiladi). Bosh sahifa → Hisobotlar → Kassa
+o'rtasida yurganda ma'lumot qayta yuklanmaydi. Excel/PDF fayllar ekranda
+allaqachon yuklangan ma'lumotdan yasaladi — alohida "hammasini yuklash"
+so'rovi yo'q; Hisobotlar sahifasi hujjatda bo'lmagan taqqoslash davrini
+o'qimaydi.
+
 ## Ilova qonuniyatlari, ombor va bo'lib topshirish (2026-11)
 
 | Narsa | Qayerda | Izoh |
@@ -731,6 +820,11 @@ ayirilib, manfiy son chiqmasin.
 Hisobotdagi maosh — hisoblash usuli: davr kunlariga qat'iy oylikning
 ulushi (har kun — oyning 1/kunlar_soni, kelajak kunlarsiz) + shu
 kunlardagi ishbayi. Faqat ega ko'radi.
+
+«Oylik hisob» kartasidagi qatorlar (2026-12-15) sof funksiyada
+(`accountLines`) — kabinetdagi bilan bir xil. Dastavchikda «Yetkazish»
+(topshirish ulushi) va «Olib kelish» alohida qator; sinov: har qanday maosh
+turida qatorlar yig'indisi = «Jami hisoblangan». Hisob qoidalari o'zgarmagan.
 
 ## ERP yangilanishi: kassa, chiqim turkumlari, oy yopish (2026-12-09)
 
@@ -981,7 +1075,8 @@ CDN, uxlamaydi, faqat `app/` o'zgarganda qayta yig'iladi.
 | Firebase JS SDK | `web/firebase_loader.js` yuklaydi (FlutterFire'ning ichki skripti CSP'ga zid); versiya — FlutterFire sinagan versiya, yig'ishda qo'yiladi |
 | Kesh | Service worker yo'q, `Cache-Control: no-cache` — yangilanish sahifa qayta ochilganda darhol |
 | iPhone | "Bosh ekranga qo'shish" (PWA): belgi `icons/apple-touch-icon.png`, kirish oynasida Safari uchun maslahat. iOS 16+ |
-| Veb'da yo'q | Push (keyingi bosqich: web push), barmoq izi, APK yangilanishi — `AppPlatform.hasNativeFeatures` |
+| Bildirishnomalar | Web Push (2026-12-15) — qarang «Veb-push». iPhone'da faqat bosh ekranga qo'shilgan ilovada, iOS 16.4+ |
+| Veb'da yo'q | Barmoq izi, APK yangilanishi — `AppPlatform.hasNativeFeatures` |
 | Server | `x-app-platform: web` — "yangi versiya"/"yuklab olish" yuborilmaydi; CORS: `CORS_ORIGINS=https://work.cscrm.uz` |
 
 **Xavfsizlik sarlavhalari** (`render.yaml`): CSP — skriptlar faqat o'z
@@ -994,9 +1089,9 @@ Firebase Auth va bazaga; `frame-ancestors 'none'`. Shuningdek HSTS,
 **Mahalliy sinov:** `bash tool/build_web.sh && node tool/serve_web.mjs`
 (`app/` dan) — `render.yaml` dagi sarlavhalar bilan, http://localhost:8098.
 
-**Cheklov:** obuna bloki hozircha ilovada (mijozda) — veb-kodni o'zgartirgan
-odam uni chetlab o'tishi mumkin. Bazaning o'zida to'sish — keyingi alohida
-bosqich (foydalanuvchi qarori, 2026-12-11).
+**Obuna bloki** endi bazaning o'zida ham (2026-12-15, qarang «Obuna va
+bloklash → Baza qoidalarida») — qoidalar joylangach veb-kodni o'zgartirgan
+odam ham muddati o'tgan biznesga yoza olmaydi.
 
 ---
 
