@@ -23,7 +23,10 @@ const named = <K extends string>(load: () => Promise<Record<K, React.ComponentTy
 const FeaturesPage = named(() => import('./pages/marketing/FeaturesPage'), 'FeaturesPage');
 const PricingPage = named(() => import('./pages/marketing/PricingPage'), 'PricingPage');
 const DownloadPage = named(() => import('./pages/marketing/DownloadPage'), 'DownloadPage');
-const HelpPage = named(() => import('./pages/marketing/HelpPage'), 'HelpPage');
+const HelpLayout = named(() => import('./pages/marketing/help/HelpArea'), 'HelpLayout');
+const HelpHome = named(() => import('./pages/marketing/help/HelpArea'), 'HelpHome');
+const HelpCategory = named(() => import('./pages/marketing/help/HelpArea'), 'HelpCategory');
+const HelpArticle = named(() => import('./pages/marketing/help/HelpArea'), 'HelpArticle');
 const ContactPage = named(() => import('./pages/marketing/ContactPage'), 'ContactPage');
 const PrivacyPage = named(() => import('./pages/marketing/PrivacyPage'), 'PrivacyPage');
 const OfferPage = named(() => import('./pages/marketing/OfferPage'), 'OfferPage');
@@ -51,7 +54,13 @@ export function App() {
         <Route path="imkoniyatlar" element={<Page><FeaturesPage /></Page>} />
         <Route path="narxlar" element={<Page><PricingPage /></Page>} />
         <Route path="yuklab-olish" element={<Page><DownloadPage /></Page>} />
-        <Route path="yordam" element={<Page><HelpPage /></Page>} />
+        {/* Yordam markazi: bosh sahifa (va qidiruv), bo'lim, maqola.
+            Karkas (yordamchi oynasi bilan) sahifalar orasida saqlanadi. */}
+        <Route path="yordam" element={<Page><HelpLayout /></Page>}>
+          <Route index element={<HelpHome />} />
+          <Route path=":category" element={<HelpCategory />} />
+          <Route path=":category/:slug" element={<HelpArticle />} />
+        </Route>
         <Route path="aloqa" element={<Page><ContactPage /></Page>} />
 
         {/* Soha sahifalari bitta shablondan chiqadi — yangisini

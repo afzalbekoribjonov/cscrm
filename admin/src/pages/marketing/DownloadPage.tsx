@@ -16,7 +16,7 @@ const STEPS = [
   },
   {
     title: 'Ilovani oching va ro\'yxatdan o\'ting',
-    text: 'Biznes nomi, telefon raqamingiz va parol. Bir necha daqiqada tayyor.',
+    text: 'Biznes nomi, telefon raqamingiz, login va parol. Bir necha daqiqada tayyor.',
   },
   {
     title: 'Xodimlaringizni qo\'shing',

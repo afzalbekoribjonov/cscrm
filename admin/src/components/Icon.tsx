@@ -76,7 +76,11 @@ export type IconName =
   | 'gift'
   | 'award'
   | 'gavel'
-  | 'verified';
+  | 'verified'
+  // --- Yordam markazi ---
+  | 'chat'
+  | 'thumb-up'
+  | 'thumb-down';
 
 /** Har bir ikonka — 24x24 to'rda, faqat chiziqlar (stroke). */
 const PATHS: Record<IconName, React.ReactNode> = {
@@ -394,7 +398,29 @@ const PATHS: Record<IconName, React.ReactNode> = {
       <path d="m8.5 12 2.5 2.5 4.5-5" />
     </>
   ),
+  chat: (
+    <>
+      <path d="M7.5 16.5H6A2.5 2.5 0 0 1 3.5 14V7A2.5 2.5 0 0 1 6 4.5h12A2.5 2.5 0 0 1 20.5 7v7a2.5 2.5 0 0 1-2.5 2.5h-6.5L7.5 20Z" />
+      <path d="M8 9h8M8 12h5" />
+    </>
+  ),
+  'thumb-up': <ThumbPath />,
+  // Xuddi shu shakl — vertikal aks ettirilgan.
+  'thumb-down': (
+    <g transform="matrix(1 0 0 -1 0 24)">
+      <ThumbPath />
+    </g>
+  ),
 };
+
+function ThumbPath() {
+  return (
+    <>
+      <path d="M7.5 10.5V20H5a1.5 1.5 0 0 1-1.5-1.5V12A1.5 1.5 0 0 1 5 10.5Z" />
+      <path d="M7.5 10.5 11 4.2a1.8 1.8 0 0 1 3.3 1.3l-.8 3.9h5a2 2 0 0 1 2 2.4l-1.3 6.4a2.2 2.2 0 0 1-2.2 1.8H7.5" />
+    </>
+  );
+}
 
 export function Icon({ name, size = 22, strokeWidth = 1.8 }: IconProps) {
   return (
