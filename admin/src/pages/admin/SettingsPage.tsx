@@ -29,8 +29,8 @@ interface SiteSettings {
  *
  * Saytdagi «Yuklab olish» tugmasi ilovani Telegram bot orqali beradi
  * (botdagi so'nggi e'lon qilingan APK; versiya va hajm ham o'shandan).
- * Bu havola ixtiyoriy — Telegram'dan foydalanmaydiganlar uchun: kiritilsa,
- * yuklab olish sahifasida "to'g'ridan-to'g'ri yuklab olish" havolasi chiqadi.
+ * Bu havola ixtiyoriy va faqat bot faylni bera olmaganda (token yo'q yoki
+ * versiya e'lon qilinmagan) yuklab olish sahifasida taklif qilinadi.
  */
 export function SettingsPage() {
   const toast = useToast();
@@ -107,7 +107,7 @@ export function SettingsPage() {
       <div style={{ maxWidth: 680 }}>
         <Card
           title="Zaxira yuklab olish havolasi"
-          description="Saytdagi «Yuklab olish» tugmasi ilovani Telegram bot orqali beradi — versiya va hajm botdagi so'nggi eʼlon qilingan APK'dan olinadi. Bu havola ixtiyoriy: Telegram'dan foydalanmaydiganlar uchun."
+          description="Saytdagi «Yuklab olish» tugmasi ilovani Telegram bot orqali beradi — versiya va hajm botdagi so'nggi eʼlon qilingan APK'dan olinadi. Bu havola ixtiyoriy va faqat bot faylni bera olmaganda ko'rsatiladi."
           footer={
             saved && saved.updatedAt > 0 ? (
               <span className="ui-note">Oxirgi o'zgarish: {formatDateTime(saved.updatedAt)}</span>
@@ -128,7 +128,7 @@ export function SettingsPage() {
                   label="Havola"
                   optional
                   error={urlError}
-                  hint="Kiritilsa, yuklab olish sahifasida «Faylni to'g'ridan-to'g'ri yuklab oling» havolasi chiqadi (masalan, Google Drive). Yangi APK chiqqanda uni ham almashtiring yoki bo'sh qoldiring."
+                  hint="Bot ishlamay qolsa (token o'chirilgan yoki versiya eʼlon qilinmagan), yuklab olish sahifasi shu havolani taklif qiladi. Eskirgan bo'lsa almashtiring yoki bo'sh qoldiring."
                 >
                   <Input
                     type="url"

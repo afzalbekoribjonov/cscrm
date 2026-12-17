@@ -26,7 +26,7 @@ export interface AppRelease {
 export interface DownloadState {
   /** `null` — javob hali kelmadi yoki server javob bermadi. */
   app: AppRelease | null;
-  /** Paneldagi zaxira havola (Telegram'siz yuklab olish). Bo'sh — yo'q. */
+  /** Paneldagi zaxira havola — faqat bot faylni bera olmaganda ko'rsatiladi. Bo'sh — yo'q. */
   fallbackUrl: string;
   loading: boolean;
 }

@@ -13,7 +13,8 @@ import { publicAppRelease } from '../services/telegram.js';
  *
  * `app` — Telegram botdagi so'nggi E'LON QILINGAN versiya: saytdagi
  * «Yuklab olish» tugmasi ilovani shu botdan beradi. `download` — panelda
- * kiritiladigan zaxira havola (Telegram'dan foydalanmaydiganlar uchun).
+ * kiritiladigan zaxira havola (sahifa uni faqat bot faylni bera olmaganda
+ * ko'rsatadi).
  */
 export const siteRouter: Router = Router();
 

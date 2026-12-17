@@ -47,7 +47,9 @@ export function DownloadPage() {
   );
 
   const { app, fallbackUrl } = useDownload();
-  // Bot faylni bera olmasligi ANIQ bo'lsagina boshqa yo'l taklif qilinadi.
+  // Bot faylni bera olmasligi ANIQ bo'lsagina boshqa yo'l (shu jumladan
+  // paneldagi zaxira havola) taklif qilinadi. Bot ishlayotganda yo'l bitta:
+  // zaxira havola eskirib qolgan faylga ishora qilishi mumkin.
   // Javob kelmagan yoki noma'lum bo'lsa tugma ishlayveradi.
   const botUnavailable = app?.status === 'off' || app?.status === 'none';
 
@@ -110,16 +112,7 @@ export function DownloadPage() {
                   </a>
                 </div>
               </div>
-            ) : (
-              fallbackUrl && (
-                <p className="download-fallback">
-                  Telegram&apos;dan foydalanmaysizmi?{' '}
-                  <a href={fallbackUrl} rel="noreferrer noopener">
-                    Faylni to&apos;g&apos;ridan-to&apos;g&apos;ri yuklab oling
-                  </a>
-                </p>
-              )
-            )}
+            ) : null}
           </article>
 
           <div className="grid grid--2 download-others">

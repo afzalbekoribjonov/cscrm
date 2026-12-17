@@ -692,7 +692,8 @@ const siteBody = z.object({
  * Ilovaning ZAXIRA yuklab olish manzilini o'zgartiradi.
  *
  * Saytdagi asosiy «Yuklab olish» tugmasi ilovani Telegram bot orqali
- * beradi; bu havola — Telegram'dan foydalanmaydiganlar uchun (ixtiyoriy).
+ * beradi; bu havola ixtiyoriy va sahifada faqat bot faylni bera
+ * olmaganda ko'rsatiladi.
  * Sayt uni darhol oladi, qayta yig'ish va qayta joylash shart emas.
  */
 adminRouter.put(
