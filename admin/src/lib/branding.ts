@@ -11,6 +11,12 @@ export const branding = {
   websiteUrl: 'https://cscrm.uz',
   supportPhone: '+998 94 108 09 16',
   supportTelegram: 'https://t.me/cscrm_uz',
+  /** Rasmiy Telegram bot: Android ilovaning o'rnatish fayli shu yerda. */
+  appBotUrl: 'https://t.me/cscrmuz_bot',
+  /** Bosilganda bot ilovaning so'nggi versiyasini darhol yuboradi (`/start apk`). */
+  appDownloadUrl: 'https://t.me/cscrmuz_bot?start=apk',
+  /** iPhone (va istalgan brauzer) uchun veb-versiya — Android ilova bilan bir xil. */
+  webAppUrl: 'https://work.cscrm.uz',
   supportEmail: 'oribjonovafzaliy@gmail.com',
   androidPackage: 'uz.cscrm.uzafo',
 } as const;

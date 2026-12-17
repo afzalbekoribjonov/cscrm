@@ -182,17 +182,17 @@ export const ARTICLES: Article[] = [
     slug: 'android-ilovani-ornatish',
     category: 'boshlash',
     title: "Android ilovani o'rnatish",
-    summary: 'CSCRM ilovasini saytdan yuklab olib o\'rnatish — Android 7.0 va undan yangi telefonlar uchun.',
+    summary: "CSCRM ilovasini rasmiy Telegram botdan yuklab olib o'rnatish — Android 7.0 va undan yangi telefonlar uchun.",
     roles: ['owner', 'staff'],
-    keywords: ['yuklab olish', "o'rnatish", 'apk', 'android', 'play market', 'skachat', 'ilova'],
+    keywords: ['yuklab olish', "o'rnatish", 'apk', 'android', 'play market', 'skachat', 'ilova', 'telegram', 'bot'],
     popular: 6,
     body: [
       {
         type: 'steps',
         items: [
-          "Telefoningizda [yuklab olish sahifasini](/yuklab-olish) oching va **«Android uchun yuklab olish»** tugmasini bosing.",
-          "Fayl telefonning «Yuklanmalar» papkasiga tushadi — uni oching.",
-          "Android **«Noma'lum manbadan o'rnatish»** haqida so'raydi — ruxsat bering. Bu odatiy hol: ilova hozircha Play Market'da emas.",
+          "Telefoningizda [yuklab olish sahifasini](/yuklab-olish) oching va **«Telegram bot orqali yuklab olish»** tugmasini bosing — Telegram'da CSCRM'ning rasmiy boti ochiladi.",
+          "Pastdagi **«Start»** (Boshlash) tugmasini bosing — bot o'rnatish faylini darhol yuboradi.",
+          "Faylni bosing. Telefon noma'lum manbadan o'rnatishga ruxsat so'rasa — Telegram'ga ruxsat bering. Bu odatiy hol: ilova hozircha Play Market'da emas.",
           "**«O'rnatish»** ni bosing va o'rnatish tugagach ilovani oching.",
           "Biznes egasi [ro'yxatdan o'tadi](maqola:biznesni-royxatdan-otkazish) yoki login va parol bilan kiradi; xodim — [telefon raqami va PIN-kod bilan](maqola:xodim-qanday-kiradi).",
         ],
@@ -200,7 +200,7 @@ export const ARTICLES: Article[] = [
       {
         type: 'note',
         tone: 'info',
-        text: "Talab: Android 7.0 yoki undan yangi versiya va internet aloqasi.",
+        text: "Talab: Android 7.0 yoki undan yangi versiya, Telegram va internet aloqasi.",
       },
       { type: 'h', text: 'Keyingi versiyalar' },
       {
@@ -1470,7 +1470,7 @@ export const ARTICLES: Article[] = [
       {
         type: 'note',
         tone: 'info',
-        text: "Telegram o'rnatilmagan bo'lsa, eng so'nggi versiyani [yuklab olish sahifasidan](/yuklab-olish) oling.",
+        text: "Telegram'dan foydalanmasangiz, [biz bilan bog'laning](/aloqa) — o'rnatish faylini boshqa yo'l bilan yuboramiz.",
       },
       { type: 'h', text: 'iPhone va kompyuter' },
       {

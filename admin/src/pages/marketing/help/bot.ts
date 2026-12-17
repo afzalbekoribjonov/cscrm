@@ -170,7 +170,7 @@ const INTENTS: Intent[] = [
     id: 'yuklab',
     when: [['ilova', 'yukla'], ['yuklab', 'ol'], ['ornat'], ['skach'], ['apk'], ['play', 'market'], ['android', 'ilova']],
     reply: () => ({
-      text: "Android ilovani [yuklab olish sahifasidan](/yuklab-olish) oling: faylni oching, **«Noma'lum manbadan o'rnatish»**ga ruxsat bering va **«O'rnatish»** ni bosing. Talab — Android 7.0 yoki yangiroq. iPhone'da ilova o'rnatish shart emas: Safari'da **work.cscrm.uz** ochiladi.",
+      text: "Android ilova rasmiy Telegram botdan olinadi: [yuklab olish sahifasida](/yuklab-olish) **«Telegram bot orqali yuklab olish»** ni, botda esa **«Start»** ni bosing — bot o'rnatish faylini yuboradi. Faylni bosib **«O'rnatish»** ni tanlang (telefon so'rasa, Telegram'ga ruxsat bering). Talab — Android 7.0 yoki yangiroq. iPhone'da ilova o'rnatish shart emas: Safari'da **work.cscrm.uz** ochiladi.",
       articles: ['android-ilovani-ornatish', 'iphone-da-ishlatish'],
       pages: [{ title: 'Yuklab olish sahifasi', href: '/yuklab-olish' }],
     }),

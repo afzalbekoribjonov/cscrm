@@ -25,12 +25,12 @@ interface SiteSettings {
 }
 
 /**
- * Sayt sozlamalari — hozircha ilovani yuklab olish havolasi.
+ * Sayt sozlamalari — hozircha ilovaning ZAXIRA yuklab olish havolasi.
  *
- * NEGA PANELDA: yangi APK chiqqanda havola o'zgaradi. Agar u kodda
- * tursa, ilovani yangilash uchun har safar saytni qayta yig'ib, qayta
- * joylash kerak bo'lardi. Endi bu yerdan almashtiriladi va sayt darhol
- * yangisini beradi.
+ * Saytdagi «Yuklab olish» tugmasi ilovani Telegram bot orqali beradi
+ * (botdagi so'nggi e'lon qilingan APK; versiya va hajm ham o'shandan).
+ * Bu havola ixtiyoriy — Telegram'dan foydalanmaydiganlar uchun: kiritilsa,
+ * yuklab olish sahifasida "to'g'ridan-to'g'ri yuklab olish" havolasi chiqadi.
  */
 export function SettingsPage() {
   const toast = useToast();
@@ -41,9 +41,6 @@ export function SettingsPage() {
   );
 
   const [url, setUrl] = useState('');
-  const [version, setVersion] = useState('');
-  const [sizeMb, setSizeMb] = useState('');
-  const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [urlError, setUrlError] = useState<string>();
@@ -52,9 +49,6 @@ export function SettingsPage() {
   useEffect(() => {
     if (!saved) return;
     setUrl(saved.downloadUrl);
-    setVersion(saved.version);
-    setSizeMb(saved.sizeMb > 0 ? String(saved.sizeMb) : '');
-    setNote(saved.note);
   }, [saved]);
 
   if (error && !saved) {
@@ -76,12 +70,7 @@ export function SettingsPage() {
     );
   }
 
-  const changed =
-    saved !== null &&
-    (url.trim() !== saved.downloadUrl ||
-      version.trim() !== saved.version ||
-      (Number(sizeMb) || 0) !== saved.sizeMb ||
-      note.trim() !== saved.note);
+  const changed = saved !== null && url.trim() !== saved.downloadUrl;
 
   const save = async () => {
     const u = url.trim();
@@ -94,11 +83,13 @@ export function SettingsPage() {
     setBusy(true);
     setSaveError(null);
     try {
+      // Versiya va hajm endi botdagi APK'dan olinadi — bu maydonlar
+      // saytda ishlatilmaydi, shuning uchun tozalanadi.
       await api.put('/api/v1/admin/site-settings', {
         downloadUrl: u,
-        version: version.trim(),
-        sizeMb: Number(sizeMb) || 0,
-        note: note.trim(),
+        version: '',
+        sizeMb: 0,
+        note: '',
       });
       toast.success('Saqlandi', 'Saytda darhol ko\'rinadi.');
       reload();
@@ -115,8 +106,8 @@ export function SettingsPage() {
 
       <div style={{ maxWidth: 680 }}>
         <Card
-          title="Ilovani yuklab olish"
-          description="Yangi APK chiqqanda shu havolani almashtiring — sayt darhol yangisini beradi, qayta joylash shart emas."
+          title="Zaxira yuklab olish havolasi"
+          description="Saytdagi «Yuklab olish» tugmasi ilovani Telegram bot orqali beradi — versiya va hajm botdagi so'nggi eʼlon qilingan APK'dan olinadi. Bu havola ixtiyoriy: Telegram'dan foydalanmaydiganlar uchun."
           footer={
             saved && saved.updatedAt > 0 ? (
               <span className="ui-note">Oxirgi o'zgarish: {formatDateTime(saved.updatedAt)}</span>
@@ -137,7 +128,7 @@ export function SettingsPage() {
                   label="Havola"
                   optional
                   error={urlError}
-                  hint="To'g'ridan-to'g'ri yuklanadigan havola (Google Drive, Telegram, Play Store). Bo'sh bo'lsa, saytda tugma o'rniga aloqa taklifi chiqadi."
+                  hint="Kiritilsa, yuklab olish sahifasida «Faylni to'g'ridan-to'g'ri yuklab oling» havolasi chiqadi (masalan, Google Drive). Yangi APK chiqqanda uni ham almashtiring yoki bo'sh qoldiring."
                 >
                   <Input
                     type="url"
@@ -149,17 +140,6 @@ export function SettingsPage() {
                       setUrlError(undefined);
                     }}
                   />
-                </Field>
-                <div className="ui-grid" style={{ ['--min' as string]: '180px' }}>
-                  <Field label="Versiya" optional>
-                    <Input placeholder="1.4.0" value={version} onChange={(e) => setVersion(e.target.value)} />
-                  </Field>
-                  <Field label="Hajmi (MB)" optional>
-                    <Input inputMode="decimal" placeholder="54.5" value={sizeMb} onChange={(e) => setSizeMb(e.target.value)} />
-                  </Field>
-                </div>
-                <Field label="Izoh" optional hint="Nima yangilandi — saytda versiya yonida ko'rinadi.">
-                  <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} />
                 </Field>
                 {saveError && (
                   <Alert tone="danger" live>
@@ -175,9 +155,6 @@ export function SettingsPage() {
                       variant="plain"
                       onClick={() => {
                         setUrl(saved.downloadUrl);
-                        setVersion(saved.version);
-                        setSizeMb(saved.sizeMb > 0 ? String(saved.sizeMb) : '');
-                        setNote(saved.note);
                         setUrlError(undefined);
                       }}
                     >

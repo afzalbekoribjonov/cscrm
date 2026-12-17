@@ -77,6 +77,7 @@ export type IconName =
   | 'award'
   | 'gavel'
   | 'verified'
+  | 'monitor'
   // --- Yordam markazi ---
   | 'chat'
   | 'thumb-up'
@@ -402,6 +403,12 @@ const PATHS: Record<IconName, React.ReactNode> = {
     <>
       <path d="M7.5 16.5H6A2.5 2.5 0 0 1 3.5 14V7A2.5 2.5 0 0 1 6 4.5h12A2.5 2.5 0 0 1 20.5 7v7a2.5 2.5 0 0 1-2.5 2.5h-6.5L7.5 20Z" />
       <path d="M8 9h8M8 12h5" />
+    </>
+  ),
+  monitor: (
+    <>
+      <rect x="3" y="4" width="18" height="12.5" rx="2" />
+      <path d="M8.5 20.5h7M12 16.5v4" />
     </>
   ),
   'thumb-up': <ThumbPath />,

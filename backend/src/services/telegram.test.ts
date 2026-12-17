@@ -6,6 +6,7 @@ import { createTelegramApi, TelegramError } from './telegram-api.js';
 import {
   isValidWebhookSecret,
   linksFor,
+  summarizeRelease,
   webhookSecret,
   webhookSecretFor,
   webhookUrl,
@@ -82,6 +83,50 @@ describe('linksFor', () => {
     assert.equal(links.video('abc'), 'https://t.me/cscrm_bot?start=v_abc');
     assert.equal(links.release, 'https://t.me/cscrm_bot?start=apk');
     assert.equal(links.link('K'), 'https://t.me/cscrm_bot?start=link_K');
+  });
+});
+
+describe('summarizeRelease — saytdagi «Yuklab olish» uchun', () => {
+  const release = {
+    id: 'r1',
+    version: '1.1.0',
+    build: 261215093,
+    notes: '',
+    fileId: 'F',
+    fileUniqueId: 'U',
+    fileName: 'cscrm-1.1.0-261215093.apk',
+    size: 62_914_560,
+    createdAt: 1,
+    by: 7,
+    publishedAt: 1_765_800_000_000,
+  };
+
+  it("bot sozlanmagan — 'off', versiya ko'rsatilmaydi", () => {
+    assert.deepEqual(summarizeRelease(false, release), {
+      status: 'off',
+      version: null,
+      sizeMb: null,
+      publishedAt: null,
+    });
+  });
+
+  it("e'lon qilingan versiya yo'q — 'none'", () => {
+    assert.equal(summarizeRelease(true, null).status, 'none');
+  });
+
+  it("tayyor: versiya va Telegram'dagidek MB (1024²), bir xona aniqlikda", () => {
+    assert.deepEqual(summarizeRelease(true, release), {
+      status: 'ready',
+      version: '1.1.0',
+      sizeMb: 60,
+      publishedAt: 1_765_800_000_000,
+    });
+    assert.equal(summarizeRelease(true, { ...release, size: 63_400_000 }).sizeMb, 60.5);
+  });
+
+  it("hajm noma'lum — null, '0 MB' emas", () => {
+    assert.equal(summarizeRelease(true, { ...release, size: null }).sizeMb, null);
+    assert.equal(summarizeRelease(true, { ...release, size: 0 }).sizeMb, null);
   });
 });
 

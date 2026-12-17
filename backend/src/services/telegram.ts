@@ -4,7 +4,7 @@ import { nanoid } from 'nanoid';
 
 import { env } from '../config/env.js';
 import { deepLink, PAYLOAD, type BotContext } from './bot.js';
-import { rtdbBotStore, type BotRelease, type BotStore } from './bot-store.js';
+import { latestPublished, rtdbBotStore, type BotRelease, type BotStore } from './bot-store.js';
 import { sendPush } from './push.js';
 import { createTelegramApi, type TelegramApi, type TgWebhookInfo } from './telegram-api.js';
 
@@ -134,6 +134,46 @@ export function linksFor(name: string): BotLinks {
 export async function botLinks(): Promise<BotLinks | null> {
   const name = await botUsername();
   return name ? linksFor(name) : null;
+}
+
+/**
+ * Saytdagi «Yuklab olish» sahifasi uchun: bot o'rnatish faylini bera
+ * oladimi va qaysi versiyani.
+ *
+ * - `ready` — bot sozlangan va e'lon qilingan versiya bor;
+ * - `off` — bot sozlanmagan (token yo'q): bot javob bermaydi;
+ * - `none` — hali birorta versiya e'lon qilinmagan: bot "versiya yo'q" deydi;
+ * - `unknown` — bazani o'qib bo'lmadi. Sahifa bu holda tugmani
+ *   ko'rsataveradi — vaqtinchalik xato uchun odamni boshqa yo'lga
+ *   jo'natmaymiz.
+ */
+export interface PublicAppRelease {
+  status: 'ready' | 'off' | 'none' | 'unknown';
+  version: string | null;
+  /** Telegram ko'rsatadigandek: 1 MB = 1024² bayt, bir xona aniqlikda. */
+  sizeMb: number | null;
+  publishedAt: number | null;
+}
+
+export function summarizeRelease(enabled: boolean, latest: BotRelease | null): PublicAppRelease {
+  if (!enabled) return { status: 'off', version: null, sizeMb: null, publishedAt: null };
+  if (!latest) return { status: 'none', version: null, sizeMb: null, publishedAt: null };
+  return {
+    status: 'ready',
+    version: latest.version,
+    sizeMb: latest.size && latest.size > 0 ? Math.round((latest.size / 1_048_576) * 10) / 10 : null,
+    publishedAt: latest.publishedAt,
+  };
+}
+
+/** Ro'yxat bot omborining xotira keshidan o'qiladi — bazaga daqiqasiga ko'pi bilan bir marta boriladi. */
+export async function publicAppRelease(): Promise<PublicAppRelease> {
+  if (!telegramEnabled()) return summarizeRelease(false, null);
+  try {
+    return summarizeRelease(true, latestPublished(await botStore().listReleases()));
+  } catch {
+    return { status: 'unknown', version: null, sizeMb: null, publishedAt: null };
+  }
 }
 
 /**

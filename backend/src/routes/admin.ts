@@ -689,10 +689,11 @@ const siteBody = z.object({
 });
 
 /**
- * Ilovani yuklab olish manzilini o'zgartiradi.
+ * Ilovaning ZAXIRA yuklab olish manzilini o'zgartiradi.
  *
- * Yangi APK chiqqanda faqat shu yerdagi havola almashtiriladi — sayt
- * darhol yangisini beradi, qayta yig'ish va qayta joylash shart emas.
+ * Saytdagi asosiy «Yuklab olish» tugmasi ilovani Telegram bot orqali
+ * beradi; bu havola — Telegram'dan foydalanmaydiganlar uchun (ixtiyoriy).
+ * Sayt uni darhol oladi, qayta yig'ish va qayta joylash shart emas.
  */
 adminRouter.put(
   '/site-settings',
@@ -717,7 +718,9 @@ adminRouter.put(
       at: Date.now(),
       action: 'site.settings',
       actor: actorOf(req),
-      note: `Yuklab olish: ${settings.version || '—'}`,
+      note: settings.downloadUrl
+        ? 'Zaxira yuklab olish havolasi kiritildi'
+        : 'Zaxira yuklab olish havolasi olib tashlandi',
     });
 
     res.json({ ok: true, settings });
