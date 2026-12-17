@@ -64,6 +64,10 @@ class OrderSearchScreen extends StatefulWidget {
 }
 
 class _OrderSearchScreenState extends State<OrderSearchScreen> {
+  /// Muddati yo'q buyurtma uchun saralash qiymati — har qanday sanadan
+  /// katta. 2^53 − 1: JavaScript'da ham aniq ifodalanadigan eng katta butun son.
+  static const _noDeadline = 9007199254740991;
+
   final _ctrl = TextEditingController();
   Timer? _debounce;
 
@@ -160,9 +164,11 @@ class _OrderSearchScreenState extends State<OrderSearchScreen> {
         .toList();
     switch (_sort) {
       case _Sort.deadline:
+        // Muddatsizlar oxirida. `1 << 62` EMAS: veb-versiyada (JavaScript)
+        // u nolga teng bo'lib, muddatsiz buyurtmalar ro'yxat boshiga chiqardi.
         results.sort((a, b) {
-          final ad = a.deadline ?? 1 << 62;
-          final bd = b.deadline ?? 1 << 62;
+          final ad = a.deadline ?? _noDeadline;
+          final bd = b.deadline ?? _noDeadline;
           return ad != bd ? ad.compareTo(bd) : b.id.compareTo(a.id);
         });
       case _Sort.newest:

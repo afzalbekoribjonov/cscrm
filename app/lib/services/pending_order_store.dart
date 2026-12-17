@@ -103,9 +103,17 @@ class PendingOrderStore {
   ///
   /// Vaqt + tasodifiy qism: bir soniyada bir nechta buyurtma
   /// yaratilsa ham kalitlar to'qnashmaydi.
+  ///
+  /// Chegara — [_randomMax], `1 << 32` EMAS: veb-versiyada (JavaScript)
+  /// siljitish 32 bit bilan cheklangan va `1 << 32` nolga teng bo'ladi —
+  /// `nextInt(0)` xato berib, work.cscrm.uz da yangi buyurtma umuman
+  /// saqlanmasdi.
   static String newLocalId() {
     final random = Random();
     return '${DateTime.now().microsecondsSinceEpoch}-'
-        '${random.nextInt(1 << 32).toRadixString(16)}';
+        '${random.nextInt(_randomMax).toRadixString(16)}';
   }
+
+  /// Tasodifiy qism chegarasi — Android'da ham, vebda ham bir xil ishlaydi.
+  static const _randomMax = 0x7fffffff;
 }
