@@ -1,6 +1,7 @@
 import { branding } from '@/lib/branding';
 import { ARTICLES, articleHref, CATEGORIES, categoryHref } from '@/pages/marketing/help/content';
 import { SOLUTIONS } from '@/pages/marketing/SolutionPage';
+import { LESSONS, lessonHref } from '@/pages/marketing/videos/catalog';
 
 /**
  * Saytning ochiq sahifalari — YAGONA ro'yxat.
@@ -35,6 +36,8 @@ export const SITE_PAGES: readonly SitePage[] = [
   page('/narxlar', 'monthly', 0.9),
   page('/yuklab-olish', 'weekly', 0.8),
   ...SOLUTIONS.map((s) => page(`/${s.slug}`, 'monthly', 0.8)),
+  page('/video-darslar', 'weekly', 0.7),
+  ...LESSONS.map((l) => page(lessonHref(l), 'monthly', 0.6)),
   page('/yordam', 'weekly', 0.7),
   ...CATEGORIES.map((c) => page(categoryHref(c.id), 'monthly', 0.5)),
   ...ARTICLES.map((a) => page(articleHref(a), 'monthly', 0.6)),

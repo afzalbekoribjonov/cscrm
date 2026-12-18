@@ -62,6 +62,8 @@ export interface BotVideo {
   duration: number | null;
   size: number | null;
   url: string | null;
+  /** Saytdagi dars kaliti: video izohidagi #teg. */
+  key: string | null;
 }
 
 export interface BotRelease {
@@ -492,6 +494,7 @@ function VideosCard({
                     <Badge tone="neutral">Eʼlon qilinmagan</Badge>
                   )}
                   {v.published && <Badge tone="brand">{audienceLabel(v.audience)}</Badge>}
+                  {v.key && <Badge tone="neutral">#{v.key}</Badge>}
                 </div>
                 <p className="ui-media__meta">{meta}</p>
                 <div className="ui-media__actions">

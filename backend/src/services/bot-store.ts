@@ -28,6 +28,12 @@ export interface BotVideo {
   /** Ilovadagi "Qo'llanma" ro'yxatida ko'rinadimi. */
   published: boolean;
   publishedAt: number | null;
+  /**
+   * Saytdagi video dars kaliti — video yuborilganda izohdagi `#teg`
+   * (masalan `#umumiy`). Saytdagi "Botdan yuklab olish" tugmasi
+   * `/start v_<kalit>` havolasini ochadi: shu kalitli ENG YANGI video keladi.
+   */
+  key: string | null;
   createdAt: number;
   /** Yuklagan Telegram foydalanuvchisi. */
   by: number;
@@ -89,6 +95,13 @@ function num(v: unknown): number | null {
   return typeof v === 'number' && Number.isFinite(v) ? v : null;
 }
 
+/** Video kaliti: kichik lotin harf, raqam va chiziqcha (deep-link'ga sig'adi). */
+export const VIDEO_KEY_RE = /^[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])?$/;
+
+export function videoKeyOf(raw: unknown): string | null {
+  return typeof raw === 'string' && VIDEO_KEY_RE.test(raw) ? raw : null;
+}
+
 export function videoFromDb(id: string, raw: unknown): BotVideo | null {
   if (!raw || typeof raw !== 'object') return null;
   const r = raw as Record<string, unknown>;
@@ -106,6 +119,7 @@ export function videoFromDb(id: string, raw: unknown): BotVideo | null {
     audience: audienceFromDb(r.audience),
     published: r.published === true,
     publishedAt: num(r.publishedAt),
+    key: videoKeyOf(r.key),
     createdAt: num(r.createdAt) ?? 0,
     by: num(r.by) ?? 0,
   };
@@ -122,6 +136,7 @@ export function videoToDb(v: BotVideo): Record<string, unknown> {
     audience: audienceToDb(v.audience),
     published: v.published,
     publishedAt: v.publishedAt,
+    key: v.key,
     createdAt: v.createdAt,
     by: v.by,
   };

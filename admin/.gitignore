@@ -5,3 +5,6 @@ dist-ssr/
 .env.local
 .env.*.local
 *.tsbuildinfo
+
+# Video darslar: faqat mahalliy sinov uchun (saytga Render yig'ishda GitHub Release'dan keladi)
+public/videos/

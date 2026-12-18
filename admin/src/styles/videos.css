@@ -1,0 +1,362 @@
+/* Video darslar: ro'yxat, dars sahifasi va pleyer (yordam maqolasida ham). */
+
+.lessons {
+  max-width: 1120px;
+}
+
+.lessons__empty {
+  text-align: center;
+  padding: 48px 0;
+}
+
+.lessons__group {
+  margin-top: 40px;
+}
+
+.lessons__group-head h2 {
+  font-size: 1.4rem;
+  margin: 0 0 6px;
+}
+
+.lessons__group-head p {
+  margin: 0 0 18px;
+}
+
+.lessons__grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 18px;
+}
+
+.lessons__help {
+  margin-top: 48px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.lessons__help > div {
+  flex: 1 1 260px;
+}
+
+.lessons__help h2 {
+  font-size: 1.1rem;
+  margin: 0 0 4px;
+}
+
+.lessons__help p {
+  margin: 0;
+}
+
+/* --- Karta --- */
+
+.lesson-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+  color: inherit;
+  text-decoration: none;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.lesson-card:hover {
+  transform: translateY(-2px);
+}
+
+.lesson-card:focus-visible {
+  outline: 3px solid var(--brand);
+  outline-offset: 2px;
+}
+
+.lesson-card__thumb {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 9;
+  background: var(--surface-muted);
+  overflow: hidden;
+}
+
+.lesson-card__thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* Tik video muqovasi kartaga sig'adi: markazda, yon tomonlari fon. */
+.lesson-card__thumb--portrait img {
+  object-fit: contain;
+}
+
+.lesson-card__play {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: rgba(11, 21, 36, 0.62);
+  backdrop-filter: blur(4px);
+  transition: background 0.15s ease;
+}
+
+.lesson-card:hover .lesson-card__play {
+  background: var(--brand);
+}
+
+.lesson-card__time {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #fff;
+  background: rgba(11, 21, 36, 0.72);
+}
+
+.lesson-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px 18px;
+}
+
+.lesson-card__device {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--brand-ink);
+}
+
+.lesson-card__title {
+  font-weight: 700;
+  font-size: 1.05rem;
+}
+
+.lesson-card__summary {
+  font-size: 0.93rem;
+}
+
+/* --- Pleyer --- */
+
+.lesson-player {
+  position: relative;
+  margin: 0;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background: #0b1524;
+  box-shadow: 0 18px 40px -24px rgba(11, 21, 36, 0.45);
+}
+
+.lesson-player video {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: #0b1524;
+}
+
+.lesson-player--landscape video {
+  aspect-ratio: 16 / 9;
+}
+
+.lesson-player--portrait {
+  width: 100%;
+  max-width: 380px;
+  margin-inline: auto;
+}
+
+.lesson-player--portrait video {
+  aspect-ratio: 9 / 16;
+}
+
+/* Subtitr: videoga chizilmagan, brauzer ko'rsatadi (to'liq ekranda ham).
+   O'lcham brauzerning odatiy hajmidan (video balandligining ~5%) kichikroq. */
+.lesson-player video::cue {
+  font-family: inherit;
+  font-size: 62%;
+  font-weight: 600;
+  line-height: 1.35;
+  color: #fff;
+  background: rgba(15, 23, 42, 0.86);
+}
+
+/* «Subtitr» tugmasi — videoning yuqori o'ng burchagida. */
+.lesson-player__cc {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px 5px 6px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(11, 21, 36, 0.62);
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  transition: background 0.15s ease;
+}
+
+.lesson-player__cc:hover {
+  background: rgba(11, 21, 36, 0.82);
+}
+
+.lesson-player__cc:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.lesson-player__cc-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 18px;
+  padding: 0 3px;
+  border: 1.5px solid currentColor;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+
+.lesson-player__cc[aria-pressed='true'] .lesson-player__cc-badge {
+  border-color: #fff;
+  background: #fff;
+  color: #0b1524;
+}
+
+.lesson-player__cc[aria-pressed='false'] {
+  color: rgba(255, 255, 255, 0.78);
+}
+
+/* --- Dars sahifasi --- */
+
+.lesson {
+  max-width: 1120px;
+}
+
+.lesson__crumbs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.92rem;
+  color: var(--text-muted);
+  margin-bottom: 18px;
+}
+
+.lesson__crumbs a {
+  color: var(--brand-ink);
+}
+
+.lesson__layout {
+  display: grid;
+  gap: 28px;
+  align-items: start;
+}
+
+.lesson__layout--portrait {
+  grid-template-columns: minmax(0, 380px) minmax(0, 1fr);
+}
+
+@media (max-width: 760px) {
+  .lesson__layout--portrait {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.lesson__info h1 {
+  font-size: clamp(1.6rem, 3vw, 2.2rem);
+  margin: 6px 0 10px;
+}
+
+.lesson__summary {
+  font-size: 1.08rem;
+  margin: 0 0 18px;
+}
+
+.lesson__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.lesson__note {
+  font-size: 0.9rem;
+  margin: 12px 0 0;
+}
+
+.lesson__next {
+  margin-top: 22px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-rows: auto auto;
+  column-gap: 12px;
+  align-items: center;
+  color: inherit;
+  text-decoration: none;
+}
+
+.lesson__next .muted {
+  grid-column: 1;
+  font-size: 0.85rem;
+}
+
+.lesson__next strong {
+  grid-column: 1;
+}
+
+.lesson__next svg {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  color: var(--brand-ink);
+}
+
+.lesson__more {
+  margin-top: 48px;
+}
+
+.lesson__more h2 {
+  font-size: 1.25rem;
+  margin: 0 0 16px;
+}
+
+/* --- Yordam maqolasidagi video --- */
+
+.hc-lesson {
+  margin: 0 0 28px;
+  display: grid;
+  gap: 10px;
+}
+
+.hc-lesson__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.92rem;
+}
+
+.hc-lesson__more {
+  margin: 0;
+  font-size: 0.92rem;
+}

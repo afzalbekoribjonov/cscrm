@@ -112,6 +112,7 @@ function video(over: Partial<BotVideo> = {}): BotVideo {
     audience: 'all',
     published: true,
     publishedAt: NOW - 10,
+    key: null,
     createdAt: NOW - 100,
     by: ADMIN.id,
     ...over,
@@ -276,6 +277,23 @@ describe('/start — ilovadagi tugmalar', () => {
     assert.equal(sent('sendDocument')[0]?.params.protect_content, true);
   });
 
+  it('saytdagi havola (kalit) — shu kalitli ENG YANGI video, himoyalangan', async () => {
+    await store.saveVideo(video({ id: 'old', key: 'umumiy', fileId: 'F_OLD', createdAt: NOW - 500 }));
+    await store.saveVideo(video({ id: 'new', key: 'umumiy', fileId: 'F_NEW', createdAt: NOW - 50 }));
+    await store.saveVideo(video({ id: 'other', key: 'kassa', fileId: 'F_KASSA', createdAt: NOW }));
+    await handleUpdate(message(USER, { text: '/start v_umumiy' }), ctx());
+    const call = sent('sendVideo')[0];
+    assert.equal(call?.params.video, 'F_NEW');
+    assert.equal(call?.params.protect_content, true);
+  });
+
+  it("id va kalit bir xil bo'lsa — id ustun (eski havolalar buzilmaydi)", async () => {
+    await store.saveVideo(video({ id: 'kassa', key: null, fileId: 'F_ID' }));
+    await store.saveVideo(video({ id: 'v2', key: 'kassa', fileId: 'F_KEY', createdAt: NOW }));
+    await handleUpdate(message(USER, { text: '/start v_kassa' }), ctx());
+    assert.equal(sent('sendVideo')[0]?.params.video, 'F_ID');
+  });
+
   it("o'chirilgan video — tushuntirish", async () => {
     await handleUpdate(message(USER, { text: '/start v_yoq' }), ctx());
     assert.equal(sent('sendVideo').length, 0);
@@ -379,6 +397,43 @@ describe('boshqaruvchi video va APK yuboradi', () => {
     assert.equal(saved.audience, 'all');
     assert.equal(saved.duration, 120);
     assert.ok(lastText().includes(deepLink('cscrm_bot', `v_${saved.id}`)));
+  });
+
+  it('izohdagi #teg — saytdagi dars kaliti; sarlavhaga tushmaydi', async () => {
+    await handleUpdate(
+      message(ADMIN, {
+        video: { file_id: 'F1', file_unique_id: 'U1' },
+        caption: 'CSCRM bilan tanishuv #Umumiy\nqoʻshimcha izoh',
+      }),
+      ctx(),
+    );
+    const saved = [...store.videos.values()][0]!;
+    assert.equal(saved.title, 'CSCRM bilan tanishuv');
+    assert.equal(saved.key, 'umumiy');
+    assert.ok(lastText().includes(deepLink('cscrm_bot', 'v_umumiy')));
+  });
+
+  it("teg alohida qatorda bo'lsa ham topiladi; noto'g'ri teg — kalitsiz", async () => {
+    await handleUpdate(
+      message(ADMIN, { video: { file_id: 'F1', file_unique_id: 'U1' }, caption: '#boshqaruvchi-08-kassa\nKassa' }),
+      ctx(),
+    );
+    await handleUpdate(
+      message(ADMIN, { video: { file_id: 'F2', file_unique_id: 'U2' }, caption: 'Chiqimlar #-yomon-' }),
+      ctx(),
+    );
+    const [a, b] = [...store.videos.values()];
+    assert.equal(a!.title, 'Kassa');
+    assert.equal(a!.key, 'boshqaruvchi-08-kassa');
+    assert.equal(b!.key, null);
+  });
+
+  it("avval kalitsiz saqlangan video teg bilan qayta yuborilsa — kalit qo'shiladi", async () => {
+    await handleUpdate(message(ADMIN, { video: { file_id: 'F1', file_unique_id: 'U1' }, caption: 'Kassa' }), ctx());
+    await handleUpdate(message(ADMIN, { video: { file_id: 'F1', file_unique_id: 'U1' }, caption: 'Kassa #kassa' }), ctx());
+    assert.equal(store.videos.size, 1);
+    assert.equal([...store.videos.values()][0]!.key, 'kassa');
+    assert.ok(lastText().includes(deepLink('cscrm_bot', 'v_kassa')));
   });
 
   it('bir video ikki marta yuborilsa — bitta yozuv', async () => {

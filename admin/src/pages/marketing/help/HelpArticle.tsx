@@ -5,6 +5,9 @@ import { Icon } from '@/components/Icon';
 import { branding } from '@/lib/branding';
 import { canonicalUrl, useSeo } from '@/lib/seo';
 
+import { formatDuration, lessonHref, lessonsForArticle } from '../videos/catalog';
+import { BotDownloadButton, LessonPlayer } from '../videos/LessonPlayer';
+
 import { ArticleBody } from './ArticleBody';
 import { useAssistant } from './assistant-context';
 import { Breadcrumbs, HelpContact, RoleChips } from './components';
@@ -51,6 +54,9 @@ function ArticleView({ article }: { article: Article }) {
   const prev = index > 0 ? siblings[index - 1] : undefined;
   const next = index < siblings.length - 1 ? siblings[index + 1] : undefined;
   const related = article.related.map((s) => findArticle(s)).filter((a): a is Article => Boolean(a));
+  // Bir maqolaga bir nechta dars to'g'ri kelishi mumkin (masalan, «Maosh»):
+  // birinchisi pleyerda, qolganlari havola bo'lib chiqadi.
+  const [lesson, ...moreLessons] = lessonsForArticle(article.slug);
 
   // Sarlavhaga to'g'ridan-to'g'ri havola (#bolim) bilan kelinsa.
   // Mundarijadagi bosishlarni brauzerning o'zi suradi (oddiy `<a href="#…">`).
@@ -93,6 +99,27 @@ function ArticleView({ article }: { article: Article }) {
             </summary>
             <TocList items={toc} active={active} />
           </details>
+        )}
+
+        {lesson && (
+          <section className="hc-lesson" aria-label="Video dars">
+            <LessonPlayer lesson={lesson} />
+            <div className="hc-lesson__bar">
+              <span className="muted">Video dars · {formatDuration(lesson.duration)}</span>
+              <BotDownloadButton lesson={lesson} />
+            </div>
+            {moreLessons.length > 0 && (
+              <p className="hc-lesson__more muted">
+                Shu mavzuda yana:{' '}
+                {moreLessons.map((l, i) => (
+                  <span key={l.id}>
+                    {i > 0 && ', '}
+                    <Link to={lessonHref(l)}>«{l.title}»</Link> ({formatDuration(l.duration)})
+                  </span>
+                ))}
+              </p>
+            )}
+          </section>
         )}
 
         <ArticleBody blocks={article.body} anchors={anchors} />

@@ -1,0 +1,182 @@
+[
+  {
+    "id": "umumiy",
+    "title": "CSCRM bilan tanishuv",
+    "summary": "CSCRM qanday ishlaydi: Android ilova, xodimlar kirishi, iPhone uchun work.cscrm.uz va kompyuterdagi kabinet.",
+    "group": "umumiy",
+    "orientation": "landscape",
+    "duration": 203,
+    "article": "cscrm-qanday-ishlaydi"
+  },
+  {
+    "id": "boshqaruvchi-01-royxatdan-otish",
+    "title": "Ro'yxatdan o'tish va birinchi kun",
+    "summary": "Biznesni ro'yxatdan o'tkazish: nom, telefon, login va parol. Bepul sinov va birinchi kun sozlash tartibi.",
+    "group": "boshqaruvchi",
+    "orientation": "portrait",
+    "duration": 89,
+    "article": "biznesni-royxatdan-otkazish"
+  },
+  {
+    "id": "boshqaruvchi-02-xizmatlar",
+    "title": "Xizmatlar va narxlar",
+    "summary": "Xizmat qo'shish, narx hisoblash usulini tanlash, narxni o'zgartirish va keraksiz xizmatni o'chirish.",
+    "group": "boshqaruvchi",
+    "orientation": "portrait",
+    "duration": 98,
+    "article": "olchash-va-narx"
+  },
+  {
+    "id": "boshqaruvchi-03-qoidalar",
+    "title": "Ishxonam qoidalari",
+    "summary": "Topshirish muddati, majburiy qadamlar, qarzga topshirish, kassa chegarasi va maosh qoidalari.",
+    "group": "boshqaruvchi",
+    "orientation": "portrait",
+    "duration": 121,
+    "article": "ishxonam-qoidalari"
+  },
+  {
+    "id": "boshqaruvchi-04-xodim-qoshish",
+    "title": "Xodim qo'shish va PIN-kod",
+    "summary": "Yangi xodim: ism, telefon, PIN-kod, lavozim andozasi va maosh turi. Xodimga yangi PIN-kod berish.",
+    "group": "boshqaruvchi",
+    "orientation": "portrait",
+    "duration": 141,
+    "article": "xodim-qoshish"
+  },
+  {
+    "id": "boshqaruvchi-05-vakolatlar",
+    "title": "Bo'limlar va vakolatlar",
+    "summary": "Xodim qaysi bo'limlarni ko'rishi va qanday amallarni bajara olishini belgilash.",
+    "group": "boshqaruvchi",
+    "orientation": "portrait",
+    "duration": 118,
+    "article": "bolimlar-va-vakolatlar"
+  },
+  {
+    "id": "boshqaruvchi-06-maosh-sozlamasi",
+    "title": "Maosh sozlamasi",
+    "summary": "Ishbayi narxlari, dastavchik va dispetcher ulushi — hisob-kitob misollari bilan.",
+    "group": "boshqaruvchi",
+    "orientation": "portrait",
+    "duration": 118,
+    "article": "maosh"
+  },
+  {
+    "id": "boshqaruvchi-07-buyurtmalar",
+    "title": "Buyurtmalar nazorati",
+    "summary": "Bosh sahifadagi bugungi holat, bo'limlar, istalgan buyurtmani qidirish, buyurtma amallari va davr bo'yicha buyurtmalar tarixi.",
+    "group": "boshqaruvchi",
+    "orientation": "portrait",
+    "duration": 110,
+    "article": "buyurtma-bosqichlari"
+  },
+  {
+    "id": "boshqaruvchi-08-kassa",
+    "title": "Kassa",
+    "summary": "Kassa qoldig'i, xodimlar qo'lidagi pul, pulni kassaga qabul qilish va harakatlar jurnali.",
+    "group": "boshqaruvchi",
+    "orientation": "portrait",
+    "duration": 76,
+    "article": "kassa"
+  },
+  {
+    "id": "boshqaruvchi-09-chiqimlar",
+    "title": "Chiqimlar",
+    "summary": "Chiqimni turkum bilan yozish, oylik kalendar va ro'yxat, turkumlarni boshqarish.",
+    "group": "boshqaruvchi",
+    "orientation": "portrait",
+    "duration": 89,
+    "article": "chiqimlar"
+  },
+  {
+    "id": "boshqaruvchi-10-maosh-hisobi",
+    "title": "Maosh hisobi va oyni yopish",
+    "summary": "Xodimning oylik hisobi, avans, bonus va jarima, oyni yopish.",
+    "group": "boshqaruvchi",
+    "orientation": "portrait",
+    "duration": 100,
+    "article": "maosh"
+  },
+  {
+    "id": "boshqaruvchi-11-hisobotlar",
+    "title": "Hisobotlar: ilovada, Excel va PDF",
+    "summary": "Ilovadagi hisobotlar: sof foyda, asosiy ko'rsatkichlar, tushum tafsiloti va faollik. Kabinetda istalgan davr uchun Excel va PDF.",
+    "group": "boshqaruvchi",
+    "orientation": "landscape",
+    "duration": 111,
+    "article": "excel-va-pdf"
+  },
+  {
+    "id": "boshqaruvchi-12-kabinet",
+    "title": "Kabinet: kompyuterdan boshqarish",
+    "summary": "cscrm.uz/kabinet: ko'rsatkichlar va tafsilotlar, buyurtmalarni qidirish va buyurtma kartasi, kassa, xodimlar va maosh.",
+    "group": "boshqaruvchi",
+    "orientation": "landscape",
+    "duration": 101,
+    "article": "kabinet"
+  },
+  {
+    "id": "boshqaruvchi-13-sozlamalar",
+    "title": "Profilim, obuna va sozlamalar",
+    "summary": "Obuna holati va uzaytirish tartibi, ilova sozlamalari: yozuv, ko'rinish, bildirishnomalar va ilova qulfi.",
+    "group": "boshqaruvchi",
+    "orientation": "portrait",
+    "duration": 81,
+    "article": "obunani-uzaytirish"
+  },
+  {
+    "id": "xodim-01-kirish",
+    "title": "Ilovaga kirish",
+    "summary": "Android ilova va iPhone'dagi work.cscrm.uz orqali telefon raqami va PIN-kod bilan kirish.",
+    "group": "xodim",
+    "orientation": "portrait",
+    "duration": 110,
+    "article": "xodim-qanday-kiradi"
+  },
+  {
+    "id": "xodim-02-yangi-buyurtma",
+    "title": "Yangi buyurtma",
+    "summary": "Mijoz ma'lumotlari, olib kelish turi, dastavchik va xizmatlar — yangi buyurtma bosqichma-bosqich.",
+    "group": "xodim",
+    "orientation": "portrait",
+    "duration": 82,
+    "article": "yangi-buyurtma"
+  },
+  {
+    "id": "xodim-03-sex",
+    "title": "O'lchash, yuvish va qadoqlash",
+    "summary": "Yuvuvchi va qadoqlovchi: o'lchash, yuvish, qadoqlashga o'tkazish va «Qadoqlandi».",
+    "group": "xodim",
+    "orientation": "portrait",
+    "duration": 132,
+    "article": "olchash-va-narx"
+  },
+  {
+    "id": "xodim-04-dastavchik",
+    "title": "Dastavchik: olib kelish va topshirish",
+    "summary": "Mijozdan olib kelish, «Qabul qilindi», tayyor buyurtmani topshirish va to'lovni kiritish.",
+    "group": "xodim",
+    "orientation": "portrait",
+    "duration": 100,
+    "article": "topshirish-tolov-va-qarz"
+  },
+  {
+    "id": "xodim-05-mijoz-qongiroq",
+    "title": "Mijoz qo'ng'iroq qilsa",
+    "summary": "Buyurtmani telefon raqami yoki ism bo'yicha bir zumda topish va mas'ul xodimga «Mijoz qo'ng'iroq qildi» xabarini yuborish.",
+    "group": "xodim",
+    "orientation": "portrait",
+    "duration": 75,
+    "article": "mijoz-qongiroq-qilsa"
+  },
+  {
+    "id": "xodim-06-faoliyatim",
+    "title": "Faoliyatim: xodimning o'z hisobi",
+    "summary": "Bugungi va istalgan davrdagi ish, har bir buyurtmadan tushgan ulush, qo'ldagi pul va hisoblangan ish haqi.",
+    "group": "xodim",
+    "orientation": "portrait",
+    "duration": 80,
+    "article": "faoliyatim"
+  }
+]

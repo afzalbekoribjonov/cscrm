@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, Link, useLocation } from 'react-router-dom';
 
 import { branding } from '@/lib/branding';
+import { LESSONS } from '@/pages/marketing/videos/catalog';
 import { Icon } from './Icon';
 import { Wordmark } from './Logo';
 import { ThemeToggle } from './ThemeToggle';
@@ -10,6 +11,8 @@ const NAV = [
   { to: '/', label: 'Bosh sahifa', end: true },
   { to: '/imkoniyatlar', label: 'Imkoniyatlar' },
   { to: '/narxlar', label: 'Narxlar' },
+  // Bo'lim birinchi dars joylangandan keyin ko'rinadi.
+  ...(LESSONS.length > 0 ? [{ to: '/video-darslar', label: 'Video darslar' }] : []),
   { to: '/yordam', label: 'Yordam' },
   { to: '/aloqa', label: 'Aloqa' },
 ];

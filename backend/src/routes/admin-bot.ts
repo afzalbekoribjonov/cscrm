@@ -46,6 +46,8 @@ function publicVideo(v: BotVideo, links: BotLinks | null) {
     duration: v.duration,
     size: v.size,
     url: links ? links.video(v.id) : null,
+    /** Saytdagi dars kaliti (izohdagi #teg). */
+    key: v.key,
   };
 }
 

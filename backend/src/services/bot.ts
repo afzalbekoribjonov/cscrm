@@ -1,5 +1,6 @@
 import { audienceLabel } from './audience.js';
 import {
+  VIDEO_KEY_RE,
   latestPublished,
   type BotRelease,
   type BotStore,
@@ -131,8 +132,27 @@ export function videoOf(msg: TgMessage): { file: TgFile; method: VideoMethod } |
   return null;
 }
 
+const HASHTAG_RE = /(^|\s)#([A-Za-z0-9][A-Za-z0-9-]*)/g;
+
+/**
+ * Saytdagi dars kaliti: izohdagi birinchi `#teg` (masalan `#umumiy`).
+ * Noto'g'ri ko'rinishdagi teg hisobga olinmaydi.
+ */
+export function captionKey(caption: string | undefined): string | null {
+  for (const m of (caption ?? '').matchAll(HASHTAG_RE)) {
+    const key = m[2]!.toLowerCase();
+    if (VIDEO_KEY_RE.test(key)) return key;
+  }
+  return null;
+}
+
 function videoTitle(msg: TgMessage, file: TgFile, now: number): string {
-  const first = (msg.caption ?? '').split('\n')[0]?.trim() ?? '';
+  // Birinchi bo'sh bo'lmagan qator, #teglarsiz.
+  const first =
+    (msg.caption ?? '')
+      .split('\n')
+      .map((line) => line.replace(HASHTAG_RE, ' ').replace(/\s+/g, ' ').trim())
+      .find(Boolean) ?? '';
   if (first) return first.slice(0, 120);
   const name = (file.file_name ?? '').replace(/\.[a-z0-9]{2,4}$/i, '').trim();
   if (name) return name.slice(0, 120);
@@ -299,6 +319,14 @@ export async function handleUpdate(update: TgUpdate, ctx: BotContext): Promise<v
   return reply(ctx, chatId, TEXT.adminHelp);
 }
 
+/** Kalit bo'yicha ENG YANGI video (dars qayta yozilsa, havola o'zgarmaydi). */
+async function videoByKey(ctx: BotContext, ref: string): Promise<BotVideo | null> {
+  const key = ref.toLowerCase();
+  if (!VIDEO_KEY_RE.test(key)) return null;
+  const matches = (await ctx.store.listVideos()).filter((v) => v.key === key);
+  return matches.sort((a, b) => b.createdAt - a.createdAt)[0] ?? null;
+}
+
 async function handleStart(
   from: TgUser,
   chatId: number,
@@ -308,7 +336,8 @@ async function handleStart(
   if (!PAYLOAD_RE.test(payload)) return welcome(ctx, chatId);
 
   if (payload.startsWith('v_')) {
-    const video = await ctx.store.getVideo(payload.slice(2));
+    const ref = payload.slice(2);
+    const video = (await ctx.store.getVideo(ref)) ?? (await videoByKey(ctx, ref));
     if (!video) return reply(ctx, chatId, TEXT.videoMissing);
     return sendVideo(ctx, chatId, video);
   }
@@ -346,11 +375,22 @@ async function saveVideo(
   const existing = (await ctx.store.listVideos()).find(
     (v) => v.fileUniqueId === file.file_unique_id,
   );
+  const key = captionKey(msg.caption);
   if (existing) {
+    // Avval kalitsiz yuborilgan bo'lsa — kalit qo'shiladi (videoni qayta yuklamasdan).
+    if (key && existing.key !== key) {
+      await ctx.store.saveVideo({ ...existing, key });
+      return reply(
+        ctx,
+        chatId,
+        `Bu video avval saqlangan: «${existing.title}». Unga #${key} kaliti qoʻshildi.\n` +
+          `Saytdagi havola: ${deepLink(ctx.username, PAYLOAD.video(key))}`,
+      );
+    }
     return reply(
       ctx,
       chatId,
-      `Bu video avval saqlangan: «${existing.title}»\nHavola: ${deepLink(ctx.username, PAYLOAD.video(existing.id))}`,
+      `Bu video avval saqlangan: «${existing.title}»\nHavola: ${deepLink(ctx.username, PAYLOAD.video(existing.key ?? existing.id))}`,
     );
   }
 
@@ -366,6 +406,7 @@ async function saveVideo(
     audience: 'all',
     published: false,
     publishedAt: null,
+    key,
     createdAt: now,
     by: msg.from!.id,
   };
@@ -374,7 +415,9 @@ async function saveVideo(
     ctx,
     chatId,
     `✅ Video saqlandi: «${video.title}»\n\n` +
-      `Havola: ${deepLink(ctx.username, PAYLOAD.video(video.id))}\n\n` +
+      `Havola: ${deepLink(ctx.username, PAYLOAD.video(video.id))}\n` +
+      (key ? `Saytdagi havola (#${key}): ${deepLink(ctx.username, PAYLOAD.video(key))}\n` : '') +
+      '\n' +
       'Ilovada koʻrinishi uchun panelning «Telegram bot» boʻlimida kimlar uchunligini ' +
       'belgilab, eʼlon qiling.',
   );

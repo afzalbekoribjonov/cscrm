@@ -39,6 +39,10 @@ const HelpArticle = lazyPage(loadHelp, 'HelpArticle', HELP_SOURCE);
 const ContactPage = lazyPage(() => import('./pages/marketing/ContactPage'), 'ContactPage', 'src/pages/marketing/ContactPage.tsx');
 const PrivacyPage = lazyPage(() => import('./pages/marketing/PrivacyPage'), 'PrivacyPage', 'src/pages/marketing/PrivacyPage.tsx');
 const OfferPage = lazyPage(() => import('./pages/marketing/OfferPage'), 'OfferPage', 'src/pages/marketing/OfferPage.tsx');
+const loadVideos = () => import('./pages/marketing/videos/VideoPages');
+const VIDEOS_SOURCE = 'src/pages/marketing/videos/VideoPages.tsx';
+const VideoLessonsPage = lazyPage(loadVideos, 'VideoLessonsPage', VIDEOS_SOURCE);
+const VideoLessonPage = lazyPage(loadVideos, 'VideoLessonPage', VIDEOS_SOURCE);
 
 /**
  * Yo'lning birinchi bo'lagi → shu sahifa chizilishi uchun kerak bo'laklar.
@@ -50,6 +54,7 @@ const SECTION_PAGES = new Map<string, LazyPage[]>([
   ['narxlar', [PricingPage]],
   ['yuklab-olish', [DownloadPage]],
   ['yordam', [HelpLayout, HelpHome, HelpCategory, HelpArticle]],
+  ['video-darslar', [VideoLessonsPage, VideoLessonPage]],
   ['aloqa', [ContactPage]],
   ['maxfiylik', [PrivacyPage]],
   ['oferta', [OfferPage]],
@@ -96,6 +101,8 @@ export function App() {
           <Route path=":category" element={<HelpCategory />} />
           <Route path=":category/:slug" element={<HelpArticle />} />
         </Route>
+        <Route path="video-darslar" element={<Page><VideoLessonsPage /></Page>} />
+        <Route path="video-darslar/:id" element={<Page><VideoLessonPage /></Page>} />
         <Route path="aloqa" element={<Page><ContactPage /></Page>} />
 
         {/* Soha sahifalari bitta shablondan chiqadi — yangisini

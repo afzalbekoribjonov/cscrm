@@ -33,6 +33,7 @@ function video(id: string, over: Partial<BotVideo> = {}): BotVideo {
     audience: 'all',
     published: true,
     publishedAt: 50,
+    key: null,
     createdAt: 10,
     by: 1,
     ...over,
