@@ -1,4 +1,5 @@
 import {
+  connectDatabaseEmulator,
   endAt,
   equalTo,
   getDatabase,
@@ -14,7 +15,7 @@ import {
   type QueryConstraint,
 } from 'firebase/database';
 
-import { firebaseApp } from '@/lib/firebase';
+import { emulatorHost, emulatorPorts, firebaseApp } from '@/lib/firebase';
 
 import type { CabinetSource } from './source';
 
@@ -26,8 +27,15 @@ import type { CabinetSource } from './source';
  * va yozilmaydi. So'rovlar ilovadagi bilan AYNAN bir xil indekslardan
  * foydalanadi.
  */
+let emulatorConnected = false;
+
 export function firebaseSource(tenantId: string): CabinetSource {
   const db = getDatabase(firebaseApp());
+  // Emulyatorga ulanish bazaga BIRINCHI murojaatdan oldin, bir marta.
+  if (emulatorHost && !emulatorConnected) {
+    connectDatabaseEmulator(db, emulatorHost, emulatorPorts.database);
+    emulatorConnected = true;
+  }
   const base = `tenants/${tenantId}`;
   return {
     listen(spec, next, fail) {

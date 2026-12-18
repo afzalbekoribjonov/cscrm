@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
@@ -56,6 +57,27 @@ void main() async {
   } catch (e, st) {
     firebaseError = e;
     debugPrint('Firebase.initializeApp failed: $e\n$st');
+  }
+
+  // Mahalliy Firebase EMULYATORI — faqat dasturchi kompyuterida (sinov va
+  // video darslar: jonli bazaga tegmasdan), maxsus yig'ishda:
+  // `--dart-define=FIREBASE_EMULATOR_HOST=127.0.0.1`. Ishlab chiqarishda
+  // qiymat bo'sh — bu blok umuman ishlamaydi. Ulanish bazaga va Auth'ga
+  // BIRINCHI murojaatdan oldin bo'lishi shart.
+  const emulatorHost = String.fromEnvironment('FIREBASE_EMULATOR_HOST');
+  if (firebaseError == null && emulatorHost.isNotEmpty) {
+    // Windows ba'zan 9000-portni band qiladi (Hyper-V) — portni almashtirish mumkin.
+    const authPort = int.fromEnvironment('FIREBASE_AUTH_EMULATOR_PORT', defaultValue: 9099);
+    const dbPort = int.fromEnvironment('FIREBASE_DATABASE_EMULATOR_PORT', defaultValue: 9000);
+    await FirebaseAuth.instance.useAuthEmulator(emulatorHost, authPort);
+    FirebaseDatabase.instance.useDatabaseEmulator(emulatorHost, dbPort);
+  }
+
+  // Video darslarni yozish (avtomatik boshqaruv) uchun: veb-versiyada
+  // elementlar nomi bilan topilishi kerak. Faqat maxsus yig'ishda
+  // (`--dart-define=ENABLE_SEMANTICS=true`); oddiy ilovada o'chiq.
+  if (const bool.fromEnvironment('ENABLE_SEMANTICS')) {
+    SemanticsBinding.instance.ensureSemantics();
   }
 
   if (firebaseError == null && AppPlatform.isWeb) {
