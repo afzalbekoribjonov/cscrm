@@ -39,6 +39,15 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!-- Impeller (Flutter 3.27 dan Android'da standart, Vulkan orqali)
+             o'chirilgan — chizish eski, sinalgan Skia dvigatelida.
+             Sabab (2026-12-19): Galaxy S22 da pastki menyu ikonka va yozuvlari
+             o'rniga yashil "shovqin" chizildi — Samsung Xclipse GPU drayveri
+             bilan Impeller nomuvofiqligi (flutter/flutter#187905 turidagi).
+             Flutter versiyasi ko'tarilganda qayta ko'rib chiqilsin. -->
+        <meta-data
+            android:name="io.flutter.embedding.android.EnableImpeller"
+            android:value="false" />
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and
