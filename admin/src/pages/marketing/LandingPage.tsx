@@ -1,8 +1,8 @@
 import { Link } from 'react-router-dom';
 
 import { AppDemo } from '@/components/AppDemo';
+import { HeroVisual } from '@/components/HeroVisual';
 import { Icon, type IconName } from '@/components/Icon';
-import { OrderFlow } from '@/components/OrderFlow';
 import { ReportsPreview } from '@/components/ReportsPreview';
 import { Reveal } from '@/components/Reveal';
 import { SavingsCalculator } from '@/components/SavingsCalculator';
@@ -136,14 +136,10 @@ export function LandingPage() {
               tushadi
             </p>
           </div>
-        </div>
-      </section>
 
-      {/* Demo hero'dan ALOHIDA bo'lim: u o'zi ikki ustunli (telefon va
-          tugmalar), hero ichiga qo'yilsa ikkalasi ham siqilib qolardi. */}
-      <section className="section--tight" style={{ paddingTop: 0 }}>
-        <div className="container">
-          <AppDemo />
+          {/* Tizimning ikki tomoni bitta rasmda: kompyuterdagi kabinet va
+              xodim telefonidagi ilova. */}
+          <HeroVisual />
         </div>
       </section>
 
@@ -158,21 +154,24 @@ export function LandingPage() {
         </div>
       </div>
 
-      {/* ---------------- Buyurtma yo'li ---------------- */}
-      <section className="section--tight">
+      {/* ---------------- Ilova ichida: bitta buyurtmaning yo'li ---------------- */}
+      <section className="section">
         <div className="container">
           <div className="section-head">
-            <span className="eyebrow">Qanday ishlaydi</span>
-            <h2>Buyurtmaning yo&apos;li</h2>
+            <span className="eyebrow">Ilova ichida</span>
+            <h2>Bir buyurtmaning yo&apos;li</h2>
             <p>
-              Tizim sizning ishingizni o&apos;zgartirmaydi — shunchaki uni
-              tartibga soladi.
+              Har bir xodim o&apos;z bo&apos;limida ishlaydi — buyurtma
+              bo&apos;limdan bo&apos;limga o&apos;zi o&apos;tadi. Siz esa
+              hammasini bitta ekranda ko&apos;rasiz.
             </p>
           </div>
 
-          <Reveal>
-            <OrderFlow />
-          </Reveal>
+          <AppDemo />
+
+          <p className="muted center tour-note">
+            Ilova ekranlari asosida · ism va summalar namuna uchun
+          </p>
         </div>
       </section>
 

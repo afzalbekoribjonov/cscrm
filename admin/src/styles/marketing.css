@@ -251,17 +251,260 @@
 .stack-bar__seg:last-child { border-radius: 0 6px 6px 0; }
 
 /* ---------------------------------------------------------------- */
-/* Telefon demosi                                                    */
+/* Mahsulot ko'rinishlari: hero va ilova sayohati                   */
 /* ---------------------------------------------------------------- */
 
-.demo {
+/* Hero ostidagi ko'rinish: kompyuterdagi kabinet va oldida telefon.
+   Telefon brauzerning o'ng chetiga sal kirib turadi — ikkalasi bitta
+   tizim ekani shundan ko'rinadi. Ichidagi ekranlar `product.css` da. */
+.hero-visual {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding-right: 18%;
+  padding-bottom: 7%;
+}
+.hero-visual::before {
+  content: '';
+  position: absolute;
+  inset: 12% 6% -6%;
+  z-index: -1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--brand) 20%, transparent), transparent);
+  pointer-events: none;
+}
+.hero-visual__phone {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 23%;
+}
+.hero-visual__phone .pf { max-width: none; }
+@media (max-width: 759px) {
+  .hero-visual { padding-right: 0; padding-bottom: 46%; }
+  .hero-visual__phone { width: 40%; right: 2%; }
+}
+
+/* ---------------------------------------------------------------- */
+/* Ilova bo'ylab sayohat (AppDemo)                                   */
+/* ---------------------------------------------------------------- */
+
+.tour {
   display: grid;
-  gap: clamp(24px, 4vw, 48px);
+  gap: clamp(28px, 5vw, 64px);
   align-items: center;
-  grid-template-columns: 1fr;
+  max-width: 1040px;
+  margin-inline: auto;
 }
 @media (min-width: 940px) {
-  .demo { grid-template-columns: 0.9fr 1.1fr; }
+  .tour { grid-template-columns: minmax(0, 1fr) minmax(0, 0.82fr); }
+}
+
+.tour__steps {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tour__step {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+  width: 100%;
+  padding: 16px 18px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-lg);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  overflow: hidden;
+  transition: background var(--dur), border-color var(--dur), box-shadow var(--dur);
+}
+.tour__step:hover { background: var(--surface); }
+.tour__step:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.tour__step.is-active {
+  padding-bottom: 22px;
+  background: var(--surface);
+  border-color: var(--border);
+  box-shadow: var(--shadow);
+}
+
+.tour__num {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: var(--surface-muted);
+  color: var(--text-muted);
+  font-weight: 800;
+  transition: background var(--dur), color var(--dur);
+}
+.tour__step.is-active .tour__num { background: var(--brand); color: #fff; }
+.tour__icon,
+.tour__short { display: none; }
+
+.tour__text { display: grid; min-width: 0; padding-top: 7px; }
+.tour__title {
+  font-size: 1.06rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.35;
+}
+.tour__step:not(.is-active) .tour__title { color: var(--text-muted); }
+
+/* Izoh faqat tanlangan qadamda ochiladi (balandlik silliq o'zgaradi). */
+.tour__desc {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  color: var(--text-muted);
+  font-size: 0.96rem;
+  line-height: 1.6;
+  transition: grid-template-rows 0.35s var(--ease), opacity 0.35s, margin 0.35s;
+}
+.tour__desc > span { overflow: hidden; min-height: 0; }
+.tour__step.is-active .tour__desc {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  margin-top: 6px;
+}
+
+.tour__progress {
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  bottom: 9px;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  overflow: hidden;
+}
+.tour__progress > span {
+  display: block;
+  height: 100%;
+  background: var(--brand);
+  transform-origin: left center;
+  animation: tour-progress var(--tour-step, 6s) linear forwards;
+}
+@keyframes tour-progress {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+.tour__captions { display: none; }
+
+.tour__stage {
+  position: relative;
+  display: grid;
+  justify-items: center;
+}
+.tour__stage::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 92%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--brand) 16%, transparent), transparent);
+  pointer-events: none;
+}
+/* Telefon ekran balandligiga sig'adi (1280x800 da ham pastki menyusi bilan). */
+.tour__phone { position: relative; width: min(100%, 290px); }
+
+.tour__screen {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  animation: tour-in 0.45s var(--ease) both;
+}
+@keyframes tour-in {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Telefon va planshetda qadamlar — ilovaning pastki menyusiga o'xshash
+   ixcham tugmalar qatori, izoh esa ostida alohida. */
+@media (max-width: 939px) {
+  .tour__steps {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 4px;
+    padding: 4px;
+    border-radius: 18px;
+    background: var(--surface-muted);
+  }
+  .tour__step,
+  .tour__step.is-active {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    gap: 3px;
+    padding: 10px 2px 12px;
+    border-radius: 14px;
+    box-shadow: none;
+  }
+  .tour__step.is-active { box-shadow: var(--shadow-sm); }
+  .tour__num,
+  .tour__step.is-active .tour__num {
+    width: auto;
+    height: auto;
+    background: none;
+    color: var(--text-muted);
+  }
+  .tour__step.is-active .tour__num { color: var(--brand-ink); }
+  .tour__digit,
+  .tour__text { display: none; }
+  .tour__icon { display: inline-flex; }
+  .tour__short {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--text-muted);
+    font-size: clamp(0.62rem, 2.9vw, 0.76rem);
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .tour__step.is-active .tour__short { color: var(--text); }
+  .tour__progress { left: 12px; right: 12px; bottom: 5px; height: 2px; }
+  .tour__captions {
+    display: grid;
+    max-width: 520px;
+    margin: 14px auto 0;
+  }
+  .tour__caption {
+    grid-area: 1 / 1;
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 0.97rem;
+    text-align: center;
+    visibility: hidden;
+    opacity: 0;
+    transition: opacity 0.3s, visibility 0.3s;
+  }
+  .tour__caption.is-on { visibility: visible; opacity: 1; }
+  .tour__caption strong { color: var(--text); }
+  .tour__phone { width: min(100%, 300px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tour__screen { animation: none; }
+  .tour__desc { transition: none; }
+}
+
+.tour-note {
+  margin: 22px 0 0;
+  font-size: 0.84rem;
 }
 
 /* Hero'ning bitta ustunli ko'rinishi.
@@ -272,7 +515,10 @@
 .hero__inner--solo {
   grid-template-columns: 1fr !important;
   justify-items: center;
+  /* Matn va ostidagi mahsulot ko'rinishi bir-biriga yaqin turadi. */
+  row-gap: clamp(24px, 3.5vw, 40px);
 }
+.hero__inner--solo .hero__text > :last-child { margin-bottom: 0; }
 .hero__inner--solo .hero__text {
   text-align: center;
   max-width: 780px;
@@ -283,96 +529,6 @@
 .hero__inner--solo .hero__actions {
   justify-content: center;
 }
-
-/* Telefon korpusi SVG emas, HTML: ichidagi ekran haqiqiy matn va
-   tugmalardan yasalgan — shrifti saytning o'zi bilan bir xil, mavzu
-   bilan birga o'zgaradi va uni bosib ko'rish mumkin. */
-.phone {
-  position: relative;
-  width: 100%;
-  max-width: 292px;
-  margin-inline: auto;
-  aspect-ratio: 292 / 600;
-  border-radius: 40px;
-  padding: 11px;
-  background: linear-gradient(160deg, var(--border-strong), var(--border));
-  box-shadow: var(--shadow-lg);
-}
-.phone__screen {
-  height: 100%;
-  border-radius: 30px;
-  overflow: hidden;
-  background: var(--bg);
-  display: flex;
-  flex-direction: column;
-}
-/* Old kamera uchun kesik. */
-.phone__notch {
-  position: absolute;
-  top: 15px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 88px;
-  height: 19px;
-  border-radius: 999px;
-  background: var(--border-strong);
-  z-index: 3;
-}
-
-.phone__bar {
-  background: var(--brand);
-  color: #fff;
-  padding: 30px 15px 12px;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  flex: 0 0 auto;
-}
-.phone__bar strong {
-  font-size: 0.92rem;
-  letter-spacing: -0.01em;
-}
-.phone__bell {
-  margin-inline-start: auto;
-  width: 25px;
-  height: 25px;
-  border-radius: 50%;
-  background: rgb(255 255 255 / 0.18);
-  display: grid;
-  place-items: center;
-}
-
-.phone__body {
-  flex: 1;
-  overflow: hidden;
-  padding: 11px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.phone__tabs {
-  flex: 0 0 auto;
-  display: flex;
-  border-top: 1px solid var(--border);
-  background: var(--surface);
-}
-.phone__tab {
-  flex: 1;
-  border: 0;
-  background: none;
-  font: inherit;
-  font-size: 0.64rem;
-  font-weight: 700;
-  color: var(--text-muted);
-  padding: 8px 2px 10px;
-  cursor: pointer;
-  display: grid;
-  justify-items: center;
-  gap: 3px;
-  line-height: 1.2;
-}
-.phone__tab.is-active { color: var(--brand-ink); }
 
 /* Ekran ichidagi kichik kartalar. */
 .mini {
@@ -418,57 +574,6 @@
   height: 100%;
   border-radius: 999px;
   background: var(--brand);
-}
-
-/* Telefon yonidagi boshqaruv tugmalari. */
-.demo__steps {
-  display: grid;
-  gap: 10px;
-}
-.demo__step {
-  display: flex;
-  gap: 14px;
-  align-items: flex-start;
-  text-align: start;
-  width: 100%;
-  padding: 14px 16px;
-  border-radius: var(--radius);
-  border: 1px solid var(--border);
-  background: var(--surface);
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-  transition: border-color 0.18s, box-shadow 0.18s;
-}
-.demo__step:hover { border-color: var(--border-strong); }
-.demo__step.is-active {
-  border-color: var(--brand);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 16%, transparent);
-}
-.demo__step h3 {
-  margin: 0 0 2px;
-  font-size: 1rem;
-}
-.demo__step p {
-  margin: 0;
-  font-size: 0.88rem;
-  color: var(--text-muted);
-}
-.demo__dot {
-  flex: 0 0 auto;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: var(--surface-muted);
-  color: var(--text-muted);
-  font-weight: 800;
-  font-size: 0.85rem;
-}
-.demo__step.is-active .demo__dot {
-  background: var(--brand);
-  color: #fff;
 }
 
 /* ---------------------------------------------------------------- */
@@ -636,240 +741,301 @@
 }
 
 /* ---------------------------------------------------------------- */
-/* Narxlar                                                           */
+/* Narxlar — bitta moslashuvchan karta                               */
 /* ---------------------------------------------------------------- */
 
-/* Segment tugmasi: obuna / bir umrlik.
-   Ikki reja turi bir to'rda yonma-yon turganda taqqoslab bo'lmaydi —
-   biri muddatli, ikkinchisi bir martalik. Ular alohida ko'rsatiladi. */
-.seg {
-  display: inline-flex;
-  padding: 4px;
-  border-radius: 999px;
-  background: var(--surface-muted);
-  border: 1px solid var(--border);
-  gap: 3px;
-}
-.seg button {
-  border: 0;
-  background: none;
-  font: inherit;
-  font-weight: 700;
-  font-size: 0.92rem;
-  color: var(--text-muted);
-  padding: 9px 20px;
-  border-radius: 999px;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background 0.16s, color 0.16s;
-}
-.seg button:hover { color: var(--text); }
-.seg button.is-active {
+/* Rejalar faqat muddat bilan farq qiladi — shuning uchun bitta karta:
+   chapda muddat tanlanadi, o'ngda uning narxi, pastda har bir rejaga
+   kiradigan imkoniyatlar. Tor ekranda uchala qism ustma-ust turadi. */
+.pricing {
+  max-width: 1040px;
+  margin-inline: auto;
+  overflow: hidden;
+  border-radius: var(--radius-xl);
   background: var(--surface);
-  color: var(--text);
-  box-shadow: var(--shadow-sm);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-lg);
 }
-.seg button:focus-visible {
+
+.pricing__label {
+  margin: 0 0 14px;
+  padding: 0;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+/* Sinov — kartaning boshida: hech narsa to'lamasdan boshlash mumkin. */
+.pricing__trial {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding: 14px clamp(18px, 3vw, 28px);
+  background: var(--brand-soft);
+  border-bottom: 1px solid var(--border);
+}
+.pricing__trial p {
+  flex: 1 1 260px;
+  margin: 0;
+  font-size: 0.96rem;
+}
+.pricing__trial-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--brand-ink);
+}
+.pricing__trial-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.pricing__body {
+  display: grid;
+  grid-template-columns: 1fr;
+}
+@media (min-width: 860px) {
+  .pricing__body { grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); }
+}
+
+.pricing__terms {
+  min-width: 0;
+  margin: 0;
+  padding: clamp(20px, 3vw, 30px);
+  border: 0;
+}
+/* `legend` odatda ramka chizig'i ustida chiziladi — `float` uni oddiy
+   blok qiladi, ostidagi ro'yxat esa undan keyin boshlanadi. */
+.pricing__terms > legend {
+  float: left;
+  width: 100%;
+}
+.pricing__options {
+  clear: both;
+  display: grid;
+  gap: 10px;
+}
+
+/* Muddat varianti — tabiiy radio tugma (klaviatura strelkalari bilan
+   ham ishlaydi), ko'rinishi esa kartochka. */
+.term {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  cursor: pointer;
+  transition: border-color var(--dur), background var(--dur), box-shadow var(--dur);
+}
+.term:hover { border-color: var(--border-strong); }
+.term input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.term:has(input:focus-visible) {
   outline: 2px solid var(--brand);
   outline-offset: 2px;
 }
-
-.plan-grid {
-  display: grid;
-  gap: 14px;
-  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-  /* Nishon karta chetidan chiqib turadi — kesilib qolmasligi uchun
-     to'r ustida joy qoldiriladi. */
-  padding-top: 14px;
-}
-
-.plan {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  padding: 22px 20px;
-  box-shadow: var(--shadow-sm);
-  transition: border-color 0.18s, transform 0.18s, box-shadow 0.18s;
-}
-.plan:hover {
-  transform: translateY(-3px);
-  box-shadow: var(--shadow);
-}
-.plan--highlight {
+.term.is-on {
   border-color: var(--brand);
-  border-width: 2px;
-  /* Ommabop reja ko'zga darhol tashlanishi kerak — soya bilan u
-     boshqalardan bir qavat yuqorida turadi. */
-  box-shadow: 0 10px 30px color-mix(in srgb, var(--brand) 16%, transparent);
+  background: color-mix(in srgb, var(--brand) 5%, var(--surface));
+  box-shadow: inset 0 0 0 1px var(--brand);
 }
-
-.plan__badge {
-  position: absolute;
-  top: -12px;
-  inset-inline-start: 20px;
+.term__radio {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid var(--border-strong);
+  transition: border-color var(--dur);
+}
+.term.is-on .term__radio { border-color: var(--brand); }
+.term.is-on .term__radio::after {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--brand);
+}
+.term__name {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.term__save {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--success-soft);
+  color: var(--success-ink);
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+.term__tag {
+  padding: 2px 9px;
+  border-radius: 999px;
   background: var(--brand);
   color: #fff;
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   font-weight: 800;
   letter-spacing: 0.02em;
-  padding: 4px 12px;
-  border-radius: 999px;
+}
+.term__price {
+  font-weight: 800;
+  font-size: 1.02rem;
+  line-height: 1.25;
+  text-align: end;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.term__price small {
+  display: block;
+  color: var(--text-muted);
+  font-size: 0.76rem;
+  font-weight: 600;
 }
 
-.plan__name {
+/* Tanlangan muddatning narxi. */
+.pricing__summary {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: clamp(22px, 3.2vw, 34px);
+  background: var(--surface-sunken);
+  border-top: 1px solid var(--border);
+}
+@media (min-width: 860px) {
+  .pricing__summary { border-top: 0; border-left: 1px solid var(--border); }
+}
+.pricing__swap { animation: pricing-in 0.3s var(--ease) both; }
+@keyframes pricing-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pricing__swap { animation: none; }
+}
+.pricing__plan {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   font-size: 1.05rem;
   font-weight: 800;
-  margin: 0 0 2px;
 }
-.plan__term {
-  font-size: 0.82rem;
-  color: var(--text-muted);
-  margin: 0 0 16px;
-}
-
-/* Asosiy raqam — oyiga tushadigan narx. ATAYLAB u eng katta:
-   rejalarni taqqoslashda odam aynan shu raqamni solishtiradi, jami
-   summa esa muddatga bog'liq va o'zi-o'zicha hech narsa demaydi. */
-.plan__price {
-  font-size: clamp(1.5rem, 1.3rem + 1vw, 1.85rem);
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  line-height: 1.1;
-}
-.plan__price span {
-  font-size: 0.82rem;
-  font-weight: 700;
-  color: var(--text-muted);
-  letter-spacing: 0;
-}
-.plan__total {
-  font-size: 0.88rem;
-  color: var(--text-muted);
-  margin: 6px 0 0;
-}
-
-.plan__save {
-  display: inline-block;
-  margin-top: 10px;
-  font-size: 0.78rem;
-  font-weight: 800;
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--success) 14%, transparent);
-  color: var(--success);
-}
-
-.plan__desc {
-  font-size: 0.9rem;
-  color: var(--text-muted);
-  margin: 16px 0 0;
-  flex: 1;
-}
-.plan__cta { margin-top: 18px; }
-
-/* Bir umrlik reja — bitta keng karta. */
-.lifetime {
-  display: grid;
-  gap: clamp(20px, 3vw, 32px);
-  grid-template-columns: 1fr;
-  align-items: center;
-  border-radius: var(--radius-xl);
-  padding: clamp(24px, 4vw, 40px);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow);
-}
-@media (min-width: 800px) {
-  .lifetime { grid-template-columns: 1.1fr 0.9fr; }
-}
-.lifetime__price {
-  font-size: clamp(2rem, 1.5rem + 2.4vw, 2.8rem);
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  line-height: 1.05;
-}
-
-/* Taqqoslash jadvali. Tor ekranda har bir qator kartaga aylanadi —
-   `data-label` atributlari shuning uchun kerak. */
-.compare {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.94rem;
-}
-.compare th {
-  text-align: start;
-  padding: 12px 14px;
-  font-size: 0.72rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--text-muted);
-  border-bottom: 1px solid var(--border);
-  background: var(--surface-muted);
-  white-space: nowrap;
-}
-.compare td {
-  padding: 13px 14px;
-  border-bottom: 1px solid var(--border);
-  font-variant-numeric: tabular-nums;
-}
-.compare tbody tr:last-child td { border-bottom: 0; }
-.compare tbody tr.is-highlight { background: var(--brand-soft); }
-.compare tbody tr:hover { background: var(--surface-muted); }
-.compare td:first-child { font-weight: 700; font-variant-numeric: normal; }
-
-@media (max-width: 660px) {
-  .compare thead { display: none; }
-  .compare tbody tr {
-    display: block;
-    padding: 12px 14px;
-    border-bottom: 1px solid var(--border);
-  }
-  .compare td {
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 4px 0;
-    border: 0;
-  }
-  .compare td::before {
-    content: attr(data-label);
-    font-size: 0.72rem;
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: var(--text-muted);
-  }
-  .compare td:first-child { padding-bottom: 8px; font-size: 1rem; }
-  .compare td:first-child::before { display: none; }
-}
-
-/* Oylik narxlarni yonma-yon ko'rsatadigan ustunlar. */
-.price-bars { display: grid; gap: 11px; }
-.price-bar__head {
+.pricing__price {
   display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  font-size: 0.86rem;
-  margin-bottom: 5px;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 10px;
 }
-.price-bar__value {
+.pricing__amount {
+  font-size: clamp(2.5rem, 1.9rem + 2.4vw, 3.5rem);
   font-weight: 800;
-  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.035em;
+  line-height: 1;
 }
-.price-bar__track {
-  height: 12px;
-  border-radius: 6px;
-  background: var(--surface-muted);
-  overflow: hidden;
+.pricing__unit {
+  color: var(--text-muted);
+  font-size: 1.02rem;
+  font-weight: 700;
 }
-.price-bar__fill {
-  height: 100%;
-  border-radius: 6px;
-  transition: width 0.3s ease;
+.pricing__total {
+  margin: 12px 0 0;
+  color: var(--text-muted);
+}
+.pricing__total b { color: var(--text); }
+/* Tor ekranda ikki qatorga o'tishi mumkin — shuning uchun to'liq
+   "tabletka" emas, yumshoq burchakli blok. */
+.pricing__saved {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 12px 0 0;
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: var(--success-soft);
+  color: var(--success-ink);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+.pricing__saved svg { flex: 0 0 auto; margin-top: 0.2em; }
+.pricing__fee {
+  margin: 14px 0 0;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px dashed var(--border-strong);
+  font-size: 0.9rem;
+}
+.pricing__cta {
+  margin-top: auto;
+  padding-top: 26px;
+}
+.pricing__note {
+  margin: 12px 0 0;
+  color: var(--text-muted);
+  font-size: 0.86rem;
+}
+
+/* Har bir rejaga kiradigan imkoniyatlar. */
+.pricing__features {
+  padding: clamp(22px, 3vw, 30px);
+  border-top: 1px solid var(--border);
+}
+.pricing__list {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px 40px;
+}
+@media (min-width: 700px) {
+  .pricing__list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.pricing__list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 0.97rem;
+  line-height: 1.5;
+}
+.pricing__list svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+  color: var(--success-ink);
+}
+
+.pricing-foot {
+  max-width: 720px;
+  margin: 24px auto 0;
+  font-size: 0.9rem;
+}
+.pricing-warn {
+  max-width: 1040px;
+  margin: 18px auto 0;
+  padding: 14px;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--warning) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--warning) 40%, transparent);
+  font-size: 14px;
 }
 
 /* ---------------------------------------------------------------- */

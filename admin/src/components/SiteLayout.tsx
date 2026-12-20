@@ -229,9 +229,8 @@ export function SiteLayout() {
                 <li>
                   <Link to="/kabinet">Biznes kabineti</Link>
                 </li>
-                <li>
-                  <Link to="/kirish">Boshqaruv paneli</Link>
-                </li>
+                {/* Platforma boshqaruv paneliga (/kirish) havola ATAYLAB yo'q:
+                    u mijozlar uchun emas, manzil brauzerda qo'lda yoziladi. */}
               </ul>
             </div>
           </div>

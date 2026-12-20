@@ -78,6 +78,16 @@ export type IconName =
   | 'gavel'
   | 'verified'
   | 'monitor'
+  // --- Ilova ekranlari (saytdagi demo) ---
+  | 'layout'
+  | 'plus-circle'
+  | 'washer'
+  | 'pin'
+  | 'hourglass'
+  | 'ruler'
+  | 'arrow-left'
+  | 'store'
+  | 'user-off'
   // --- Yordam markazi ---
   | 'chat'
   | 'thumb-up'
@@ -417,6 +427,54 @@ const PATHS: Record<IconName, React.ReactNode> = {
     <g transform="matrix(1 0 0 -1 0 24)">
       <ThumbPath />
     </g>
+  ),
+  layout: (
+    <>
+      <rect x="3.5" y="3.5" width="17" height="17" rx="2.5" />
+      <path d="M10 3.5v17M10 12h10.5" />
+    </>
+  ),
+  'plus-circle': (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 8.5v7M8.5 12h7" />
+    </>
+  ),
+  washer: (
+    <>
+      <rect x="4.5" y="3" width="15" height="18" rx="2.5" />
+      <circle cx="12" cy="13" r="4.2" />
+      <path d="M8 6.5h.01M10.5 6.5h.01" />
+    </>
+  ),
+  pin: (
+    <>
+      <path d="M12 21s-6.5-5.4-6.5-11a6.5 6.5 0 0 1 13 0c0 5.6-6.5 11-6.5 11Z" />
+      <circle cx="12" cy="10" r="2.4" />
+    </>
+  ),
+  hourglass: (
+    <path d="M7 3.5h10M7 20.5h10M8 3.5c0 4.5 4 5.5 4 8.5s-4 4-4 8.5M16 3.5c0 4.5-4 5.5-4 8.5s4 4 4 8.5" />
+  ),
+  ruler: (
+    <>
+      <rect x="2.5" y="8" width="19" height="8" rx="1.5" />
+      <path d="M6.5 8v3M10 8v2M13.5 8v3M17 8v2" />
+    </>
+  ),
+  'arrow-left': <path d="M19 12H5M11 6l-6 6 6 6" />,
+  store: (
+    <>
+      <path d="M4 9.5 5.5 4.5h13L20 9.5" />
+      <path d="M4 9.5a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0" />
+      <path d="M5.5 12v7.5h13V12" />
+    </>
+  ),
+  'user-off': (
+    <>
+      <circle cx="10" cy="8" r="3" />
+      <path d="M4 20a6 6 0 0 1 9.5-4.9M3.5 3.5l17 17" />
+    </>
   ),
 };
 

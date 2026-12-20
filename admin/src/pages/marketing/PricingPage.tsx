@@ -1,7 +1,7 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 
 import { Icon } from '@/components/Icon';
-import { Reveal } from '@/components/Reveal';
 import { branding } from '@/lib/branding';
 import { formatNumber } from '@/lib/format';
 import { isPriceUnset, trialDaysOf, warnBeforeDays, type Plan } from '@/lib/plans';
@@ -9,16 +9,18 @@ import { useSeo } from '@/lib/seo';
 import { usePlans } from '@/lib/use-plans';
 
 /**
- * Narxlar sahifasi.
+ * Narxlar sahifasi — BITTA moslashuvchan karta.
  *
- * ASOSIY QARORI: kartadagi eng KATTA raqam — oyiga tushadigan narx,
- * jami summa emas.
+ * Rejalar bir-biridan faqat MUDDAT bilan farq qiladi, imkoniyatlar
+ * hammasida bir xil. Shuning uchun to'rtta bir xil karta (va ularni
+ * yana takrorlovchi diagramma hamda jadval) o'rniga bitta karta: chapda
+ * muddat tanlanadi, o'ngda shu muddatning narxi, pastda — har bir rejaga
+ * kiradigan imkoniyatlar.
  *
- * Sababi: rejalar bir-biridan faqat muddat bilan farq qiladi,
- * imkoniyatlar hammasida bir xil. Ya'ni tanlov "qaysi reja arzonroq"
- * degan savolga tayanadi, unga esa faqat oylik narx javob beradi.
- * Jami summa uzunroq muddatda tabiiy ravishda katta chiqadi va
- * taqqoslashda chalg'itadi.
+ * Kartadagi eng KATTA raqam — oyiga tushadigan narx, jami summa emas:
+ * tanlov "qaysi muddat arzonroq" degan savolga tayanadi, unga esa faqat
+ * oylik narx javob beradi. Har bir variantda tejash foizi turadi —
+ * taqqoslash uchun alohida jadval kerak emas.
  */
 
 const FAQ = [
@@ -44,6 +46,24 @@ const FAQ = [
   },
 ];
 
+/**
+ * Har bir rejaga kiradigan imkoniyatlar. Faqat ilovada HAQIQATDA bor
+ * narsalar — har biri ilova yoki kabinetdagi bo'limga mos keladi.
+ */
+const INCLUDED = [
+  'Cheksiz xodim va buyurtma',
+  'Qabul, yuvish, qadoqlash, yetgazma va ombor bo\'limlari',
+  'Narx m², dona, metr yoki kg bo\'yicha o\'zi hisoblanadi',
+  'Kassa, chiqimlar va qarzdorlar',
+  'Xodimlar vakolati va ishbayi maosh hisobi',
+  // Excel va PDF faqat kabinetda (ilovaning o'zida eksport yo'q).
+  'Hisobotlar ilovada, Excel va PDF — kabinetdan',
+  'Kompyuterdan boshqarish — biznes kabineti',
+  'Android ilova va iPhone uchun veb-versiya',
+  'Internetsiz ham ishlaydi',
+  'Barcha yangilanishlar va Telegram orqali yordam',
+];
+
 export function PricingPage() {
   useSeo(
     'Narxlar',
@@ -53,207 +73,34 @@ export function PricingPage() {
   // Narx serverdan olinadi — panelda o'zgartirilsa sayt ham darhol
   // yangisini ko'rsatadi.
   const { plans } = usePlans();
-  const [tab, setTab] = useState<'subscription' | 'lifetime'>('subscription');
-
-  const subs = plans.filter((p) => p.kind === 'subscription');
-  const lifetime = plans.find((p) => p.kind === 'lifetime');
-  const trial = plans.find((p) => p.kind === 'trial');
   const trialDays = trialDaysOf(plans);
   const anyPriceUnset = plans.some(isPriceUnset);
 
-  /* Taqqoslash uchun tayanch — eng qisqa rejaning oylik narxi.
-     Undan uzoqroq rejalar necha foiz arzonlashini shunga qarab
-     hisoblaymiz. */
-  const baseline = subs
-    .filter((p) => p.months === 1 && !isPriceUnset(p))
-    .map((p) => p.price)[0];
-
   return (
     <>
-      <section className="section--tight">
+      <section className="section--tight pricing-hero">
         <div className="container">
           <div className="section-head">
             <span className="eyebrow">Narxlar</span>
-            <h1>Faqat muddatni tanlaysiz</h1>
+            <h1>Bitta tarif — muddatini o&apos;zingiz tanlaysiz</h1>
             <p>
-              Barcha rejalarda imkoniyatlar bir xil: cheksiz xodim, cheksiz
-              buyurtma, to&apos;liq hisobot. Uzoqroq muddat — arzonroq oylik
-              narx.
+              Har bir rejada hamma imkoniyat bor: cheksiz xodim, cheksiz
+              buyurtma, to&apos;liq hisobot. Muddat qancha uzun bo&apos;lsa —
+              oylik narx shuncha arzon.
             </p>
           </div>
 
-          {/* Sinov — alohida va birinchi o'rinda: sahifaga kirgan odam
-              avvalo hech narsa to'lamasdan ko'ra olishini bilishi kerak. */}
-          {trial && (
-            <div
-              className="card"
-              style={{
-                marginBottom: 26,
-                display: 'flex',
-                gap: 18,
-                alignItems: 'center',
-                flexWrap: 'wrap',
-                borderColor: 'var(--brand)',
-              }}
-            >
-              <span className="icon-box" style={{ margin: 0 }}>
-                <Icon name="sparkle" />
-              </span>
-              <div style={{ flex: '1 1 300px' }}>
-                <h3 style={{ marginBottom: 4 }}>
-                  {trialDays} kun bepul sinov
-                </h3>
-                <p className="muted" style={{ margin: 0, fontSize: '0.94rem' }}>
-                  Barcha imkoniyatlar ochiq. Karta so&apos;ralmaydi, o&apos;zi
-                  yangilanmaydi.
-                </p>
-              </div>
-              <a
-                className="btn btn--primary"
-                href={branding.supportTelegram}
-                rel="noreferrer noopener"
-              >
-                Boshlash
-              </a>
-            </div>
-          )}
+          <PlanPicker plans={plans} trialDays={trialDays} />
 
-          <div className="center" style={{ marginBottom: 6 }}>
-            <div
-              className="seg"
-              role="tablist"
-              aria-label="Reja turini tanlash"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={tab === 'subscription'}
-                className={tab === 'subscription' ? 'is-active' : ''}
-                onClick={() => setTab('subscription')}
-              >
-                Obuna
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={tab === 'lifetime'}
-                className={tab === 'lifetime' ? 'is-active' : ''}
-                onClick={() => setTab('lifetime')}
-              >
-                Bir umrlik
-              </button>
-            </div>
-          </div>
-
-          {tab === 'subscription' ? (
-            <div className="plan-grid">
-              {subs.map((plan) => (
-                <PlanCard key={plan.id} plan={plan} baseline={baseline} />
-              ))}
-            </div>
-          ) : lifetime ? (
-            <LifetimeCard plan={lifetime} />
-          ) : null}
-
-          <p
-            className="muted center"
-            style={{ marginTop: 22, fontSize: '0.9rem' }}
-          >
+          <p className="muted center pricing-foot">
             Muddat tugashidan {warnBeforeDays.join(', ')} kun oldin eslatib
             turamiz. Muddat tugagach ilova bloklanadi, lekin
             ma&apos;lumotlaringiz saqlanib qoladi — to&apos;lovdan keyin
             hammasi joyida bo&apos;ladi.
           </p>
-        </div>
-      </section>
-
-      {/* ---------------- Oylik narx taqqoslashi ---------------- */}
-      {baseline !== undefined && subs.length > 1 && (
-        <section className="section band">
-          <div className="container" style={{ maxWidth: 900 }}>
-            <div className="section-head">
-              <span className="eyebrow">Taqqoslash</span>
-              <h2>Oyiga qancha tushadi</h2>
-              <p>
-                Bir xil imkoniyat, turli muddat. Ustun qanchalik qisqa
-                bo&apos;lsa — shuncha arzon.
-              </p>
-            </div>
-
-            <Reveal>
-              <div className="chart-card">
-                <MonthlyBars plans={subs} />
-              </div>
-            </Reveal>
-          </div>
-        </section>
-      )}
-
-      {/* ---------------- To'liq jadval ---------------- */}
-      <section className="section">
-        <div className="container" style={{ maxWidth: 900 }}>
-          <div className="section-head">
-            <span className="eyebrow">Barcha rejalar</span>
-            <h2>Yonma-yon</h2>
-          </div>
-
-          <div className="table-wrap">
-            <div className="table-scroll">
-              <table className="compare">
-                <thead>
-                  <tr>
-                    <th>Reja</th>
-                    <th>Muddat</th>
-                    <th>Jami</th>
-                    <th>Oyiga</th>
-                    <th>Tejaysiz</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {plans
-                    .filter((p) => p.kind !== 'trial')
-                    .map((plan) => {
-                      const per = perMonth(plan);
-                      const save = savingPercent(plan, baseline);
-                      return (
-                        <tr
-                          key={plan.id}
-                          className={plan.highlight ? 'is-highlight' : ''}
-                        >
-                          <td>{plan.name}</td>
-                          <td data-label="Muddat">{term(plan)}</td>
-                          <td data-label="Jami">
-                            {isPriceUnset(plan)
-                              ? 'Kelishiladi'
-                              : `${formatNumber(plan.price)} so'm`}
-                          </td>
-                          <td data-label="Oyiga">
-                            {per === null ? '—' : `${formatNumber(per)} so'm`}
-                          </td>
-                          <td data-label="Tejaysiz">
-                            {save === null ? '—' : `${save}%`}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                </tbody>
-              </table>
-            </div>
-          </div>
 
           {anyPriceUnset && (
-            <p
-              style={{
-                marginTop: 20,
-                padding: 14,
-                borderRadius: 'var(--radius)',
-                background:
-                  'color-mix(in srgb, var(--warning) 14%, transparent)',
-                border:
-                  '1px solid color-mix(in srgb, var(--warning) 40%, transparent)',
-                fontSize: 14,
-              }}
-            >
+            <p className="pricing-warn">
               <strong>Eslatma:</strong> ba&apos;zi rejalarning narxi hali
               belgilanmagan. Narxni boshqaruv panelidagi &laquo;Tariflar&raquo;
               bo&apos;limidan kiriting.
@@ -297,18 +144,16 @@ export function PricingPage() {
                 marginTop: 22,
               }}
             >
+              <Link className="btn btn--on-brand btn--lg" to="/yuklab-olish">
+                <Icon name="download" size={19} />
+                Ilovani yuklab olish
+              </Link>
               <a
-                className="btn btn--on-brand btn--lg"
+                className="btn btn--outline-light btn--lg"
                 href={branding.supportTelegram}
                 rel="noreferrer noopener"
               >
                 Telegram orqali yozish
-              </a>
-              <a
-                className="btn btn--outline-light btn--lg"
-                href={`tel:${branding.supportPhone.replace(/\s/g, '')}`}
-              >
-                {branding.supportPhone}
               </a>
             </div>
           </div>
@@ -338,168 +183,186 @@ function savingPercent(plan: Plan, baseline: number | undefined): number | null 
   return pct >= 3 ? pct : null;
 }
 
+/** Shu muddatni oyma-oy to'laganda qancha ko'p ketardi. */
+function savedAmount(plan: Plan, baseline: number | undefined): number {
+  if (!plan.months || baseline === undefined || isPriceUnset(plan)) return 0;
+  return Math.max(0, baseline * plan.months - plan.price);
+}
+
 function term(plan: Plan): string {
-  if (plan.kind === 'lifetime') return 'Cheksiz';
-  if (!plan.months) return '—';
+  if (!plan.months) return '';
   return plan.months === 12 ? '1 yil' : `${plan.months} oy`;
 }
 
 /* ------------------------------------------------------------------ */
-/* Bo'laklar                                                           */
+/* Bitta karta: muddat tanlash va narx                                 */
 /* ------------------------------------------------------------------ */
 
-function PlanCard({ plan, baseline }: { plan: Plan; baseline?: number }) {
-  const per = perMonth(plan);
-  const save = savingPercent(plan, baseline);
+function PlanPicker({ plans, trialDays }: { plans: Plan[]; trialDays: number }) {
+  const options = plans.filter((p) => p.kind !== 'trial');
+  const baseline = options.find(
+    (p) => p.kind === 'subscription' && p.months === 1 && !isPriceUnset(p),
+  )?.price;
+
+  // Boshlanishda — eng ommabop reja (tayyor HTML ham shu holatda).
+  const [selectedId, setSelectedId] = useState(
+    () => options.find((p) => p.highlight)?.id ?? options[0]?.id,
+  );
+  const plan = options.find((p) => p.id === selectedId) ?? options[0];
+  if (!plan) return null;
 
   return (
-    <article className={`plan${plan.highlight ? ' plan--highlight' : ''}`}>
-      {plan.highlight && <span className="plan__badge">Ommabop</span>}
-
-      <h3 className="plan__name">{plan.name}</h3>
-      <p className="plan__term">{term(plan)}</p>
-
-      {isPriceUnset(plan) ? (
-        <div className="plan__price" style={{ color: 'var(--text-muted)' }}>
-          Kelishiladi
-        </div>
-      ) : (
-        <>
-          <div className="plan__price">
-            {formatNumber(per ?? plan.price)} <span>so&apos;m/oy</span>
-          </div>
-          <p className="plan__total">
-            Jami {formatNumber(plan.price)} so&apos;m
+    <div className="pricing">
+      {trialDays > 0 && (
+        <div className="pricing__trial">
+          <span className="pricing__trial-icon" aria-hidden="true">
+            <Icon name="gift" size={20} />
+          </span>
+          <p>
+            <strong>{trialDays} kun bepul sinov.</strong> Barcha imkoniyatlar
+            ochiq, karta so&apos;ralmaydi.
           </p>
-          {save !== null && (
-            <span className="plan__save">{save}% tejaysiz</span>
-          )}
-        </>
+          <Link className="pricing__trial-link" to="/yuklab-olish">
+            Bepul boshlash
+            <Icon name="arrow-right" size={17} />
+          </Link>
+        </div>
       )}
 
-      <p className="plan__desc">{plan.description}</p>
+      <div className="pricing__body">
+        <fieldset className="pricing__terms">
+          <legend className="pricing__label">Muddatni tanlang</legend>
+          <div className="pricing__options">
+            {options.map((p) => {
+              const on = p.id === plan.id;
+              const per = perMonth(p);
+              const save = savingPercent(p, baseline);
+              return (
+                <label key={p.id} className={`term${on ? ' is-on' : ''}`}>
+                  <input
+                    type="radio"
+                    name="pricing-term"
+                    value={p.id}
+                    checked={on}
+                    onChange={() => setSelectedId(p.id)}
+                  />
+                  <span className="term__radio" aria-hidden="true" />
+                  <span className="term__name">
+                    {p.name}
+                    {save !== null && <span className="term__save">−{save}%</span>}
+                    {p.highlight && <span className="term__tag">Ommabop</span>}
+                  </span>
+                  <span className="term__price">
+                    {isPriceUnset(p) ? (
+                      'Kelishiladi'
+                    ) : p.kind === 'lifetime' ? (
+                      <>
+                        {formatNumber(p.price)}
+                        <small>so&apos;m · bir marta</small>
+                      </>
+                    ) : (
+                      <>
+                        {formatNumber(per ?? p.price)}
+                        <small>so&apos;m / oy</small>
+                      </>
+                    )}
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
 
-      <a
-        className={`btn ${plan.highlight ? 'btn--primary' : 'btn--ghost'} plan__cta`}
-        href={branding.supportTelegram}
-        rel="noreferrer noopener"
-      >
-        Tanlash
-      </a>
-    </article>
-  );
-}
-
-function LifetimeCard({ plan }: { plan: Plan }) {
-  return (
-    <div className="lifetime" style={{ marginTop: 14 }}>
-      <div>
-        <span className="eyebrow">Bir martalik to&apos;lov</span>
-        <h3 style={{ fontSize: '1.4rem', marginBottom: 10 }}>{plan.name}</h3>
-        <p className="muted" style={{ fontSize: '0.98rem' }}>
-          {plan.description}
-        </p>
-
-        <ul className="check-list" style={{ marginTop: 16 }}>
-          <li>Obuna muddati yo&apos;q — ilova doim sizniki</li>
-          <li>Cheksiz xodim va buyurtma</li>
-          <li>Barcha yangilanishlar kiradi</li>
-        </ul>
+        <PlanSummary plan={plan} baseline={baseline} />
       </div>
 
-      <div>
-        <div className="lifetime__price">
-          {isPriceUnset(plan) ? 'Kelishiladi' : formatNumber(plan.price)}
-          {!isPriceUnset(plan) && (
-            <span
-              style={{
-                fontSize: '0.9rem',
-                fontWeight: 700,
-                color: 'var(--text-muted)',
-                letterSpacing: 0,
-              }}
-            >
-              {' '}
-              so&apos;m
-            </span>
-          )}
-        </div>
-
-        {plan.lifetimeAnnualFeeUsd != null && (
-          <p
-            style={{
-              fontSize: '0.9rem',
-              margin: '14px 0 0',
-              padding: '12px 14px',
-              borderRadius: 'var(--radius)',
-              background: 'var(--surface-muted)',
-            }}
-          >
-            + yiliga <strong>${plan.lifetimeAnnualFeeUsd}</strong> — ma&apos;lumotlar
-            bazasi va zaxira nusxalari uchun. Bu ilova uchun emas,
-            serverdagi ma&apos;lumotingizni saqlash uchun.
-          </p>
-        )}
-
-        <a
-          className="btn btn--primary btn--block"
-          style={{ marginTop: 16 }}
-          href={branding.supportTelegram}
-          rel="noreferrer noopener"
-        >
-          Bog&apos;lanish
-        </a>
+      <div className="pricing__features">
+        <h2 className="pricing__label">Har bir rejada</h2>
+        <ul className="pricing__list">
+          {INCLUDED.map((item) => (
+            <li key={item}>
+              <Icon name="check" size={18} strokeWidth={2.2} />
+              {item}
+            </li>
+          ))}
+        </ul>
       </div>
     </div>
   );
 }
 
-/**
- * Oylik narxlar ustunlari.
- *
- * Bitta o'lchov (oylik narx) bo'ylab taqqoslash — shuning uchun
- * kategoriya ranglari EMAS, urg'u ishlatiladi: eng arzoni brend
- * rangida, qolganlari bir xil neytral tusda. Har biriga boshqa rang
- * berilsa, rang "bu boshqa turdagi narsa" degan yolg'on ishorani
- * berardi.
- */
-function MonthlyBars({ plans }: { plans: Plan[] }) {
-  const rows = plans
-    .map((p) => ({ plan: p, per: perMonth(p) }))
-    .filter((r): r is { plan: Plan; per: number } => r.per !== null);
-
-  if (rows.length === 0) return null;
-
-  const max = Math.max(...rows.map((r) => r.per));
-  const min = Math.min(...rows.map((r) => r.per));
+function PlanSummary({ plan, baseline }: { plan: Plan; baseline: number | undefined }) {
+  const unset = isPriceUnset(plan);
+  const lifetime = plan.kind === 'lifetime';
+  const per = perMonth(plan);
+  const saved = savedAmount(plan, baseline);
 
   return (
-    <div className="price-bars">
-      {rows.map(({ plan, per }) => {
-        const cheapest = per === min;
-        return (
-          <div key={plan.id}>
-            <div className="price-bar__head">
-              <span>{plan.name}</span>
-              <span className="price-bar__value">
-                {formatNumber(per)} so&apos;m/oy
-              </span>
-            </div>
-            <div className="price-bar__track">
-              <div
-                className="price-bar__fill"
-                style={{
-                  width: `${Math.max(6, (per / max) * 100)}%`,
-                  background: cheapest ? 'var(--chart-1)' : 'var(--border-strong)',
-                }}
-              />
-            </div>
-          </div>
-        );
-      })}
-      <p className="muted" style={{ fontSize: '0.82rem', margin: '4px 0 0' }}>
-        Ko&apos;k ustun — oyiga eng arzon tushadigan reja.
-      </p>
+    <div className="pricing__summary" aria-live="polite">
+      {/* `key` — reja almashganda narx qayta "kirib keladi". */}
+      <div key={plan.id} className="pricing__swap">
+        <div className="pricing__plan">
+          {lifetime ? 'Bir umrlik litsenziya' : `${plan.name} reja`}
+          {plan.highlight && <span className="term__tag">Ommabop</span>}
+        </div>
+
+        <div className="pricing__price">
+          {unset ? (
+            <span className="pricing__amount">Kelishiladi</span>
+          ) : lifetime ? (
+            <>
+              <span className="pricing__amount">{formatNumber(plan.price)}</span>
+              <span className="pricing__unit">so&apos;m · bir marta</span>
+            </>
+          ) : (
+            <>
+              <span className="pricing__amount">{formatNumber(per ?? plan.price)}</span>
+              <span className="pricing__unit">so&apos;m / oy</span>
+            </>
+          )}
+        </div>
+
+        {!unset && !lifetime && (
+          <p className="pricing__total">
+            {term(plan)} uchun jami <b>{formatNumber(plan.price)} so&apos;m</b>
+          </p>
+        )}
+        {lifetime && (
+          <p className="pricing__total">
+            Obuna muddati yo&apos;q — ilova doim sizniki.
+          </p>
+        )}
+
+        {saved > 0 && (
+          <p className="pricing__saved">
+            <Icon name="check" size={16} strokeWidth={2.4} />
+            Oyma-oy to&apos;lagandan {formatNumber(saved)} so&apos;m arzon
+          </p>
+        )}
+
+        {lifetime && plan.lifetimeAnnualFeeUsd != null && (
+          <p className="pricing__fee">
+            + yiliga <strong>${plan.lifetimeAnnualFeeUsd}</strong> — ma&apos;lumotlar
+            bazasi va zaxira nusxalari uchun. Bu ilova uchun emas, serverdagi
+            ma&apos;lumotingizni saqlash uchun.
+          </p>
+        )}
+      </div>
+
+      <div className="pricing__cta">
+        <a
+          className="btn btn--primary btn--lg btn--block"
+          href={branding.supportTelegram}
+          rel="noreferrer noopener"
+        >
+          {unset || lifetime ? "Bog'lanish" : `${plan.name} rejani tanlash`}
+          <Icon name="arrow-right" size={18} />
+        </a>
+        <p className="pricing__note">
+          To&apos;lov karta orqali o&apos;tkaziladi. Tasdiqlangach obuna
+          darhol uzayadi va o&apos;zi yangilanmaydi.
+        </p>
+      </div>
     </div>
   );
 }

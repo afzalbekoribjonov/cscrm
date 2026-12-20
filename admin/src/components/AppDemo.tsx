@@ -1,229 +1,201 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { Icon, type IconName } from './Icon';
-import { formatNumber } from '@/lib/format';
+import { PhoneFrame } from './product/frames';
+import {
+  DeliveryScreen,
+  HomeScreen,
+  NewOrdersScreen,
+  OrderScreen,
+  PackagingScreen,
+} from './product/screens';
 
 /**
- * Bosiladigan ilova demosi.
+ * Ilova bo'ylab qisqa sayohat: bitta buyurtmaning yo'li.
  *
- * Nega chizma, haqiqiy skrinshot emas: skrinshotda mijozning haqiqiy
- * ismi, telefon raqami va buyurtmalari bo'lardi. Bu yerdagi
- * ma'lumotlar o'ylab topilgan, ranglar esa saytning o'z
- * o'zgaruvchilaridan olinadi — tun rejimiga o'tilsa demo ham u bilan
- * birga o'zgaradi.
+ * Telefondagi ekranlar ilovaning haqiqiy ekranlaridan ko'chirilgan
+ * (`product/screens.tsx`), qadamlar esa ilovadagi bo'limlar tartibida:
+ * Yangi → Yuvish → Qadoqlash → Yetgazma → Asosiy. Yon tomonda — har
+ * bir qadam bir jumlada.
  *
- * Ekran SVG emas, oddiy HTML: shrift saytning o'zi bilan bir xil,
- * matn har o'lchamda to'g'ri o'raladi va ekranni bosib ko'rish mumkin.
+ * Qadamlar o'zi almashadi (ekranni ko'rgan odam hech narsa bosmasa ham
+ * butun yo'lni ko'radi). To'xtaydi: sichqoncha ustida turganda, bo'lim
+ * ko'rinmay qolganda va odam qadamni o'zi tanlaganda — shundan keyin
+ * boshqaruv butunlay unda. "Harakatni kamaytirish" yoqilgan qurilmada
+ * umuman o'zi almashmaydi.
  */
 
-type Screen = {
+type Step = {
   id: string;
-  tab: string;
+  /** Telefondagi tanlagichda — ilovadagi bo'lim nomi kabi qisqa. */
+  short: string;
   icon: IconName;
   title: string;
-  /** Yon tomondagi tugmadagi izoh. */
-  blurb: string;
-  body: React.ReactNode;
+  text: string;
+  /** Ekran o'quvchi dasturlar uchun telefondagi ekran tavsifi. */
+  label: string;
+  screen: () => ReactNode;
 };
 
-function Row({
-  title,
-  sub,
-  tag,
-}: {
-  title: string;
-  sub: string;
-  tag?: string;
-}) {
-  return (
-    <div className="mini">
-      <div className="mini__row">
-        <span className="mini__title">{title}</span>
-        {tag && <span className="mini__tag">{tag}</span>}
-      </div>
-      <div className="mini__muted">{sub}</div>
-    </div>
-  );
-}
-
-const SCREENS: Screen[] = [
+const STEPS: Step[] = [
   {
-    id: 'order',
-    tab: 'Qabul',
-    icon: 'orders',
-    title: 'Yangi buyurtma',
-    blurb:
-      'Mijoz, telefon raqami va xizmatlar. Olib kelish kerak bo\'lsa — dastavchikka topshiriladi.',
-    body: (
-      <>
-        <div className="mini">
-          <div className="mini__title">Mijoz</div>
-          <div className="mini__muted">Nodira opa · +998 90 123 45 67</div>
-        </div>
-        <Row title="Gilam yuvish" sub="12 m² × 18 000" tag="216 000" />
-        <Row title="Kursi tozalash" sub="4 dona × 35 000" tag="140 000" />
-        <div className="mini" style={{ borderColor: 'var(--brand)' }}>
-          <div className="mini__row">
-            <span className="mini__title">Jami</span>
-            <span className="mini__title" style={{ color: 'var(--brand-ink)' }}>
-              {formatNumber(356000)} so&apos;m
-            </span>
-          </div>
-          <div className="mini__muted">Oldindan to&apos;lov: 100 000 so&apos;m</div>
-        </div>
-      </>
-    ),
+    id: 'yangi',
+    short: 'Qabul',
+    icon: 'plus-circle',
+    title: 'Buyurtma qabul qilinadi',
+    text: "Mijoz ismi, telefoni va manzili yoziladi. Olib kelish kerak bo'lsa — buyurtma dastavchikka biriktiriladi.",
+    label: "Ilova ekrani: bugungi yangi buyurtmalar ro'yxati",
+    screen: () => <NewOrdersScreen />,
   },
   {
-    id: 'wash',
-    tab: 'Yuvish',
-    icon: 'box',
-    title: 'Sex bo\'limi',
-    blurb:
-      'Yuvish, qadoqlash, tayyor. Har bir xodim faqat o\'z bo\'limini ko\'radi.',
-    body: (
-      <>
-        <div style={{ display: 'flex', gap: 8 }}>
-          <div className="mini" style={{ flex: 1 }}>
-            <div className="mini__muted">Bugun yuvildi</div>
-            <div className="mini__title" style={{ fontSize: '0.95rem' }}>
-              64 m²
-            </div>
-          </div>
-          <div className="mini" style={{ flex: 1 }}>
-            <div className="mini__muted">Navbatda</div>
-            <div className="mini__title" style={{ fontSize: '0.95rem' }}>
-              9 buyurtma
-            </div>
-          </div>
-        </div>
-        <Row title="№ 1284 · Nodira opa" sub="Gilam 12 m²" tag="Yuvishda" />
-        <Row title="№ 1283 · Sardor aka" sub="Gilam 8 m²" tag="Qadoqlashda" />
-        <Row title="№ 1281 · Malika" sub="Ko'rpa 3 dona" tag="Tayyor" />
-      </>
-    ),
+    id: 'yuvish',
+    short: 'Yuvish',
+    icon: 'washer',
+    title: "Sexda o'lchanadi va yuviladi",
+    text: "Har bir xizmat alohida yuritiladi. O'lchami kiritilishi bilan narxi o'zi hisoblanadi — m², dona, metr yoki kg bo'yicha.",
+    label: "Ilova ekrani: buyurtma xizmatlari — biri yuvilmoqda, biri o'lchash navbatida",
+    screen: () => <OrderScreen />,
   },
   {
-    id: 'delivery',
-    tab: 'Yetgazish',
+    id: 'qadoqlash',
+    short: 'Qadoqlash',
+    icon: 'archive',
+    title: 'Qadoqlanadi',
+    text: "Yuvilgan buyurtma qadoqlash navbatiga o'zi tushadi. Kim nima qilgani tarixda saqlanadi.",
+    label: 'Ilova ekrani: qadoqlash navbatidagi buyurtmalar',
+    screen: () => <PackagingScreen />,
+  },
+  {
+    id: 'yetgazma',
+    short: 'Topshirish',
     icon: 'truck',
-    title: 'Yetgazish va to\'lov',
-    blurb:
-      'Dastavchik marshrutini ko\'radi. Naqd yoki karta — qarz qolsa ro\'yxatda turadi.',
-    body: (
-      <>
-        <Row
-          title="№ 1281 · Malika"
-          sub="Chilonzor 9-kvartal, 14-uy"
-          tag="Yo'lda"
-        />
-        <Row title="№ 1279 · Jasur aka" sub="Yunusobod, 4-mavze" tag="Tayyor" />
-        <div className="mini" style={{ borderColor: 'var(--warning)' }}>
-          <div className="mini__row">
-            <span className="mini__title">Qarzdorlik</span>
-            <span className="mini__title" style={{ color: 'var(--warning)' }}>
-              {formatNumber(180000)}
-            </span>
-          </div>
-          <div className="mini__muted">3 ta mijoz · eslatma yuborilgan</div>
-        </div>
-      </>
-    ),
+    title: 'Mijozga topshiriladi',
+    text: "Dastavchik tayyor buyurtmani olib boradi va to'lovni yozadi: naqd, karta yoki qarzga.",
+    label: "Ilova ekrani: buyurtmani topshirish va to'lovni yozish oynasi",
+    screen: () => <DeliveryScreen />,
   },
   {
-    id: 'report',
-    tab: 'Hisobot',
-    icon: 'chart',
-    title: 'Kunlik hisobot',
-    blurb:
-      'Daromad, chiqim va qarzdorlar — kunlik, oylik yoki ixtiyoriy davr bo\'yicha.',
-    body: (
-      <>
-        <div className="mini" style={{ borderColor: 'var(--brand)' }}>
-          <div className="mini__muted">Bugungi daromad</div>
-          <div style={{ fontWeight: 800, fontSize: '1.05rem', letterSpacing: '-0.02em' }}>
-            {formatNumber(2840000)} so&apos;m
-          </div>
-        </div>
-        <div className="mini">
-          <div className="mini__row">
-            <span className="mini__muted">Naqd</span>
-            <span className="mini__title">{formatNumber(1720000)}</span>
-          </div>
-          <div className="mini__bar">
-            <span style={{ width: '61%' }} />
-          </div>
-        </div>
-        <div className="mini">
-          <div className="mini__row">
-            <span className="mini__muted">Karta</span>
-            <span className="mini__title">{formatNumber(1120000)}</span>
-          </div>
-          <div className="mini__bar">
-            <span style={{ width: '39%' }} />
-          </div>
-        </div>
-        <Row title="Chiqim" sub="Kimyo, yoqilg'i" tag="320 000" />
-      </>
-    ),
+    id: 'asosiy',
+    short: 'Nazorat',
+    icon: 'layout',
+    title: "Siz hammasini ko'rasiz",
+    text: "Kassa, tushum va har bir bo'limdagi ish — bitta ekranda. Bugun yoki istalgan davr uchun.",
+    label: "Ilova ekrani: boshqaruvchining bosh sahifasi — kassa va savdo jarayoni",
+    screen: () => <HomeScreen />,
   },
 ];
 
+/** Bitta qadam necha soniya turadi (CSS'dagi `--tour-step` bilan bir xil). */
+const STEP_SECONDS = 6;
+
 export function AppDemo() {
   const [active, setActive] = useState(0);
-  const screen = SCREENS[active] ?? SCREENS[0]!;
+  // Serverda va birinchi chizishda o'chiq: tayyor HTML har doim 1-qadamda.
+  const [auto, setAuto] = useState(false);
+  const [inView, setInView] = useState(false);
+  const [held, setHeld] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (!reduce) setAuto(true);
+  }, []);
+
+  useEffect(() => {
+    const el = rootRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setInView(true);
+      return;
+    }
+    const io = new IntersectionObserver(
+      ([entry]) => setInView(Boolean(entry?.isIntersecting)),
+      { threshold: 0.4 },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  const step = STEPS[active] ?? STEPS[0]!;
+  const running = auto && inView && !held;
+
+  const choose = (i: number) => {
+    setActive(i);
+    setAuto(false);
+  };
 
   return (
-    <div className="demo">
-      <div className="phone">
-        <div className="phone__notch" />
-        <div className="phone__screen">
-          <div className="phone__bar">
-            <strong>{screen.title}</strong>
-            <span className="phone__bell">
-              <Icon name="bell" size={14} />
-            </span>
-          </div>
+    <div
+      ref={rootRef}
+      className="tour"
+      style={{ ['--tour-step' as string]: `${STEP_SECONDS}s` }}
+      onMouseEnter={() => setHeld(true)}
+      onMouseLeave={() => setHeld(false)}
+    >
+      <div className="tour__side">
+        <ol className="tour__steps">
+          {STEPS.map((s, i) => {
+            const on = i === active;
+            return (
+              <li key={s.id}>
+                <button
+                  type="button"
+                  className={`tour__step${on ? ' is-active' : ''}`}
+                  aria-current={on ? 'step' : undefined}
+                  aria-label={`${i + 1}-qadam: ${s.title}`}
+                  aria-describedby={`tour-desc-${s.id}`}
+                  onClick={() => choose(i)}
+                >
+                  <span className="tour__num" aria-hidden="true">
+                    <span className="tour__digit">{i + 1}</span>
+                    <span className="tour__icon">
+                      <Icon name={s.icon} size={20} />
+                    </span>
+                  </span>
+                  <span className="tour__short" aria-hidden="true">
+                    {s.short}
+                  </span>
+                  <span className="tour__text">
+                    <span className="tour__title">{s.title}</span>
+                    {/* Telefonda bu blok yashirin, lekin `aria-describedby`
+                        orqali ekran o'quvchi dastur uni baribir o'qiydi. */}
+                    <span className="tour__desc">
+                      <span id={`tour-desc-${s.id}`}>{s.text}</span>
+                    </span>
+                  </span>
+                  {on && auto && (
+                    <span className="tour__progress" aria-hidden="true">
+                      <span
+                        key={active}
+                        style={{ animationPlayState: running ? 'running' : 'paused' }}
+                        onAnimationEnd={() => setActive((v) => (v + 1) % STEPS.length)}
+                      />
+                    </span>
+                  )}
+                </button>
+              </li>
+            );
+          })}
+        </ol>
 
-          <div className="phone__body">{screen.body}</div>
-
-          {/* Pastki tabla — telefonning o'zidagidek. Yon tomondagi
-              tugmalar bilan BITTA holatni boshqaradi, shuning uchun
-              qaysi biri bosilsa ham ikkalasi birga o'zgaradi. */}
-          <div className="phone__tabs">
-            {SCREENS.map((s, i) => (
-              <button
-                key={s.id}
-                type="button"
-                className={`phone__tab${i === active ? ' is-active' : ''}`}
-                onClick={() => setActive(i)}
-                aria-label={`${s.tab} ekranini ko'rsatish`}
-                aria-pressed={i === active}
-              >
-                <Icon name={s.icon} size={17} />
-                {s.tab}
-              </button>
-            ))}
-          </div>
+        {/* Telefonda qadamlar ixcham tugmalar bo'lib turadi — tanlangan
+            qadamning izohi shu yerda chiqadi. Hammasi bitta katakda ustma-ust
+            turadi: blok balandligi eng uzun izohga teng bo'ladi va qadam
+            almashganda sahifa sakramaydi. */}
+        <div className="tour__captions" aria-hidden="true">
+          {STEPS.map((s, i) => (
+            <p key={s.id} className={`tour__caption${i === active ? ' is-on' : ''}`}>
+              <strong>{s.title}.</strong> {s.text}
+            </p>
+          ))}
         </div>
       </div>
 
-      <div className="demo__steps">
-        {SCREENS.map((s, i) => (
-          <button
-            key={s.id}
-            type="button"
-            className={`demo__step${i === active ? ' is-active' : ''}`}
-            onClick={() => setActive(i)}
-            aria-pressed={i === active}
-          >
-            <span className="demo__dot">{i + 1}</span>
-            <span>
-              <h3>{s.title}</h3>
-              <p>{s.blurb}</p>
-            </span>
-          </button>
-        ))}
+      <div className="tour__stage">
+        <PhoneFrame label={step.label} className="tour__phone">
+          <div key={step.id} className="tour__screen">
+            {step.screen()}
+          </div>
+        </PhoneFrame>
       </div>
     </div>
   );

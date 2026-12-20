@@ -6,6 +6,7 @@ import { App, preloadRoute } from './App';
 import { HeadContext } from './lib/seo';
 import './styles/global.css';
 import './styles/marketing.css';
+import './styles/product.css';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('#root topilmadi — index.html buzilgan.');
