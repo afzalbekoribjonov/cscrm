@@ -10,17 +10,47 @@ import { PLANS } from './license.js';
  * kodni tahrirlab, qayta joylash kerak bo'lardi. Narx esa bozorga qarab
  * o'zgaradigan narsa, uni panelning o'zidan boshqarish kerak.
  *
- * FAQAT NARX bazadan olinadi. Reja tuzilishi (nomi, necha oy, turi)
+ * Bazadan faqat NARX olinadi. Istisno — SINOV MUDDATI (kun, 2026-12-20):
+ * u ham panelda o'zgartiriladi. Reja tuzilishi (nomi, necha oy, turi)
  * faylda qoladi: u dasturning mantiqiga bog'liq — masalan "3 oylik"
- * rejaning oyi 3 emas 5 bo'lib qolsa, muddat hisobi buziladi. Narx esa
- * hech qanday mantiqni o'zgartirmaydi.
+ * rejaning oyi 3 emas 5 bo'lib qolsa, muddat hisobi buziladi. Sinov
+ * kunlari esa faqat YANGI biznesning `expiresAt` ini belgilaydi — mavjud
+ * obunalar va baza qoidalari (ular saqlangan `expiresAt` ga qaraydi)
+ * bunga bog'liq emas.
  */
 
 export interface PlanOverride {
-  price: number;
+  /** Sinov rejasida bo'lmaydi — u doim bepul. */
+  price?: number;
   lifetimeAnnualFeeUsd?: number;
+  /** Faqat sinov rejasi: necha kun. */
+  days?: number;
   updatedAt: number;
   updatedBy: string;
+}
+
+/**
+ * Sinov muddati chegaralari (kun).
+ *
+ * Kamida 1: 0 kun `computeExpiry` da "muddatsiz" (null) bo'lib qolardi —
+ * ya'ni sinov hech qachon tugamasdi. Ko'pi bilan 90: undan uzog'i
+ * sinov emas, bepul obuna.
+ */
+export const TRIAL_DAYS_MIN = 1;
+export const TRIAL_DAYS_MAX = 90;
+
+export function isTrialDays(value: unknown): value is number {
+  return (
+    typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= TRIAL_DAYS_MIN &&
+    value <= TRIAL_DAYS_MAX
+  );
+}
+
+/** Reja tavsifidagi "N kun" ni yangi qiymatga almashtiradi. */
+export function trialDescription(text: string, days: number): string {
+  return text.replace(/\d+\s+kun/, `${days} kun`);
 }
 
 const OVERRIDES_PATH = 'plan_prices';
@@ -33,6 +63,13 @@ export function mergePrices(
   return base.map((plan) => {
     const o = overrides[plan.id];
     if (!o) return plan;
+
+    // Sinov: faqat muddat. Narx bazada bo'lsa ham e'tiborga olinmaydi —
+    // "N kun bepul" va'dasi buzilmasin.
+    if (plan.kind === 'trial') {
+      if (!isTrialDays(o.days)) return plan;
+      return { ...plan, days: o.days, description: trialDescription(plan.description, o.days) };
+    }
 
     return {
       ...plan,
@@ -108,7 +145,35 @@ export async function setPlanPrice(params: {
   return mergePrices([plan], { [plan.id]: override })[0]!;
 }
 
-/** Narxni fayl qiymatiga qaytaradi. */
+/**
+ * Sinov muddatini o'zgartiradi (kun).
+ *
+ * Faqat YANGI ro'yxatdan o'tadigan bizneslarga amal qiladi: hozir sinovda
+ * turganlarning `expiresAt` i allaqachon yozilgan. Alohida biznesning
+ * muddatini uzaytirish — obunani qo'lda o'zgartirish orqali.
+ */
+export async function setTrialDays(params: {
+  days: number;
+  byUid: string;
+  now: number;
+}): Promise<Plan> {
+  const plan = PLANS.find((p) => p.kind === 'trial');
+  if (!plan) throw new Error('`trial` rejasi plans.json da topilmadi');
+  if (!isTrialDays(params.days)) {
+    throw ApiError.badRequest(`Sinov muddati ${TRIAL_DAYS_MIN}–${TRIAL_DAYS_MAX} kun bo'lishi kerak.`);
+  }
+
+  const override: PlanOverride = {
+    days: params.days,
+    updatedAt: params.now,
+    updatedBy: params.byUid,
+  };
+  await db().ref(`${OVERRIDES_PATH}/${plan.id}`).set(override);
+
+  return mergePrices([plan], { [plan.id]: override })[0]!;
+}
+
+/** Narxni (sinov rejasida — muddatni) fayl qiymatiga qaytaradi. */
 export async function resetPlanPrice(planId: string): Promise<void> {
   await db().ref(`${OVERRIDES_PATH}/${planId}`).remove();
 }

@@ -17,7 +17,7 @@ import {
 } from '@/components/ui';
 import { api } from '@/lib/api';
 import { formatSom } from '@/lib/format';
-import { plans as basePlans, type Plan } from '@/lib/plans';
+import { plans as basePlans, TRIAL_DAYS_MAX, TRIAL_DAYS_MIN, trialDaysOf, type Plan } from '@/lib/plans';
 import { useApi } from '@/lib/use-api';
 
 interface PendingChange {
@@ -25,6 +25,9 @@ interface PendingChange {
   price: number;
   feeUsd?: number;
 }
+
+/** Fayldagi (dastlabki) sinov muddati — "Dastlabki" tugmasi uchun. */
+const BASE_TRIAL_DAYS = trialDaysOf(basePlans);
 
 /**
  * Tarif narxlarini boshqarish.
@@ -35,6 +38,9 @@ interface PendingChange {
  * Reja TUZILISHI (necha oy, turi) bu yerdan o'zgartirilmaydi: u dastur
  * mantiqiga bog'liq. Masalan "3 oylik" rejaning oyi 5 bo'lib qolsa,
  * muddat hisobi buzilardi.
+ *
+ * Istisno — SINOV MUDDATI (kun, 2026-12-20): u faqat yangi biznesning
+ * tugash sanasini belgilaydi, shuning uchun bu yerda o'zgartiriladi.
  */
 export function PlansPage() {
   const toast = useToast();
@@ -44,11 +50,13 @@ export function PlansPage() {
   );
   const [saving, setSaving] = useState<PendingChange | null>(null);
   const [resetting, setResetting] = useState<Plan | null>(null);
+  const [trialSaving, setTrialSaving] = useState<{ from: number; to: number } | null>(null);
+  const [trialResetting, setTrialResetting] = useState(false);
 
   const header = (
     <PageHeader
       title="Tariflar"
-      description="Narx o'zgartirilishi bilan ilovada ham, saytda ham darhol ko'rinadi. Reja muddati va turi o'zgarmaydi — ular obuna hisobiga bog'liq."
+      description="Narx va sinov muddati o'zgartirilishi bilan ilovada ham, saytda ham darhol ko'rinadi. Pullik rejalarning muddati va turi o'zgarmaydi — ular obuna hisobiga bog'liq."
       actions={
         <Button variant="outline" size="sm" icon="refresh" loading={refreshing} onClick={reload}>
           Yangilash
@@ -83,12 +91,6 @@ export function PlansPage() {
     <>
       {header}
       <Stack gap={4}>
-        {trial && (
-          <Alert tone="info" title={trial.name}>
-            {trial.days ?? 0} kun, bepul — narx qo'yilmaydi.
-          </Alert>
-        )}
-
         <div className="ui-grid" style={{ ['--min' as string]: '300px' }}>
           {loading || !plans
             ? [0, 1, 2, 3].map((i) => (
@@ -96,14 +98,24 @@ export function PlansPage() {
                   <SkeletonText lines={4} />
                 </Card>
               ))
-            : paid.map((plan) => (
-                <PlanCard
-                  key={plan.id}
-                  plan={plan}
-                  onSave={(price, feeUsd) => setSaving({ plan, price, ...(feeUsd !== undefined ? { feeUsd } : {}) })}
-                  onReset={() => setResetting(plan)}
-                />
-              ))}
+            : [
+                trial && (
+                  <TrialCard
+                    key={trial.id}
+                    plan={trial}
+                    onSave={(to) => setTrialSaving({ from: trial.days ?? 0, to })}
+                    onReset={() => setTrialResetting(true)}
+                  />
+                ),
+                ...paid.map((plan) => (
+                  <PlanCard
+                    key={plan.id}
+                    plan={plan}
+                    onSave={(price, feeUsd) => setSaving({ plan, price, ...(feeUsd !== undefined ? { feeUsd } : {}) })}
+                    onReset={() => setResetting(plan)}
+                  />
+                )),
+              ]}
         </div>
       </Stack>
 
@@ -125,6 +137,41 @@ export function PlansPage() {
             ...(saving.feeUsd !== undefined ? { lifetimeAnnualFeeUsd: saving.feeUsd } : {}),
           });
           toast.success('Narx yangilandi', saving.plan.name);
+          reload();
+        }}
+      />
+
+      <ConfirmDialog
+        open={trialSaving !== null}
+        onClose={() => setTrialSaving(null)}
+        icon="gift"
+        title="Sinov muddatini o'zgartirish"
+        description={trialSaving ? `${trialSaving.from} kun → ${trialSaving.to} kun` : undefined}
+        consequences={[
+          'Faqat bundan keyin ro\'yxatdan o\'tadigan bizneslarga amal qiladi.',
+          'Hozir sinovda turgan bizneslarning muddati o\'zgarmaydi.',
+          'Saytdagi «… kun bepul» yozuvlari va ommaviy oferta yangi muddatni ko\'rsatadi.',
+        ]}
+        confirmLabel="Saqlash"
+        onConfirm={async () => {
+          if (!trialSaving) return;
+          await api.post('/api/v1/admin/plans/trial/days', { days: trialSaving.to });
+          toast.success('Sinov muddati yangilandi', `${trialSaving.to} kun`);
+          reload();
+        }}
+      />
+
+      <ConfirmDialog
+        open={trialResetting}
+        onClose={() => setTrialResetting(false)}
+        icon="restore"
+        title="Dastlabki sinov muddatiga qaytarish"
+        description={`${BASE_TRIAL_DAYS} kun`}
+        consequences={['Panelda qo\'yilgan muddat bekor qilinadi. Faqat yangi bizneslarga amal qiladi.']}
+        confirmLabel="Qaytarish"
+        onConfirm={async () => {
+          await api.del('/api/v1/admin/plans/trial/days');
+          toast.success('Dastlabki sinov muddati tiklandi', `${BASE_TRIAL_DAYS} kun`);
           reload();
         }}
       />
@@ -218,6 +265,78 @@ function PlanCard({
             {overridden && (
               <Button variant="plain" icon="restore" onClick={onReset}>
                 Dastlabki narx
+              </Button>
+            )}
+          </Cluster>
+        </Stack>
+      </form>
+    </Card>
+  );
+}
+
+/**
+ * Sinov muddati (kun). Bepul — narx qo'yilmaydi.
+ *
+ * Faqat yangi ro'yxatdan o'tadigan bizneslarga amal qiladi: hozir sinovda
+ * turganlarning tugash sanasi ro'yxatdan o'tganda yozilgan.
+ */
+function TrialCard({
+  plan,
+  onSave,
+  onReset,
+}: {
+  plan: Plan;
+  onSave: (days: number) => void;
+  onReset: () => void;
+}) {
+  const current = plan.days ?? 0;
+  const [days, setDays] = useState(String(current));
+
+  // Qiymat serverdan yangilangach maydon ham yangilansin.
+  useEffect(() => {
+    setDays(String(current));
+  }, [current]);
+
+  const parsed = Number(days);
+  const valid = days !== '' && Number.isInteger(parsed) && parsed >= TRIAL_DAYS_MIN && parsed <= TRIAL_DAYS_MAX;
+  const changed = parsed !== current;
+  const overridden = current !== BASE_TRIAL_DAYS;
+
+  return (
+    <Card
+      title={plan.name}
+      description="Bepul · yangi ro'yxatdan o'tgan har bir biznesga"
+      actions={overridden ? <Badge tone="neutral">O'zgartirilgan</Badge> : undefined}
+    >
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (valid && changed) onSave(parsed);
+        }}
+      >
+        <Stack gap={3}>
+          <Field
+            label="Muddat (kun)"
+            error={!valid ? `${TRIAL_DAYS_MIN} dan ${TRIAL_DAYS_MAX} gacha butun son kiriting.` : undefined}
+            hint="Hozir sinovda turgan bizneslarning muddati o'zgarmaydi."
+          >
+            <Input
+              type="number"
+              inputMode="numeric"
+              min={TRIAL_DAYS_MIN}
+              max={TRIAL_DAYS_MAX}
+              step={1}
+              value={days}
+              onChange={(e) => setDays(e.target.value)}
+            />
+          </Field>
+          <Cluster gap={2}>
+            <Button type="submit" disabled={!valid || !changed}>
+              Saqlash
+            </Button>
+            {overridden && (
+              <Button variant="plain" icon="restore" onClick={onReset}>
+                Dastlabki ({BASE_TRIAL_DAYS} kun)
               </Button>
             )}
           </Cluster>

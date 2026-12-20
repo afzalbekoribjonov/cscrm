@@ -111,6 +111,7 @@ export type AuditAction =
   | 'credentials.password'
   | 'plan.price'
   | 'plan.price_reset'
+  | 'plan.trial_days'
   | 'broadcast.create'
   | 'broadcast.delete'
   | 'bot.link'

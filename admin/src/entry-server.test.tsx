@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { TRIAL_DAYS_TOKEN } from '@/lib/plans';
 import { findArticle } from '@/pages/marketing/help/content';
 
 import { render, SITE_PAGES } from './entry-server';
@@ -19,6 +20,19 @@ describe('serverda chizish (prerender)', () => {
     // Sahifa karkasi (sarlavha va pastki qism) ham bor.
     expect(html).toContain('site-header');
     expect(html).toContain('site-footer');
+    // Sinov kunlari belgisi hech qayerda xom holda qolmaydi (u raqamga
+    // almashtiriladi — panelda o'zgartirilgan muddat).
+    expect(html).not.toContain(TRIAL_DAYS_TOKEN);
+    expect(head.description ?? '').not.toContain(TRIAL_DAYS_TOKEN);
+  });
+
+  it('sinov muddati: tayyor HTML fayldagi qiymat bilan, belgisiz', async () => {
+    const { trialDays } = await import('@/lib/plans');
+    // React qo'shni matnlar orasiga `<!-- -->` qo'yadi — matn sifatida solishtiramiz.
+    const text = async (path: string) => (await render(path)).html.replace(/<!-- -->/g, '');
+    expect(await text('/')).toContain(`${trialDays} kun bepul`);
+    expect(await text('/oferta')).toContain(`${trialDays} kun davomida`);
+    expect(await text('/yordam')).toContain(`${trialDays} kunlik bepul sinov`);
   });
 
   it("maqola: sarlavha va tavsif maqolaniki, bo'lak manbasi ma'lum", async () => {

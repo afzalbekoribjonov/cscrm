@@ -12,6 +12,8 @@
  * matn React orqali chiqadi, demak XSS uchun yo'l yo'q.
  */
 
+import { trialDays, withTrialDays } from '@/lib/plans';
+
 export type LinkKind = 'article' | 'internal' | 'external';
 
 export type Token =
@@ -50,9 +52,15 @@ export function tokenize(markup: string, allowBold = true): Token[] {
   return out;
 }
 
-/** Belgilashsiz toza matn — qidiruv, meta tavsif va JSON-LD uchun. */
-export function plainText(markup: string): string {
-  return tokensText(tokenize(markup));
+/**
+ * Belgilashsiz toza matn — qidiruv, meta tavsif va JSON-LD uchun.
+ *
+ * Sinov kunlari belgisi `days` bilan almashtiriladi; berilmasa — FAYLDAGI
+ * qiymat: qidiruv indeksi va meta tavsif build paytida yig'iladi.
+ * Sahifadagi matn (`Inline`) va FAQ JSON-LD esa joriy qiymatni oladi.
+ */
+export function plainText(markup: string, days: number = trialDays): string {
+  return tokensText(tokenize(withTrialDays(markup, days)));
 }
 
 function tokensText(tokens: Token[]): string {

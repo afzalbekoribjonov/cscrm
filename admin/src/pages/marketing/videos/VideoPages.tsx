@@ -36,7 +36,7 @@ export function VideoLessonsPage() {
     <section className="section--tight">
       <div className="container lessons">
         <div className="section-head">
-          <span className="eyebrow">Video darslar</span>
+          <span className="eyebrow">Darsliklar</span>
           <h1>CSCRM&apos;ni videoda o&apos;rganing</h1>
           <p>
             Har bir dars — bitta imkoniyat, qisqa va tushunarli. Saytda ko&apos;ring yoki Telegram
@@ -122,7 +122,7 @@ function LessonView({ lesson }: { lesson: Lesson }) {
     <section className="section--tight">
       <div className="container lesson">
         <nav className="lesson__crumbs" aria-label="Sahifa yo'li">
-          <Link to="/video-darslar">Video darslar</Link>
+          <Link to="/video-darslar">Darsliklar</Link>
           <Icon name="chevron-right" size={14} />
           <span>{group.title}</span>
         </nav>

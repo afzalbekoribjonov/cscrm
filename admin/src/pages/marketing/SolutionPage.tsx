@@ -4,7 +4,7 @@ import { Icon, type IconName } from '@/components/Icon';
 import { OrderFlow } from '@/components/OrderFlow';
 import { Reveal } from '@/components/Reveal';
 import { branding } from '@/lib/branding';
-import { trialDays } from '@/lib/plans';
+import { useTrialDays } from '@/lib/use-plans';
 import { useSeo } from '@/lib/seo';
 
 /**
@@ -159,6 +159,8 @@ export const SOLUTIONS: SolutionContent[] = [
 ];
 
 export function SolutionPage({ content }: { content: SolutionContent }) {
+  // Sinov muddati panelda o'zgartiriladi — joriy qiymat serverdan.
+  const trialDays = useTrialDays();
   useSeo(content.seoTitle, content.seoDescription);
 
   return (

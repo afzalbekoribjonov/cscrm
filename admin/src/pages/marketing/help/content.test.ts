@@ -6,6 +6,8 @@ import { SOLUTIONS } from '@/pages/marketing/SolutionPage';
 
 import { allReplies } from './bot';
 import { ARTICLES, articlesIn, CATEGORIES, FAQ, findArticle, popularArticles } from './content';
+import { TRIAL_DAYS_TOKEN, trialDays, withTrialDays } from '@/lib/plans';
+
 import { linksIn, plainText } from './markup';
 import type { Block } from './types';
 
@@ -141,5 +143,32 @@ describe('yordam markazi kontenti', () => {
 
   it("savollar so'roq belgisi bilan tugaydi", () => {
     for (const f of FAQ) expect(f.q.endsWith('?'), f.q).toBe(true);
+  });
+});
+
+describe('sinov muddati belgisi (panelda o\'zgartiriladi)', () => {
+  it('belgi raqamga almashtiriladi', () => {
+    expect(withTrialDays(`${TRIAL_DAYS_TOKEN} kunlik, yana ${TRIAL_DAYS_TOKEN}`, 7)).toBe('7 kunlik, yana 7');
+    expect(withTrialDays('belgisiz matn', 7)).toBe('belgisiz matn');
+  });
+
+  it('toza matnda (qidiruv, JSON-LD) belgi qolmaydi — fayldagi qiymat', () => {
+    const withToken = FAQ.filter((f) => f.a.includes(TRIAL_DAYS_TOKEN));
+    expect(withToken.length).toBeGreaterThan(0);
+    for (const f of withToken) {
+      expect(plainText(f.a)).not.toContain(TRIAL_DAYS_TOKEN);
+      expect(plainText(f.a)).toContain(`${trialDays} kunlik`);
+      // FAQ JSON-LD joriy (panelda qo'yilgan) qiymat bilan yig'iladi.
+      expect(plainText(f.a, 9)).toContain('9 kunlik');
+      expect(plainText(f.a, 9)).not.toContain(TRIAL_DAYS_TOKEN);
+    }
+  });
+
+  it('yordamchi javoblarida belgi faqat ataylab, raqam qo\'lda yozilmagan', () => {
+    // "N kunlik bepul sinov" qo'lda yozilsa, panelda o'zgartirilgan muddat
+    // u yerda eskirib qolardi.
+    const texts = allReplies().flatMap((r) => [r.text, ...(r.list ?? [])]);
+    expect(texts.some((t) => t.includes(TRIAL_DAYS_TOKEN))).toBe(true);
+    for (const t of texts) expect(t).not.toMatch(/\b\d+ kunlik bepul sinov/);
   });
 });

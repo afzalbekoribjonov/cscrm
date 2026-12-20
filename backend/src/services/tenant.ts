@@ -12,7 +12,8 @@ import type {
 } from '../types/tenant.js';
 import type { License } from '../types/license.js';
 import { directoryEntry } from './admin.js';
-import { computeExpiry, findPlan } from './license.js';
+import { computeExpiry } from './license.js';
+import { findPlanWithPrice } from './plan-prices.js';
 import { hashPin, isPinInput, newPinProblem, verifyPin } from './pin.js';
 import {
   employeePath,
@@ -120,8 +121,9 @@ export async function registerTenant(
     throw err;
   }
 
-  // Sinov muddati - ro'yxatdan o'tgan zahoti boshlanadi.
-  const trial = findPlan('trial');
+  // Sinov muddati - ro'yxatdan o'tgan zahoti boshlanadi. Necha kun —
+  // panelda o'zgartiriladi (`plan_prices/trial`), shu sabab bazadan.
+  const trial = await findPlanWithPrice('trial');
   if (!trial) {
     throw new Error('`trial` rejasi shared/plans.json da topilmadi');
   }

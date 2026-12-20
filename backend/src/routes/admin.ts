@@ -30,6 +30,9 @@ import {
   plansWithPrices,
   resetPlanPrice,
   setPlanPrice,
+  setTrialDays,
+  TRIAL_DAYS_MAX,
+  TRIAL_DAYS_MIN,
 } from '../services/plan-prices.js';
 import {
   changeOwnerLoginByAdmin,
@@ -655,6 +658,58 @@ adminRouter.post(
     });
 
     res.json({ ok: true, plan, plans: await plansWithPrices() });
+  }),
+);
+
+const trialDaysBody = z.object({
+  days: z.number().int().min(TRIAL_DAYS_MIN).max(TRIAL_DAYS_MAX),
+});
+
+/**
+ * Sinov muddati (kun) — 2026-12-20.
+ *
+ * Faqat YANGI ro'yxatdan o'tadigan bizneslarga amal qiladi: hozir sinovda
+ * turganlarning muddati o'zgarmaydi (alohida biznesga — obunani qo'lda
+ * o'zgartirish orqali). Saytdagi "N kun bepul" yozuvlari ham shu qiymatni
+ * `/license/plans` dan oladi.
+ */
+adminRouter.post(
+  '/plans/trial/days',
+  requirePermission('plans.manage'),
+  asyncRoute(async (req, res) => {
+    const parsed = trialDaysBody.safeParse(req.body);
+    if (!parsed.success) {
+      throw ApiError.badRequest(`Sinov muddati ${TRIAL_DAYS_MIN}–${TRIAL_DAYS_MAX} kun bo'lishi kerak.`);
+    }
+    const plan = await setTrialDays({ days: parsed.data.days, byUid: req.user!.uid, now: Date.now() });
+
+    req.log?.info({ days: plan.days, by: req.user!.uid }, 'sinov muddati o\'zgartirildi');
+    await writeAudit({
+      at: Date.now(),
+      action: 'plan.trial_days',
+      actor: actorOf(req),
+      note: `${plan.days} kun`,
+    });
+
+    res.json({ ok: true, plan, plans: await plansWithPrices() });
+  }),
+);
+
+/** Sinov muddatini fayldagi boshlang'ich qiymatga qaytaradi. */
+adminRouter.delete(
+  '/plans/trial/days',
+  requirePermission('plans.manage'),
+  asyncRoute(async (req, res) => {
+    await resetPlanPrice('trial');
+    const plans = await plansWithPrices();
+    const days = plans.find((p) => p.kind === 'trial')?.days;
+    await writeAudit({
+      at: Date.now(),
+      action: 'plan.trial_days',
+      actor: actorOf(req),
+      note: `dastlabki qiymat${days ? ` (${days} kun)` : ''}`,
+    });
+    res.json({ ok: true, plans });
   }),
 );
 

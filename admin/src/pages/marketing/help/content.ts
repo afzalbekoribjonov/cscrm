@@ -1,5 +1,5 @@
 import { branding } from '@/lib/branding';
-import { formatPrice, monthlyPrice, plans, trialDays, warnBeforeDays } from '@/lib/plans';
+import { formatPrice, monthlyPrice, plans, TRIAL_DAYS_TOKEN, warnBeforeDays } from '@/lib/plans';
 
 import type { Article, Category, CategoryId, Faq } from './types';
 
@@ -12,7 +12,8 @@ import type { Article, Category, CategoryId, Faq } from './types';
  * `plans.json` dan olinadi (narx o'zgarsa, maqola o'zi yangilanadi).
  */
 
-const trialText = `${trialDays} kunlik`;
+// Raqam panelda o'zgartiriladi — matnda belgi, chiqarishda almashtiriladi.
+const trialText = `${TRIAL_DAYS_TOKEN} kunlik`;
 const lifetime = plans.find((p) => p.kind === 'lifetime');
 const lifetimeFee = lifetime?.lifetimeAnnualFeeUsd;
 const paidPlans = plans.filter((p) => p.kind !== 'trial');

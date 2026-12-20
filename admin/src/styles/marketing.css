@@ -624,6 +624,11 @@
   flex: 1;
   padding-block: 12px;
 }
+/* Telegram — faqat belgi: "Yuklab olish" va "iPhone" ga joy qoladi. */
+.mobile-cta .mobile-cta__icon {
+  flex: 0 0 auto;
+  padding-inline: 14px;
+}
 @media (max-width: 720px) {
   .mobile-cta { display: flex; }
   /* Panel sahifa oxirini bekitib qo'ymasin. */

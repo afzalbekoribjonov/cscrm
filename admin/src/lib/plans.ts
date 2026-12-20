@@ -28,15 +28,38 @@ export const plans = plansData.plans as Plan[];
  */
 export const warnBeforeDays: number[] = plansData.warnBeforeDays;
 
+/** Sinov muddati (kun) — berilgan rejalar ro'yxatidan. */
+export function trialDaysOf(list: Plan[]): number {
+  return list.find((p) => p.kind === 'trial')?.days ?? 0;
+}
+
 /**
- * Sinov muddati kunlarda.
+ * Sinov muddati kunlarda — FAYLDAGI boshlang'ich qiymat.
  *
- * Marketing matnida QO'LDA yozilmaydi: narx kabi bu ham yagona
- * manbadan olinadi, aks holda `plans.json` o'zgarganda saytdagi va'da
- * bilan haqiqiy muddat ajralib ketadi.
+ * Marketing matnida QO'LDA yozilmaydi. 2026-12-20 dan muddat panelda
+ * o'zgartiriladi: sahifalar joriy qiymatni `useTrialDays()` orqali oladi.
+ * Bu qiymat esa server javob bergunga qadar ko'rinadi, tayyor HTML,
+ * qidiruv va meta matnlarda qoladi.
  */
-export const trialDays: number =
-  (plansData.plans as Plan[]).find((p) => p.kind === 'trial')?.days ?? 0;
+export const trialDays: number = trialDaysOf(plansData.plans as Plan[]);
+
+/** Panelda qo'yiladigan chegaralar — backend `plan-prices.ts` bilan bir xil. */
+export const TRIAL_DAYS_MIN = 1;
+export const TRIAL_DAYS_MAX = 90;
+
+/**
+ * Yordam matnlaridagi sinov kunlari belgisi.
+ *
+ * Matnlar modul yuklanganda yig'iladi, muddat esa keyin serverdan keladi.
+ * Shuning uchun raqam o'rniga belgi yoziladi va chiqarishda almashtiriladi:
+ * `Inline` — joriy qiymat bilan, `plainText` — berilgan qiymat bilan
+ * (berilmasa — fayldagi: qidiruv indeksi va meta tavsif uchun).
+ */
+export const TRIAL_DAYS_TOKEN = '{sinov_kun}';
+
+export function withTrialDays(text: string, days: number): string {
+  return text.split(TRIAL_DAYS_TOKEN).join(String(days));
+}
 
 /** Narx hali belgilanmagan rejalar (price === 0, lekin bepul emas). */
 export function isPriceUnset(plan: Plan): boolean {

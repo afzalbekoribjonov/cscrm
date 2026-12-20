@@ -167,7 +167,7 @@ export function createPeopleStore() {
 }
 
 /** Xabarlar, tarif narxlari, sayt sozlamalari — xotirada. */
-export function createContentStore(basePlans: { id: string; price: number }[]) {
+export function createContentStore(basePlans: { id: string; price: number; kind?: string; days?: number }[]) {
   const now = Date.now();
   let broadcasts: Record<string, unknown>[] = [
     { id: 'b0', title: 'Yangi qoʻllanma: buyurtma qabul qilish', body: 'Ilovadan foydalanish boʻyicha yangi video.', kind: 'yangilik', createdAt: now - 3_600_000, expiresAt: null, audience: ['yangi', 'managers'], style: 'promo', action: { type: 'video', videoId: 'v1' } },
@@ -208,6 +208,8 @@ export function createContentStore(basePlans: { id: string; price: number }[]) {
       .filter((r) => r.publishedAt !== null)
       .reduce<number | null>((m, r) => (m === null || r.build > m ? r.build : m), null);
   const prices = new Map<string, number>();
+  // Panelda o'zgartirilgan sinov muddati (kun); `undefined` — fayldagi qiymat.
+  let trialDays: number | undefined;
   let settings = { downloadUrl: 'https://example.uz/cscrm.apk', version: '1.4.0', sizeMb: 54.5, note: 'Tezroq ishlaydi', updatedAt: now - 3 * DAY };
 
   return function handle(method: string, pathname: string, body: Record<string, unknown>): unknown {
@@ -276,6 +278,11 @@ export function createContentStore(basePlans: { id: string; price: number }[]) {
       broadcasts = broadcasts.filter((x) => x.id !== b[1]);
       return { ok: true };
     }
+    if (pathname === `${base}/plans/trial/days`) {
+      if (method === 'POST') trialDays = Number(body.days);
+      if (method === 'DELETE') trialDays = undefined;
+      return { ok: true };
+    }
     const p = pathname.match(/^\/api\/v1\/admin\/plans\/([^/]+)\/price$/);
     if (p) {
       if (method === 'POST') prices.set(p[1]!, Number(body.price));
@@ -283,7 +290,14 @@ export function createContentStore(basePlans: { id: string; price: number }[]) {
       return { ok: true };
     }
     if (method === 'GET' && pathname === `${base}/plans`) {
-      return { ok: true, plans: basePlans.map((x) => ({ ...x, price: prices.get(x.id) ?? x.price })) };
+      return {
+        ok: true,
+        plans: basePlans.map((x) =>
+          x.kind === 'trial' && trialDays !== undefined
+            ? { ...x, days: trialDays }
+            : { ...x, price: prices.get(x.id) ?? x.price },
+        ),
+      };
     }
     if (pathname === `${base}/site-settings`) {
       if (method === 'PUT') settings = { ...(body as typeof settings), updatedAt: Date.now() };

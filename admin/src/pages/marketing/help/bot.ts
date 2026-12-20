@@ -1,5 +1,5 @@
 import { branding } from '@/lib/branding';
-import { formatPrice, monthlyPrice, plans, trialDays, warnBeforeDays } from '@/lib/plans';
+import { formatPrice, monthlyPrice, plans, TRIAL_DAYS_TOKEN, warnBeforeDays } from '@/lib/plans';
 import { foldWords } from '@/lib/text';
 
 import { articleHref, findArticle } from './content';
@@ -57,7 +57,8 @@ interface Intent {
 }
 
 const SUPPORT_PHONE = branding.supportPhone;
-const trialText = `${trialDays} kunlik`;
+// Raqam panelda o'zgartiriladi — matnda belgi, chiqarishda almashtiriladi.
+const trialText = `${TRIAL_DAYS_TOKEN} kunlik`;
 
 function joinUz(items: string[]): string {
   if (items.length <= 1) return items.join('');

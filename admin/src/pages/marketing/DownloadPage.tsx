@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Icon } from '@/components/Icon';
 import { Reveal } from '@/components/Reveal';
 import { branding } from '@/lib/branding';
-import { trialDays } from '@/lib/plans';
+import { useTrialDays } from '@/lib/use-plans';
 import { useSeo } from '@/lib/seo';
 import { useDownload, type AppRelease } from '@/lib/use-download';
 
@@ -41,6 +41,8 @@ function releaseMeta(app: AppRelease | null): string {
 }
 
 export function DownloadPage() {
+  // Sinov muddati panelda o'zgartiriladi — joriy qiymat serverdan.
+  const trialDays = useTrialDays();
   useSeo(
     'Ilovani yuklab olish',
     'CSCRM Android ilovasini rasmiy Telegram botdan yuklab oling. iPhone uchun — work.cscrm.uz veb-versiyasi, kompyuter uchun — kabinet.',

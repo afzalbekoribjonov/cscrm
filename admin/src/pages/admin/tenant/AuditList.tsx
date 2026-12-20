@@ -24,6 +24,7 @@ const ACTIONS: Record<AuditAction, { label: string; icon: IconName; tone?: 'dang
   'credentials.password': { label: 'Egasiga yangi parol qo\'yildi', icon: 'lock' },
   'plan.price': { label: 'Tarif narxi o\'zgartirildi', icon: 'money' },
   'plan.price_reset': { label: 'Tarif narxi asliga qaytarildi', icon: 'money' },
+  'plan.trial_days': { label: 'Sinov muddati o\'zgartirildi', icon: 'gift' },
   'broadcast.create': { label: 'Xabar yuborildi', icon: 'bell' },
   'broadcast.delete': { label: 'Xabar o\'chirildi', icon: 'bell' },
   'bot.link': { label: 'Telegram botga bog\'lash havolasi berildi', icon: 'send' },

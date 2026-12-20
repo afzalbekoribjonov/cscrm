@@ -5,6 +5,7 @@ import { Icon, type IconName } from '@/components/Icon';
 import { branding } from '@/lib/branding';
 import { useHydrated } from '@/lib/hydration';
 import { useNoIndex, useSeo } from '@/lib/seo';
+import { useTrialDays } from '@/lib/use-plans';
 
 import { useAssistant } from './assistant-context';
 import { HelpContact, JsonLd } from './components';
@@ -192,6 +193,9 @@ function HomeSections() {
     el.querySelector('summary')?.focus({ preventScroll: true });
   }, [hash]);
 
+  // Javoblardagi sinov kunlari — panelda qo'yilgan joriy qiymat (sahifadagi
+  // matn bilan bir xil bo'lsin: qidiruv tizimi ikkalasini solishtiradi).
+  const liveTrialDays = useTrialDays();
   const faqData = useMemo(
     () => ({
       '@context': 'https://schema.org',
@@ -199,10 +203,10 @@ function HomeSections() {
       mainEntity: FAQ.map((f) => ({
         '@type': 'Question',
         name: f.q,
-        acceptedAnswer: { '@type': 'Answer', text: plainText(f.a) },
+        acceptedAnswer: { '@type': 'Answer', text: plainText(f.a, liveTrialDays) },
       })),
     }),
-    [],
+    [liveTrialDays],
   );
 
   return (

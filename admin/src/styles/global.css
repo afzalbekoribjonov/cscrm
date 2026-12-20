@@ -484,11 +484,27 @@ ul { margin: 0; padding: 0; list-style: none; }
 .site-nav a.btn--primary { color: #fff; background: var(--brand); }
 .site-nav a.btn--primary:hover { color: #fff; background: var(--brand-dark); }
 
-/* Menyu ichidagi "Kirish" faqat TOR ekran uchun — keng ekranda uning
-   o'rniga sarlavhadagi alohida tugma turadi. Ikkalasi birga
+/* Sarlavha kengliklar bo'yicha:
+   - 1180px va kengroq: to'liq menyu + «iPhone» va «Yuklab olish» tugmalari;
+   - 1024–1179px: to'liq menyu, iPhone tugmasi faqat belgi (sig'ishi uchun);
+   - 721–1023px: menyu ochiladigan panelga yig'iladi, tugmalar sarlavhada
+     to'liq turadi (bu kenglikda menyu va ikki tugma bitta qatorga
+     sig'maydi — sahifa yonga surilib qolardi);
+   - 720px va torroq: tugmalar pastki panelda (.mobile-cta). */
+
+/* Menyu ichidagi tugmalar faqat TELEFON uchun — kengroq ekranda ularning
+   o'rniga sarlavhadagi alohida tugmalar turadi. Ikkalasi birga
    ko'rinmasligi kerak. */
-@media (min-width: 821px) {
+@media (min-width: 721px) {
   .site-nav .btn { display: none; }
+}
+
+/* Yozuv yashirilsa ham tugma nomi aria-label'da qoladi. */
+@media (min-width: 1024px) and (max-width: 1179px) {
+  /* Qo'shni "Yuklab olish" bilan bir xil balandlik (yozuvsiz tugma pastroq bo'lardi). */
+  .site-header__ios { padding-inline: 15px; align-self: stretch; }
+  .site-header__ios .iphone-link__label { display: none; }
+  .site-nav a { padding-inline: 10px; }
 }
 
 /* Menyu tugmasi faqat tor ekranda ko'rinadi. */
@@ -504,9 +520,8 @@ ul { margin: 0; padding: 0; list-style: none; }
 
 /* Tor ekranda menyu ochilib-yopiladigan panelga aylanadi.
    Ilgari u shunchaki o'ralib (wrap) sarlavhani ikki qatorga cho'zardi. */
-@media (max-width: 820px) {
+@media (max-width: 1023px) {
   .nav-toggle { display: inline-flex; }
-  .site-header__cta { display: none; }
 
   /* Menyu bu yerda oqimdan chiqib ketadi (absolute), shuning uchun
      uni o'ngga surib turgan `auto` chekka endi ish bermaydi — vazifa
@@ -529,6 +544,11 @@ ul { margin: 0; padding: 0; list-style: none; }
   .site-nav:not([data-open]) { display: none; }
   .site-nav a { padding: 12px 14px; font-size: 1rem; }
   .site-nav .btn { margin-top: 6px; }
+}
+
+/* Telefonda sarlavha tugmalari o'rniga pastki panel turadi. */
+@media (max-width: 720px) {
+  .site-header__cta { display: none; }
 }
 
 /* ---------------------------------------------------------------- */

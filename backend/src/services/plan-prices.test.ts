@@ -2,7 +2,14 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import type { Plan } from '../types/license.js';
-import { mergePrices, type PlanOverride } from './plan-prices.js';
+import {
+  isTrialDays,
+  mergePrices,
+  TRIAL_DAYS_MAX,
+  TRIAL_DAYS_MIN,
+  trialDescription,
+  type PlanOverride,
+} from './plan-prices.js';
 
 const base: Plan[] = [
   {
@@ -89,5 +96,58 @@ describe('reja narxlarini birlashtirish', () => {
     assert.equal(out.length, 2);
     assert.equal(out[0]?.id, 'm1');
     assert.equal(out[1]?.id, 'lifetime');
+  });
+});
+
+describe('sinov muddati (kun) — panelda o\'zgartiriladi', () => {
+  const trial: Plan = {
+    id: 'trial',
+    name: 'Sinov muddati',
+    months: 0,
+    days: 1,
+    price: 0,
+    kind: 'trial',
+    description: "Ro'yxatdan o'tgan har bir biznes uchun 1 kun bepul — barcha imkoniyatlar ochiq.",
+    highlight: false,
+  };
+  const days = (d: unknown): PlanOverride => ({ days: d as number, updatedAt: 1, updatedBy: 'admin' });
+
+  it('bazadagi kun fayl qiymati ustiga qo\'yiladi, tavsif ham yangilanadi', () => {
+    const [out] = mergePrices([trial], { trial: days(7) });
+    assert.equal(out?.days, 7);
+    assert.equal(out?.description, "Ro'yxatdan o'tgan har bir biznes uchun 7 kun bepul — barcha imkoniyatlar ochiq.");
+  });
+
+  it('sinov doim bepul — bazada narx bo\'lsa ham', () => {
+    const [out] = mergePrices([trial], { trial: { price: 99000, days: 3, updatedAt: 1, updatedBy: 'x' } });
+    assert.equal(out?.price, 0);
+    assert.equal(out?.days, 3);
+  });
+
+  it('yaroqsiz kun fayl qiymatini almashtirmaydi', () => {
+    // 0 kun — "muddatsiz" (computeExpiry → null) bo'lib qolardi.
+    for (const bad of [0, -1, TRIAL_DAYS_MAX + 1, 2.5, '7', null, undefined]) {
+      const [out] = mergePrices([trial], { trial: days(bad) });
+      assert.equal(out?.days, 1, String(bad));
+    }
+  });
+
+  it('chegaralar', () => {
+    assert.equal(isTrialDays(TRIAL_DAYS_MIN), true);
+    assert.equal(isTrialDays(TRIAL_DAYS_MAX), true);
+    assert.equal(isTrialDays(TRIAL_DAYS_MIN - 1), false);
+    assert.equal(isTrialDays(TRIAL_DAYS_MAX + 1), false);
+    assert.equal(isTrialDays(Number.NaN), false);
+  });
+
+  it('tavsifda raqam bo\'lmasa — o\'zgarmaydi', () => {
+    assert.equal(trialDescription('Barcha imkoniyatlar ochiq.', 5), 'Barcha imkoniyatlar ochiq.');
+    assert.equal(trialDescription('14 kun bepul', 30), '30 kun bepul');
+  });
+
+  it('pullik rejalar sinov kuni bilan o\'zgarmaydi', () => {
+    const out = mergePrices(base, { m1: { price: 250000, days: 30, updatedAt: 1, updatedBy: 'x' } });
+    assert.equal(out[0]?.price, 250000);
+    assert.equal(out[0]?.days, undefined);
   });
 });

@@ -12,7 +12,7 @@ const NAV = [
   { to: '/imkoniyatlar', label: 'Imkoniyatlar' },
   { to: '/narxlar', label: 'Narxlar' },
   // Bo'lim birinchi dars joylangandan keyin ko'rinadi.
-  ...(LESSONS.length > 0 ? [{ to: '/video-darslar', label: 'Video darslar' }] : []),
+  ...(LESSONS.length > 0 ? [{ to: '/video-darslar', label: 'Darsliklar' }] : []),
   { to: '/yordam', label: 'Yordam' },
   { to: '/aloqa', label: 'Aloqa' },
 ];
@@ -23,6 +23,25 @@ const SOLUTIONS = [
   { to: '/kimyoviy-tozalash', label: 'Kimyoviy tozalash' },
   { to: '/kir-yuvish', label: 'Kir yuvish' },
 ];
+
+/**
+ * iPhone uchun alohida ilova yo'q — veb-versiya (work.cscrm.uz) Safari'da
+ * ochiladi. Bu tugma sarlavhada, telefon menyusida va pastki panelda turadi:
+ * iPhone egasi uni qidirib yurmasligi kerak.
+ */
+function IphoneLink({ className }: { className: string }) {
+  return (
+    <a
+      className={className}
+      href={branding.webAppUrl}
+      title="iPhone uchun veb-versiya — work.cscrm.uz"
+      aria-label="iPhone uchun veb-versiya (work.cscrm.uz)"
+    >
+      <Icon name="phone" size={18} />
+      <span className="iphone-link__label">iPhone</span>
+    </a>
+  );
+}
 
 const LEGAL = [
   { to: '/maxfiylik', label: 'Maxfiylik siyosati' },
@@ -114,12 +133,19 @@ export function SiteLayout() {
               <Icon name="download" size={18} />
               Yuklab olish
             </Link>
+            <IphoneLink className="btn btn--ghost" />
           </nav>
 
           {/* Rejim tugmasi menyudan TASHQARIDA: u tor ekranda ham
               ko'rinib turishi kerak, menyu esa yopiq bo'lishi mumkin. */}
           <div className="site-header__end">
             <ThemeToggle />
+
+            <IphoneLink className="btn btn--ghost site-header__cta site-header__ios" />
+            <Link className="btn btn--primary site-header__cta" to="/yuklab-olish">
+              <Icon name="download" size={18} />
+              Yuklab olish
+            </Link>
 
             <button
               ref={toggleRef}
@@ -131,11 +157,6 @@ export function SiteLayout() {
             >
               <Icon name={menuOpen ? 'close' : 'menu'} size={22} />
             </button>
-
-            <Link className="btn btn--primary site-header__cta" to="/yuklab-olish">
-              <Icon name="download" size={18} />
-              Yuklab olish
-            </Link>
           </div>
         </div>
       </header>
@@ -233,12 +254,16 @@ export function SiteLayout() {
           <Icon name="download" size={18} />
           Yuklab olish
         </Link>
+        <IphoneLink className="btn btn--ghost" />
+        {/* Uchta tugma tor ekranga sig'ishi uchun Telegram — faqat belgi. */}
         <a
-          className="btn btn--ghost"
+          className="btn btn--ghost mobile-cta__icon"
           href={branding.supportTelegram}
           rel="noreferrer noopener"
+          aria-label="Telegram orqali yozish"
+          title="Telegram orqali yozish"
         >
-          Telegram
+          <Icon name="send" size={18} />
         </a>
       </div>
     </>

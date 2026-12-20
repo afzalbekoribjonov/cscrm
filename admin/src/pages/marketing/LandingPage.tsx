@@ -7,7 +7,7 @@ import { ReportsPreview } from '@/components/ReportsPreview';
 import { Reveal } from '@/components/Reveal';
 import { SavingsCalculator } from '@/components/SavingsCalculator';
 import { branding } from '@/lib/branding';
-import { formatPrice, isPriceUnset, monthlyPrice, trialDays } from '@/lib/plans';
+import { formatPrice, isPriceUnset, monthlyPrice, trialDaysOf } from '@/lib/plans';
 import { useSeo } from '@/lib/seo';
 import { usePlans } from '@/lib/use-plans';
 
@@ -48,7 +48,7 @@ const FEATURES: { icon: IconName; title: string; text: string }[] = [
    bunday raqamni tekshirib bo'lmaydi va u to'g'ri bo'lmasa keyin
    o'zimizga qarshi ishlaydi. Bu yerdagi hamma narsa — mahsulotning
    o'zi haqidagi tekshirsa bo'ladigan fakt. */
-const TRUST: { num: string; label: string }[] = [
+const trust = (trialDays: number): { num: string; label: string }[] => [
   { num: `${trialDays} kun`, label: 'bepul sinov' },
   { num: 'Cheksiz', label: 'xodim va buyurtma' },
   { num: 'Internetsiz', label: 'ham ishlaydi' },
@@ -91,6 +91,8 @@ export function LandingPage() {
   // Narxlar sahifasiga ishora uchun eng ommabop reja — joriy narxi bilan.
   const { plans } = usePlans();
   const highlight = plans.find((p) => p.highlight);
+  // Sinov muddati panelda o'zgartiriladi — joriy qiymat serverdan.
+  const trialDays = trialDaysOf(plans);
 
   return (
     <>
@@ -119,6 +121,11 @@ export function LandingPage() {
                 <Icon name="download" size={19} />
                 Ilovani yuklab olish
               </Link>
+              {/* iPhone uchun — veb-versiya, ilova o'rnatilmaydi. */}
+              <a className="btn btn--ghost btn--lg" href={branding.webAppUrl}>
+                <Icon name="phone" size={19} />
+                iPhone
+              </a>
               <Link className="btn btn--ghost btn--lg" to="/narxlar">
                 Narxlar
               </Link>
@@ -142,7 +149,7 @@ export function LandingPage() {
 
       <div className="container">
         <div className="trust">
-          {TRUST.map((t) => (
+          {trust(trialDays).map((t) => (
             <div key={t.label} className="trust__item">
               <div className="trust__num">{t.num}</div>
               <div className="trust__label">{t.label}</div>

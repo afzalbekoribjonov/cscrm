@@ -1,7 +1,8 @@
 import { Link } from 'react-router-dom';
 
 import { branding } from '@/lib/branding';
-import { trialDays, warnBeforeDays } from '@/lib/plans';
+import { warnBeforeDays } from '@/lib/plans';
+import { useTrialDays } from '@/lib/use-plans';
 import { useSeo } from '@/lib/seo';
 
 /**
@@ -15,6 +16,8 @@ import { useSeo } from '@/lib/seo';
  * o'zgarganda hujjatdagi va'da haqiqatdan ajralib qolardi.
  */
 export function OfferPage() {
+  // Sinov muddati panelda o'zgartiriladi — joriy qiymat serverdan.
+  const trialDays = useTrialDays();
   useSeo(
     'Ommaviy oferta',
     'CSCRM xizmatidan foydalanish shartlari: obuna, to\'lov, javobgarlik va bekor qilish tartibi.',

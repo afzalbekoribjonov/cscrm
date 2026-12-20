@@ -4,7 +4,7 @@ import { Icon } from '@/components/Icon';
 import { Reveal } from '@/components/Reveal';
 import { branding } from '@/lib/branding';
 import { formatNumber } from '@/lib/format';
-import { isPriceUnset, trialDays, warnBeforeDays, type Plan } from '@/lib/plans';
+import { isPriceUnset, trialDaysOf, warnBeforeDays, type Plan } from '@/lib/plans';
 import { useSeo } from '@/lib/seo';
 import { usePlans } from '@/lib/use-plans';
 
@@ -58,6 +58,7 @@ export function PricingPage() {
   const subs = plans.filter((p) => p.kind === 'subscription');
   const lifetime = plans.find((p) => p.kind === 'lifetime');
   const trial = plans.find((p) => p.kind === 'trial');
+  const trialDays = trialDaysOf(plans);
   const anyPriceUnset = plans.some(isPriceUnset);
 
   /* Taqqoslash uchun tayanch — eng qisqa rejaning oylik narxi.
