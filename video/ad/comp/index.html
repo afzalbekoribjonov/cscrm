@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<title>CSCRM reklama</title>
+<style>
+  @font-face { font-family: 'Inter'; font-weight: 400; src: url(/fonts/inter/Inter-Regular.ttf); }
+  @font-face { font-family: 'Inter'; font-weight: 500; src: url(/fonts/inter/Inter-Medium.ttf); }
+  @font-face { font-family: 'Inter'; font-weight: 600; src: url(/fonts/inter/Inter-SemiBold.ttf); }
+  @font-face { font-family: 'Inter'; font-weight: 700; src: url(/fonts/inter/Inter-Bold.ttf); }
+  @font-face { font-family: 'Inter'; font-weight: 800; src: url(/fonts/inter/Inter-ExtraBold.ttf); }
+  @font-face { font-family: 'Logo'; font-weight: 900; src: url(/fonts/cscrm-logo.ttf); }
+  @font-face { font-family: 'MI'; src: url(/fonts/materialicons-regular.otf); }
+
+  :root {
+    --navy: #0B2E77;
+    --navy-2: #0A1A45;
+    --blue: #0B5FFF;
+    --cyan: #00C2FF;
+    --coral: #FF4D5E;
+    --orange: #FF7A45;
+    --green: #16A34A;
+    --ink: #0E1726;
+  }
+  html, body { margin: 0; padding: 0; width: 1080px; height: 1920px; overflow: hidden; background: #0A1A45; }
+  #stage {
+    position: relative; width: 1080px; height: 1920px; overflow: hidden;
+    font-family: 'Inter', sans-serif; color: var(--ink);
+    -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision;
+  }
+  .abs { position: absolute; left: 0; top: 0; }
+  .layer { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; }
+  .mi {
+    font-family: 'MI'; font-weight: normal; font-style: normal; line-height: 1;
+    display: inline-block; white-space: nowrap; letter-spacing: 0;
+  }
+  .center { display: flex; align-items: center; justify-content: center; }
+  .hide { display: none !important; }
+
+  /* --- Telefon --- */
+  .phone { position: absolute; width: 500px; transform-origin: 50% 50%; will-change: transform; }
+  .phone-body {
+    position: absolute; inset: 0; border-radius: 78px;
+    background: linear-gradient(150deg, #2B3446 0%, #0D1320 45%, #1B2230 100%);
+    box-shadow: 0 70px 120px -30px rgba(8, 26, 72, 0.55), 0 30px 60px -20px rgba(8, 26, 72, 0.35),
+      inset 0 0 0 2px rgba(255, 255, 255, 0.08);
+  }
+  .phone-btn { position: absolute; width: 6px; border-radius: 3px; background: #1F2735; }
+  .phone-screen {
+    position: absolute; left: 16px; top: 16px; right: 16px; bottom: 16px;
+    border-radius: 63px; overflow: hidden; background: #F3F5F9;
+  }
+  .phone-island {
+    position: absolute; left: 50%; top: 30px; width: 118px; height: 34px; margin-left: -59px;
+    border-radius: 20px; background: #05070C; z-index: 5;
+  }
+  .phone-glare {
+    position: absolute; inset: 16px; border-radius: 63px; pointer-events: none; z-index: 6;
+    background: linear-gradient(115deg, rgba(255,255,255,0.16) 0%, rgba(255,255,255,0.04) 22%, rgba(255,255,255,0) 38%);
+  }
+  .statusbar {
+    position: absolute; left: 0; top: 0; right: 0; height: 40px; z-index: 4;
+    display: flex; align-items: center; justify-content: space-between; padding: 0 34px 0 40px;
+    font-weight: 700; font-size: 17px; color: #0E1726; background: #FFFFFF;
+  }
+  .statusbar .mi { font-size: 19px; margin-left: 4px; }
+  .shots { position: absolute; left: 0; top: 40px; right: 0; bottom: 0; overflow: hidden; background: #F3F5F9; }
+  .shots img { position: absolute; left: 0; top: 0; width: 468px; will-change: transform, opacity; }
+  .screen-over { position: absolute; left: 0; top: 0; right: 0; bottom: 0; z-index: 3; }
+
+  /* --- Yozuv (subtitr) --- */
+  .cap {
+    position: absolute; left: 70px; width: 940px; top: 0; text-align: center;
+    display: flex; justify-content: center; will-change: transform, opacity;
+  }
+  .cap-box {
+    display: inline-block; max-width: 900px; padding: 18px 32px 22px; border-radius: 28px;
+    background: #FFFFFF; color: var(--navy); font-weight: 800; font-size: 60px; line-height: 1.16;
+    letter-spacing: -0.5px; box-shadow: 0 18px 46px -10px rgba(8, 26, 72, 0.38);
+  }
+  .hl {
+    display: inline-block; background: var(--coral); color: #fff; border-radius: 16px;
+    padding: 0 14px 4px; margin: 0 2px; transform: rotate(-1.5deg);
+  }
+
+  /* --- Nutq pufagi --- */
+  .bubble {
+    position: absolute; padding: 22px 30px; border-radius: 34px; background: #fff; color: var(--ink);
+    font-weight: 800; font-size: 46px; line-height: 1.14; letter-spacing: -0.5px;
+    box-shadow: 0 20px 50px -12px rgba(0, 0, 0, 0.45); will-change: transform, opacity;
+  }
+  .bubble::after {
+    content: ''; position: absolute; width: 40px; height: 40px; background: #fff;
+    border-radius: 6px; transform: rotate(45deg);
+  }
+  .bubble.tl::after { left: 54px; bottom: -14px; }
+  .bubble.tr::after { right: 54px; bottom: -14px; }
+  .bubble.bl::after { left: 54px; top: -14px; }
+  .bubble.br::after { right: 54px; top: -14px; }
+  .bubble.big { font-size: 58px; padding: 26px 36px; border-radius: 40px; }
+  .bubble.mini { font-size: 42px; padding: 18px 28px; border-radius: 28px; }
+
+  .pill {
+    position: absolute; display: inline-flex; align-items: center; gap: 14px; white-space: nowrap;
+    border-radius: 999px; font-weight: 800; will-change: transform, opacity;
+  }
+  .chip {
+    position: absolute; display: inline-flex; align-items: center; gap: 16px; padding: 20px 34px 20px 22px;
+    border-radius: 999px; background: #fff; font-weight: 800; font-size: 44px; color: var(--ink);
+    box-shadow: 0 22px 50px -14px rgba(8, 26, 72, 0.42); white-space: nowrap; will-change: transform, opacity;
+  }
+  .chip .dot { width: 64px; height: 64px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+
+  .card {
+    position: absolute; background: #fff; border-radius: 30px; box-shadow: 0 24px 56px -16px rgba(8, 26, 72, 0.4);
+    will-change: transform, opacity;
+  }
+  .avatar {
+    border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff;
+    font-weight: 800; flex: none;
+  }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script src="/comp/ad.js"></script>
+</body>
+</html>
