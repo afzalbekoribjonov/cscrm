@@ -1010,15 +1010,33 @@ paneldan bogʻlanadi: "Telegram hisobini bogʻlash" → bir martalik havola
 `admins.manage` (bosh admin) — chunki bot boshqaruvchisi APK tarqatadi.
 
 **Kimga nima javob beradi.** Faqat shaxsiy chat. Oddiy foydalanuvchining
-yuborgan media/matni saqlanmaydi — salomlashish javobi.
+yuborgan media/matni saqlanmaydi — bosh menyu qaytadi.
+
+**Menyu (2026-12-21).** Xabarlar rasmiy, HTML koʻrinishida (tashqi matn
+`esc` dan oʻtadi), menyu tugmasi bosilganda oʻsha xabarning oʻzi
+yangilanadi (`editMessageText`) — chat toʻlmaydi.
 
 | Kirish | Javob |
 |---|---|
-| `/start v_<id>` (ilovadagi "Videoni koʻrish") | video, `protect_content` — uzatib, saqlab boʻlmaydi |
-| `/start apk` yoki "📲 Ilovani yuklab olish" | eng soʻnggi eʼlon qilingan APK (himoyasiz — oʻrnatish uchun) |
+| `/start` | salomlashuv + bosh menyu: 📲 Ilovani yuklab olish (eʼlon qilingan versiya boʻlsa), 🎬 Video darslar, 🌐 Veb-versiya (work.cscrm.uz), 🌍 Sayt, 💬 Aloqa |
+| 🎬 Video darslar, `/darslar`, `/start darslar` | boʻlimlar (saytdagidek: Umumiy tanishuv, Biznes egasi uchun, Xodimlar uchun) → darslar roʻyxati (raqam, davomiylik) → dars. Bitta darsli boʻlim — toʻgʻridan-toʻgʻri dars |
+| Dars | video `protect_content`, izohda sarlavha, boʻlim, N-dars, davomiylik va qisqa tavsif; ostida «▶️ Keyingi: …» va «📋 Darslar roʻyxati» |
+| 📥 Barchasini yuborish (hammasi yoki boʻlim) | fonda (webhook kutmaydi), katalog tartibida bittadan, oraliq 1,1 s; 429 kelsa `retry_after` kutib qayta urinadi; 403 (bot toʻxtatilgan) — toʻxtaydi. Bir chatga bir vaqtda bittadan, butun bot boʻyicha 3 tagacha (`MAX_BULK_CHATS`). Oxirida natija xabari |
+| `/start v_<id>` (ilovadagi "Videoni koʻrish") | video, `protect_content` — uzatib, saqlab boʻlmaydi. Katalogdagi dars boʻlsa — dars koʻrinishida |
+| `/start v_<dars>` (saytdagi tugma) | shu kalitli eng yangi video; botga hali yuklanmagan boʻlsa — saytdagi sahifasiga havola |
+| `/start apk`, `/ilova`, "📲 Ilovani yuklab olish" | eng soʻnggi eʼlon qilingan APK (himoyasiz — oʻrnatish uchun); versiya yoʻq boʻlsa — veb-versiya taklifi |
+| 💬 Aloqa, `/aloqa` | Telegram, telefon, sayt |
 | `/start link_<kod>` | boshqaruvchi qilib bogʻlaydi |
-| Boshqaruvchi video yuborsa | saqlanadi (izohning 1-qatori — nomi), eʼlon qilinmagan; havola qaytadi |
+| Boshqaruvchi video yuborsa | saqlanadi (izohning 1-qatori — nomi), eʼlon qilinmagan; havola qaytadi. Izohdagi `#kalit` saytdagi darsga mos kelsa — qaysi dars ekani, mos kelmasa — ogohlantirish |
 | Boshqaruvchi APK yuborsa | versiya fayl nomi/izohidan (`1.1.0-261210143`); yangiroq boʻlsa "📣 Eʼlon qilish" tugmasi |
+| `/videolar` (boshqaruvchi) | saytdagi darslardan nechtasi botga yuklangani, yuklanmaganlar kaliti bilan; boshqa qoʻllanma videolari |
+
+**Darslar katalogi** — saytdagi `admin/src/pages/marketing/videos/lessons.json`;
+`backend/scripts/sync-shared.mjs` yigʻishdan oldin `src/data/` ga koʻchiradi
+(`services/bot-lessons.ts`). Videoning oʻzi Telegram'da: boshqaruvchi uni
+`Sarlavha #<dars id>` izohi bilan yuklaydi. Botga yuklanmagan dars menyuda
+koʻrinmaydi. Buyruqlar menyusi (`PUBLIC_COMMANDS`, boshqaruvchiga
+`ADMIN_COMMANDS`) va tavsiflar servis ishga tushganda yangilanadi.
 
 Takroriy fayl (`file_unique_id`) qayta saqlanmaydi.
 
@@ -1112,3 +1130,24 @@ tanlanib, **bitta tugma** bilan saqlanadi.
 | Moslashuv | Matnlar qisqartirilmaydi (tor ekran, katta shrift, kirill); 640 px dan keng ekranda guruhlar ikki ustunda, kontent eni 760 px gacha |
 | Xato kodlari | `phone_taken`, `invalid_phone`, `weak_pin`, `invalid_pay`, `invalid_name` — xato tegishli maydon ostida ko'rsatiladi |
 
+
+---
+
+## Render: tezlik va cheklovlar (2026-12-21)
+
+`cscrm` web-servisi Render'ning **bepul** tarifida: 0,1 CPU, 512 MB, 15
+daqiqa kiruvchi soʻrov boʻlmasa uxlaydi (keyingi soʻrov ~1 daqiqa kutadi).
+Ish maydoniga oyiga **750 soat** va **5 GB** chiquvchi trafik beriladi. Toʻlov
+kartasi ulanmagan boʻlsa, ikkalasidan biri tugashi bilan Render **barcha bepul
+servislarni** oy oxirigacha toʻxtatadi (API ham, work.cscrm.uz ham).
+
+| Nima | Qanday |
+|---|---|
+| Uygʻoq tutish | **UptimeRobot** — har 10 daqiqada `/api/v1/ping`, kecha-kunduz (servis amalda oyiga ~744 soat ishlaydi — 750 ichida, agar ish maydonida boshqa bepul web-servis boʻlmasa). Toʻxtab qolsa, xabar beradi |
+| Zaxira ping | `lib/keep-awake.ts`: faqat Render'da (`RENDER_EXTERNAL_URL`), `KEEP_AWAKE` oraligʻida (sukut `6-24`, Toshkent) har 5 daqiqada `GET <RENDER_EXTERNAL_URL>/api/v1/ping`. UptimeRobot bitta tekshiruvni oʻtkazib yuborsa (oraliq 20 daqiqa) ham servis uxlamaydi; qoʻshimcha soat sarflamaydi. `always`, `off` (pullik tarifda) |
+| Ulanishlar | `keepAliveTimeout` 120 s, `headersTimeout` 121 s (Render tavsiyasi — proksi qayta ishlatgan ulanish yopilib qolsa 502) |
+| Kesh | `lib/memo.ts`: reja narxlari va sayt sozlamalari 60 s xotirada, panel yozganda darhol tozalanadi; xato keshlanmaydi. Server ishga tushganda ikkalasi oldindan oʻqiladi (baza ulanishi ham tayyor boʻladi) |
+| Ishga tushish | `npm run start` = `node backend/dist/index.js` (ichma-ich npm yoʻq). Yigʻish oxirida `tools/slim-deploy.mjs` (faqat `RENDER=true`): `admin/node_modules` va backend dev-paketlari oʻchadi — joylash ~2 baravar yengil. Test fayllari `dist` ga tushmaydi (`tsconfig.build.json`) |
+| Siqish | Render chegarasi (Cloudflare) Brotli bilan oʻzi siqadi — serverda siqish yoʻq (0,1 CPU ni band qilmaydi) |
+| Mintaqa | Jonli servis **Oregon** (`gcp-us-west1`), baza Singapurda. Oʻlchov (2026-12-21, Toshkentdan): bazasiz soʻrov ~0,6 s, bazani oʻqiydigani ~0,85 s. Mintaqani oʻzgartirib boʻlmaydi — faqat yangi servis. Oldin ilova (`app/env/prod.json`) va veb-versiya `cscrm.onrender.com` oʻrniga `cscrm.uz` ga oʻtishi kerak (oʻrnatilgan APK'lar shu manzilga boradi) |
+| Video darslar | Manba — GitHub Release `video-darslar`; Render yigʻishda yuklab oladi va sayt `/videos/*` ni oʻzidan beradi — **5 GB trafikka kiradi** (20 dars ≈ 133 MB, tanishuv videosi 17,8 MB). Pleyer `preload="none"`. Botdagi videolar Telegram serverida — Render trafigiga kirmaydi |

@@ -31,10 +31,12 @@ qilib, keyin bajaramiz.
 servisida. Sabab: har bir web-servis alohida hisoblanadi, bitta bo'lsa
 bitta manzil, bitta uyg'oq tutish pingi va CORS umuman kerak emas.
 
-Bepul tarif 15 daqiqa harakatsizlikdan keyin uxlaydi. Buning uchun
-`HEAD /api/v1/ping` bor — u so'rov cheklovidan tashqarida va bazaga
-bormaydi. Tashqi kuzatuv xizmati shu manzilga 10 daqiqada bir so'rov
-yuborsa, servis uyg'oq turadi.
+Bepul tarif 15 daqiqa harakatsizlikdan keyin uxlaydi. Uyg'oq tutish —
+UptimeRobot: har 10 daqiqada `/api/v1/ping` (kecha-kunduz). Zaxira
+(2026-12-21): server 06:00–24:00 (Toshkent) oralig'ida o'zi ham har 5
+daqiqada ping yuboradi (`KEEP_AWAKE`, `backend/src/lib/keep-awake.ts`) —
+UptimeRobot bitta tekshiruvni o'tkazib yuborsa ham uxlamaydi. Batafsil:
+ARXITEKTURA.md → «Render: tezlik va cheklovlar».
 
 ## Qabul qilingan qarorlar
 

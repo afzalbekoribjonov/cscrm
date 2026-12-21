@@ -24,17 +24,33 @@ import { createTelegramApi, type TelegramApi, type TgWebhookInfo } from './teleg
 
 export const WEBHOOK_PATH = '/api/v1/telegram/webhook';
 
+/** Bot profilidagi tavsif — bo'sh suhbatda «Boshlash»dan oldin ko'rinadi (512 belgigacha). */
 export const BOT_DESCRIPTION =
-  'CSCRM ilovasining rasmiy boti: ilovadan foydalanish boʻyicha qoʻllanma videolari ' +
-  'va ilovaning yangi versiyalari. Videolar ilovadagi 🔔 Xabarlar boʻlimidagi ' +
-  'tugmalar orqali ochiladi.';
+  'CSCRM — gilam yuvish, kimyoviy tozalash va kir yuvish bizneslari uchun boshqaruv tizimining ' +
+  'rasmiy boti.\n\n' +
+  'Bot orqali:\n' +
+  '• Android ilovasini yuklab olish;\n' +
+  '• ilovadan foydalanish boʻyicha video darslarni koʻrish;\n' +
+  '• iPhone va kompyuter uchun veb-versiyaga oʻtish mumkin.\n\n' +
+  'Sayt: cscrm.uz';
 
-export const BOT_SHORT_DESCRIPTION = 'CSCRM: qoʻllanma videolari va ilovaning yangi versiyalari.';
+/** Profil va ulashishdagi qisqa tavsif (120 belgigacha). */
+export const BOT_SHORT_DESCRIPTION =
+  'CSCRM rasmiy boti: Android ilovasi, video darslar va veb-versiya. Sayt: cscrm.uz';
 
+/** Hamma uchun buyruqlar menyusi. */
+export const PUBLIC_COMMANDS = [
+  { command: 'start', description: 'Bosh menyu' },
+  { command: 'darslar', description: 'Video darslar' },
+  { command: 'ilova', description: 'Android ilovasini yuklab olish' },
+  { command: 'aloqa', description: 'Aloqa' },
+];
+
+/** Boshqaruvchi chatida — qo'shimcha buyruqlar bilan. */
 export const ADMIN_COMMANDS = [
-  { command: 'videolar', description: 'Saqlangan qoʻllanma videolari' },
+  ...PUBLIC_COMMANDS,
+  { command: 'videolar', description: 'Videolar va darslar holati' },
   { command: 'versiya', description: 'Ilova versiyalari' },
-  { command: 'start', description: 'Boshlash' },
 ];
 
 export function telegramEnabled(): boolean {
@@ -191,6 +207,21 @@ export async function announceRelease(release: BotRelease): Promise<number> {
   return result.sent;
 }
 
+/**
+ * Hozir darslar yuborilayotgan chatlar. Kontekst har yangilanishda yangidan
+ * yaratiladi, shu sabab ro'yxat modul darajasida — jarayon bo'yicha bitta.
+ */
+const bulkChats = new Set<number>();
+
+function setAdminCommands(chatId: number): Promise<unknown> {
+  return telegramApi()
+    .call('setMyCommands', {
+      commands: ADMIN_COMMANDS,
+      scope: { type: 'chat', chat_id: chatId },
+    })
+    .catch(() => undefined);
+}
+
 export async function botContext(): Promise<BotContext | null> {
   const name = await botUsername();
   if (!name) return null;
@@ -202,13 +233,20 @@ export async function botContext(): Promise<BotContext | null> {
     newId: () => nanoid(10),
     announceRelease,
     onAdminLinked: async (chatId) => {
-      await telegramApi()
-        .call('setMyCommands', {
-          commands: ADMIN_COMMANDS,
-          scope: { type: 'chat', chat_id: chatId },
-        })
-        .catch(() => undefined);
+      await setAdminCommands(chatId);
     },
+    background: (task) => {
+      task().catch((err: unknown) => {
+        // Faqat usul va izoh — xatoda token bo'lmasligi kerak.
+        // eslint-disable-next-line no-console
+        console.error(
+          '[cscrm] telegram: fondagi ish tugamadi —',
+          err instanceof Error ? err.message : String(err),
+        );
+      });
+    },
+    bulkChats,
+    sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   };
 }
 
@@ -231,7 +269,13 @@ export async function initTelegram(): Promise<string> {
       max_connections: 10,
     });
   }
-  await tg.call('setMyCommands', { commands: [{ command: 'start', description: 'Boshlash' }] });
+  await tg.call('setMyCommands', { commands: PUBLIC_COMMANDS });
+  // Bog'langan boshqaruvchilarning menyusi ham yangilanadi (buyruqlar
+  // ro'yxati o'zgargan bo'lishi mumkin).
+  const admins = await botStore()
+    .listAdmins()
+    .catch(() => []);
+  await Promise.all(admins.map((a) => setAdminCommands(a.id)));
 
   const desc = await tg.call<{ description?: string }>('getMyDescription');
   if (desc.description !== BOT_DESCRIPTION) {

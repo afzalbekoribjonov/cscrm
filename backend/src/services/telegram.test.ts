@@ -4,6 +4,10 @@ import { describe, it } from 'node:test';
 import { parseAppBuild } from './viewer.js';
 import { createTelegramApi, TelegramError } from './telegram-api.js';
 import {
+  ADMIN_COMMANDS,
+  BOT_DESCRIPTION,
+  BOT_SHORT_DESCRIPTION,
+  PUBLIC_COMMANDS,
   isValidWebhookSecret,
   linksFor,
   summarizeRelease,
@@ -11,6 +15,26 @@ import {
   webhookSecretFor,
   webhookUrl,
 } from './telegram.js';
+
+describe('bot profili — Telegram chegaralari', () => {
+  it('tavsif 512, qisqa tavsif 120 belgidan oshmaydi', () => {
+    assert.ok(BOT_DESCRIPTION.length <= 512, `tavsif: ${BOT_DESCRIPTION.length}`);
+    assert.ok(BOT_SHORT_DESCRIPTION.length <= 120, `qisqa: ${BOT_SHORT_DESCRIPTION.length}`);
+  });
+
+  it("buyruqlar: nomi 1–32 kichik lotin harf/raqam, izohi 1–256 belgi, takrorsiz", () => {
+    for (const list of [PUBLIC_COMMANDS, ADMIN_COMMANDS]) {
+      const names = list.map((c) => c.command);
+      assert.equal(new Set(names).size, names.length);
+      for (const c of list) {
+        assert.match(c.command, /^[a-z0-9_]{1,32}$/);
+        assert.ok(c.description.length >= 1 && c.description.length <= 256);
+      }
+    }
+    // Boshqaruvchi menyusida hamma uchun ochiq buyruqlar ham bor.
+    for (const c of PUBLIC_COMMANDS) assert.ok(ADMIN_COMMANDS.some((a) => a.command === c.command));
+  });
+});
 
 const TOKEN = '123456:SECRET-TOKEN-VALUE';
 
@@ -37,6 +61,24 @@ describe('createTelegramApi', () => {
       assert.equal(err.code, 400);
       assert.ok(err.message.includes('chat not found'));
       assert.ok(!err.message.includes('SECRET-TOKEN'));
+      return true;
+    });
+  });
+
+  it("429 — Telegram so'ragan kutish vaqti xatoga yoziladi", async () => {
+    const api = createTelegramApi(TOKEN, async () => ({
+      status: 429,
+      json: async () => ({
+        ok: false,
+        error_code: 429,
+        description: 'Too Many Requests: retry after 7',
+        parameters: { retry_after: 7 },
+      }),
+    }));
+    await assert.rejects(api.call('sendVideo'), (err: unknown) => {
+      assert.ok(err instanceof TelegramError);
+      assert.equal(err.code, 429);
+      assert.equal(err.retryAfter, 7);
       return true;
     });
   });

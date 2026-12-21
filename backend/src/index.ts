@@ -5,6 +5,13 @@ import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
 
 import { env } from './config/env.js';
+import {
+  describeWindow,
+  hoursPerMonth,
+  parseAwakeWindow,
+  startKeepAwake,
+  type KeepAwake,
+} from './lib/keep-awake.js';
 import { loggerOptions } from './lib/logger.js';
 import { errorHandler, notFoundHandler } from './middleware/error.js';
 import { adminRouter } from './routes/admin.js';
@@ -15,6 +22,8 @@ import { licenseRouter } from './routes/license.js';
 import { siteRouter } from './routes/site.js';
 import { cabinetRouter } from './routes/cabinet.js';
 import { telegramRouter } from './routes/telegram.js';
+import { plansWithPrices } from './services/plan-prices.js';
+import { getSiteSettings } from './services/site-settings.js';
 import { initTelegram } from './services/telegram.js';
 import { purgeExpiredArchives } from './services/tenant-admin.js';
 import { FIREBASE_CONNECT_SRC, FIREBASE_SCRIPT_SRC, mountWeb, resolveWebDir } from './web.js';
@@ -141,6 +150,15 @@ const server = app.listen(env.PORT, () => {
   console.log(`[cscrm-api] ${env.NODE_ENV} — http://localhost:${env.PORT}`);
 });
 
+// Render'ning kirish nuqtasi ulanishlarni qayta ishlatadi (keep-alive).
+// Node sukut bo'yicha bo'sh ulanishni 5 soniyada yopadi — proksi aynan
+// shu paytda so'rov yuborsa, foydalanuvchi 502 oladi. Render tavsiyasi:
+// ikkalasi ham 120 soniya, `headersTimeout` esa undan biroz ko'p.
+server.keepAliveTimeout = 120_000;
+server.headersTimeout = 121_000;
+
+let keepAwake: KeepAwake | null = null;
+
 /**
  * Arxivda 30 kundan ortiq turgan bizneslarni o'chirish.
  *
@@ -166,6 +184,35 @@ if (env.isProd) {
   setTimeout(runPurge, 60_000).unref();
   setInterval(runPurge, 6 * 60 * 60 * 1000).unref();
 
+  // Bazani oldindan "isitish": ulanish (token + WebSocket) va sayt har
+  // ochilganda so'raydigan ma'lumot (narxlar, yuklab olish sozlamalari)
+  // keshga tushadi. Servis uxlab-uyg'ongandan keyingi birinchi mehmon
+  // buni kutmaydi. Xato bo'lsa — jim: so'rov kelganda o'zi qayta urinadi.
+  const warmStart = Date.now();
+  Promise.allSettled([plansWithPrices(), getSiteSettings()]).then(() => {
+    // eslint-disable-next-line no-console
+    console.log(`[cscrm] baza tayyor: ${Date.now() - warmStart} ms`);
+  });
+
+  // Bepul tarifda uyg'oq tutish (batafsil: lib/keep-awake.ts). Faqat
+  // Render'da: o'z ochiq manzili bo'lmasa (mahalliy kompyuter) ishlamaydi.
+  const awakeWindow = parseAwakeWindow(env.KEEP_AWAKE);
+  if (env.RENDER_EXTERNAL_URL && awakeWindow && awakeWindow !== 'invalid') {
+    keepAwake = startKeepAwake({
+      url: `${env.RENDER_EXTERNAL_URL.replace(/\/+$/, '')}/api/v1/ping`,
+      window: awakeWindow,
+      onError: (message) => {
+        // eslint-disable-next-line no-console
+        console.warn(`[cscrm] uygʻoq tutish pingi oʻtmadi: ${message}`);
+      },
+    });
+    // eslint-disable-next-line no-console
+    console.log(
+      `[cscrm] uygʻoq tutish: ${describeWindow(awakeWindow)}, oyiga ~${hoursPerMonth(awakeWindow)} soat ` +
+        '(bepul tarif chegarasi — 750)',
+    );
+  }
+
   // Telegram bot: webhook, buyruqlar, tavsif. Mahalliy kompyuterda
   // CHAQIRILMAYDI — webhook jonli botning xabarlarini o'ziga tortardi.
   initTelegram()
@@ -183,7 +230,10 @@ if (env.isProd) {
 // keyin chiqamiz (aks holda foydalanuvchi uzilib qolgan javob oladi).
 for (const signal of ['SIGTERM', 'SIGINT'] as const) {
   process.on(signal, () => {
+    keepAwake?.stop();
     server.close(() => process.exit(0));
+    // Bo'sh turgan keep-alive ulanishlar 120 soniya kutdirmasin.
+    server.closeIdleConnections();
     setTimeout(() => process.exit(1), 10_000).unref();
   });
 }

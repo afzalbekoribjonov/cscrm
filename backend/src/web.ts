@@ -20,11 +20,14 @@ import express, { type Express, type NextFunction, type Request, type Response }
 const here = dirname(fileURLToPath(import.meta.url));
 
 export function resolveWebDir(configured?: string): string | null {
-  const candidate = configured
-    ? resolve(process.cwd(), configured)
-    : resolve(here, '../../admin/dist');
+  // `WEB_DIR` nisbiy bo'lsa — joriy papkaga, keyin `backend/` ga nisbatan:
+  // servis repo ildizidan (`node backend/dist/index.js`) ham, `backend/`
+  // ichidan (`npm start`) ham ishga tushirilishi mumkin.
+  const candidates = configured
+    ? [resolve(process.cwd(), configured), resolve(here, '..', configured)]
+    : [resolve(here, '../../admin/dist')];
 
-  return existsSync(join(candidate, 'index.html')) ? candidate : null;
+  return candidates.find((dir) => existsSync(join(dir, 'index.html'))) ?? null;
 }
 
 /**

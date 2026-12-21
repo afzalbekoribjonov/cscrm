@@ -1,4 +1,5 @@
 import { db } from '../lib/firebase.js';
+import { memoAsync } from '../lib/memo.js';
 import { ApiError } from '../middleware/error.js';
 
 /**
@@ -42,6 +43,16 @@ const EMPTY: SiteSettings = {
 };
 
 /**
+ * Bazadagi sozlamalar — 1 daqiqa xotirada: saytning «Yuklab olish»
+ * sahifasi har ochilganda so'raydi. Panel saqlaganda kesh darhol
+ * tozalanadi (`setSiteSettings`).
+ */
+const stored = memoAsync(60_000, async () => {
+  const snap = await db().ref(PATH).get();
+  return snap.exists() ? (snap.val() as Partial<SiteSettings>) : null;
+});
+
+/**
  * Joriy sozlamalar.
  *
  * Baza javob bermasa bo'sh qiymat qaytadi, xatolik EMAS: yuklab olish
@@ -50,9 +61,8 @@ const EMPTY: SiteSettings = {
  */
 export async function getSiteSettings(): Promise<SiteSettings> {
   try {
-    const snap = await db().ref(PATH).get();
-    if (!snap.exists()) return EMPTY;
-    return { ...EMPTY, ...(snap.val() as Partial<SiteSettings>) };
+    const value = await stored.get();
+    return value ? { ...EMPTY, ...value } : EMPTY;
   } catch {
     return EMPTY;
   }
@@ -105,5 +115,6 @@ export async function setSiteSettings(params: {
   };
 
   await db().ref(PATH).set(next);
+  stored.invalidate();
   return next;
 }

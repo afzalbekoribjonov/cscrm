@@ -83,6 +83,8 @@ export class TelegramError extends Error {
     readonly method: string,
     readonly code: number,
     description: string,
+    /** 429 (juda ko'p so'rov) bo'lsa — Telegram necha soniya kutishni so'radi. */
+    readonly retryAfter?: number,
   ) {
     super(`Telegram ${method}: ${description}`);
     this.name = 'TelegramError';
@@ -114,17 +116,25 @@ export function createTelegramApi(token: string, fetchImpl: FetchLike = fetch): 
         throw new TelegramError(method, 0, 'tarmoq xatosi');
       }
 
-      let body: { ok?: boolean; result?: unknown; description?: string; error_code?: number };
+      let body: {
+        ok?: boolean;
+        result?: unknown;
+        description?: string;
+        error_code?: number;
+        parameters?: { retry_after?: unknown };
+      };
       try {
         body = (await response.json()) as typeof body;
       } catch {
         throw new TelegramError(method, response.status, 'javob o\'qilmadi');
       }
       if (!body.ok) {
+        const retryAfter = body.parameters?.retry_after;
         throw new TelegramError(
           method,
           body.error_code ?? response.status,
           body.description ?? 'noma\'lum xato',
+          typeof retryAfter === 'number' && retryAfter > 0 ? retryAfter : undefined,
         );
       }
       return body.result as T;

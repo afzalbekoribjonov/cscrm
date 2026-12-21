@@ -12,7 +12,7 @@
     "predev": "npm run sync:shared",
     "dev": "tsx watch src/index.ts",
     "prebuild": "npm run sync:shared",
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.build.json",
     "start": "node dist/index.js",
     "typecheck": "npm run sync:shared && tsc --noEmit",
     "test": "npm run sync:shared && node scripts/run-tests.mjs",

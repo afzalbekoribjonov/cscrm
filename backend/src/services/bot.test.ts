@@ -2,10 +2,15 @@ import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
 
 import {
+  BULK_PAUSE_MS,
+  LINKS,
+  MAX_BULK_CHATS,
   TEXT,
   deepLink,
+  esc,
   handleUpdate,
   isApk,
+  parseCommand,
   parseRelease,
   parseStart,
   publishRelease,
@@ -13,8 +18,9 @@ import {
   videoOf,
   type BotContext,
 } from './bot.js';
+import { availableLessons, parseCatalog, uzText, type Lesson } from './bot-lessons.js';
 import type { BotAdmin, BotRelease, BotStore, BotVideo } from './bot-store.js';
-import type { TelegramApi, TgMessage, TgUpdate } from './telegram-api.js';
+import { TelegramError, type TelegramApi, type TgCallbackQuery, type TgMessage, type TgUpdate } from './telegram-api.js';
 
 // --- Soxta Telegram va xotiradagi ombor ---
 
@@ -141,6 +147,18 @@ let store: ReturnType<typeof memoryStore>;
 let announced: BotRelease[];
 let linked: number[];
 let ids: number;
+let jobs: Promise<void>[];
+let bulkChats: Set<number>;
+let pauses: number[];
+
+/** Sinov katalogi: saytdagi tuzilish (bo'limlar, tartib), lekin qisqa. */
+const CATALOG: Lesson[] = [
+  { id: 'umumiy', title: 'CSCRM bilan tanishuv', summary: "Ilova qanday ishlaydi.", group: 'umumiy', duration: 203 },
+  { id: 'b-01', title: "Ro'yxatdan o'tish", summary: "Biznesni ro'yxatdan o'tkazish.", group: 'boshqaruvchi', duration: 89 },
+  { id: 'b-02', title: 'Xizmatlar va narxlar', summary: '', group: 'boshqaruvchi', duration: 98 },
+  { id: 'b-03', title: 'Ishxonam qoidalari', summary: '', group: 'boshqaruvchi', duration: 121 },
+  { id: 'x-01', title: 'Ilovaga kirish', summary: '', group: 'xodim', duration: 110 },
+];
 
 function ctx(): BotContext {
   return {
@@ -156,8 +174,39 @@ function ctx(): BotContext {
     onAdminLinked: async (chatId) => {
       linked.push(chatId);
     },
+    background: (task) => {
+      jobs.push(task());
+    },
+    bulkChats,
+    sleep: async (ms) => {
+      pauses.push(ms);
+    },
+    catalog: CATALOG,
   };
 }
+
+/** Fondagi ishlar (barcha darslarni yuborish) tugashini kutadi. */
+const settle = async () => {
+  await Promise.all(jobs);
+};
+
+function callback(data: string, over: Partial<TgCallbackQuery> = {}): TgUpdate {
+  return {
+    update_id: 5,
+    callback_query: {
+      id: 'q',
+      from: USER,
+      data,
+      message: { message_id: 50, chat: { id: USER.id, type: 'private' }, text: 'menyu' },
+      ...over,
+    },
+  };
+}
+
+type Keyboard = { text: string; callback_data?: string; url?: string }[][];
+const keyboardOf = (call: Call | undefined): Keyboard =>
+  ((call?.params.reply_markup as { inline_keyboard?: Keyboard } | undefined)?.inline_keyboard ?? []);
+const buttons = (call: Call | undefined) => keyboardOf(call).flat();
 
 function message(from: { id: number; first_name: string }, over: Partial<TgMessage> = {}): TgUpdate {
   return {
@@ -175,6 +224,9 @@ beforeEach(() => {
   announced = [];
   linked = [];
   ids = 0;
+  jobs = [];
+  bulkChats = new Set();
+  pauses = [];
 });
 
 // --- Sof yordamchilar ---
@@ -241,11 +293,84 @@ describe('isApk / videoOf', () => {
   });
 });
 
+/** Telegram ko'rsatadigan matn: teglarsiz, belgilar ochilgan. */
+const visible = (html: string) =>
+  html.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+
 describe('releaseCaption', () => {
-  it('Telegram izoh chegarasi (1024) oshmaydi', () => {
+  it("Telegram izoh chegarasi (1024 ko'rinadigan belgi) oshmaydi", () => {
     const caption = releaseCaption(release({ notes: 'x'.repeat(5000) }));
-    assert.ok(caption.length <= 1024);
-    assert.ok(caption.startsWith('📲 CSCRM 1.1.0'));
+    assert.ok(visible(caption).length <= 1024);
+    assert.ok(visible(caption).startsWith('📲 CSCRM 1.1.0 — Android ilovasi'));
+  });
+
+  it('yangiliklar matni HTML sifatida emas, oddiy matn sifatida chiqadi', () => {
+    const caption = releaseCaption(release({ notes: 'Kassa <tezroq> & qulayroq' }));
+    assert.ok(caption.includes('Kassa &lt;tezroq&gt; &amp; qulayroq'));
+    assert.ok(visible(caption).length <= 1024);
+  });
+});
+
+describe('matn yordamchilari', () => {
+  it('esc — HTML belgilari', () => {
+    assert.equal(esc('a < b & c > d'), 'a &lt; b &amp; c &gt; d');
+  });
+
+  it('uzText — rasmiy imlo: oʻ, gʻ va tutuq belgisi', () => {
+    assert.equal(uzText("Ro'yxatdan o'tish"), 'Roʻyxatdan oʻtish');
+    assert.equal(uzText("Mijoz qo'ng'iroq qilsa"), 'Mijoz qoʻngʻiroq qilsa');
+    assert.equal(uzText("E'lon va ma'lumot"), 'Eʼlon va maʼlumot');
+    assert.equal(uzText('Oʻzgarmas'), 'Oʻzgarmas');
+  });
+
+  it('parseCommand — buyruq nomi, bot nomi va qo\'shimchasiz', () => {
+    assert.equal(parseCommand('/darslar'), 'darslar');
+    assert.equal(parseCommand('/Ilova@cscrmuz_bot'), 'ilova');
+    assert.equal(parseCommand('/aloqa iltimos'), 'aloqa');
+    assert.equal(parseCommand('salom /darslar'), null);
+    assert.equal(parseCommand(undefined), null);
+  });
+});
+
+describe('darslar katalogi', () => {
+  it("parseCatalog — noto'g'ri va takror yozuvlar tashlanadi", () => {
+    const parsed = parseCatalog([
+      { id: 'umumiy', title: 'Tanishuv', summary: 'x', group: 'umumiy', duration: 10.4 },
+      { id: 'umumiy', title: 'Takror', group: 'umumiy', duration: 5 },
+      { id: 'Yomon ID', title: 'X', group: 'umumiy' },
+      { id: 'b-01', title: '', group: 'boshqaruvchi' },
+      { id: 'b-02', title: 'Begona bo\'lim', group: 'mehmon' },
+      { id: 'x-01', title: 'Kirish', group: 'xodim' },
+      null,
+    ]);
+    assert.deepEqual(
+      parsed.map((l) => [l.id, l.duration]),
+      [
+        ['umumiy', 10],
+        ['x-01', 0],
+      ],
+    );
+    assert.deepEqual(parseCatalog({ not: 'array' }), []);
+  });
+
+  it("availableLessons — katalog tartibida, raqam saytdagidek, kalit bo'yicha eng yangi video", () => {
+    const items = availableLessons(
+      [
+        video({ id: 'a', key: 'b-03', createdAt: 5 }),
+        video({ id: 'b', key: 'b-01', createdAt: 1 }),
+        video({ id: 'c', key: 'b-01', createdAt: 9 }),
+        video({ id: 'd', key: 'begona', createdAt: 9 }),
+        video({ id: 'e', key: null, createdAt: 9 }),
+      ],
+      CATALOG,
+    );
+    assert.deepEqual(
+      items.map((i) => [i.lesson.id, i.video.id, i.number]),
+      [
+        ['b-01', 'c', 1],
+        ['b-03', 'a', 3],
+      ],
+    );
   });
 });
 
@@ -323,13 +448,14 @@ describe('/start — ilovadagi tugmalar', () => {
     assert.equal(keyboard[0]?.[0]?.callback_data, 'apk');
   });
 
-  it("begona odam yuborgan video SAQLANMAYDI", async () => {
+  it("begona odam yuborgan video SAQLANMAYDI — bosh menyu ko'rsatiladi", async () => {
     await handleUpdate(
       message(USER, { video: { file_id: 'X', file_unique_id: 'UX' }, caption: 'Mening videoim' }),
       ctx(),
     );
     assert.equal(store.videos.size, 0);
-    assert.equal(lastText(), TEXT.welcome);
+    assert.equal(lastText(), TEXT.menu);
+    assert.ok(buttons(sent('sendMessage').at(-1)).some((b) => b.callback_data === 'vl'));
   });
 
   it('guruhdagi xabarlar e\'tiborga olinmaydi', async () => {
@@ -542,5 +668,353 @@ describe("versiyani e'lon qilish", () => {
     assert.equal(older.ok ? 'ok' : older.reason, 'not_newer');
     const missing = await publishRelease(store, 'yoq', NOW);
     assert.equal(missing.ok ? 'ok' : missing.reason, 'not_found');
+  });
+});
+
+// --- Bosh menyu, darslar va aloqa ---
+
+/** Katalogdagi darslar botga yuklangan holat: umumiy, b-01, b-02, b-03, x-01. */
+async function uploadCatalog(except: string[] = []) {
+  let n = 0;
+  for (const l of CATALOG) {
+    if (except.includes(l.id)) continue;
+    n += 1;
+    await store.saveVideo(video({ id: `lv${n}`, key: l.id, fileId: `F_${l.id}`, fileUniqueId: `U_${l.id}`, createdAt: NOW - 1000 + n }));
+  }
+}
+
+describe('bosh menyu', () => {
+  it('/start — salomlashuv: ilova, darslar, veb-versiya, sayt va aloqa', async () => {
+    await store.saveRelease(release());
+    await handleUpdate(message(USER, { text: '/start' }), ctx());
+    const call = sent('sendMessage')[0];
+    assert.equal(call?.params.parse_mode, 'HTML');
+    const all = buttons(call);
+    assert.deepEqual(
+      all.map((b) => b.callback_data ?? b.url),
+      ['apk', 'vl', LINKS.webApp, LINKS.site, 'help'],
+    );
+  });
+
+  it("versiya e'lon qilinmagan bo'lsa — yuklab olish tugmasi chiqmaydi", async () => {
+    await handleUpdate(message(USER, { text: '/start' }), ctx());
+    assert.ok(!buttons(sent('sendMessage')[0]).some((b) => b.callback_data === 'apk'));
+  });
+
+  it("menyu tugmalari xabarning o'zini yangilaydi (chat to'lmaydi)", async () => {
+    await handleUpdate(callback('help'), ctx());
+    const edit = sent('editMessageText')[0];
+    assert.equal(edit?.params.text, TEXT.contact);
+    assert.equal(edit?.params.message_id, 50);
+    assert.equal(sent('sendMessage').length, 0);
+    assert.equal(sent('answerCallbackQuery').length, 1);
+
+    await handleUpdate(callback('m'), ctx());
+    assert.equal(sent('editMessageText')[1]?.params.text, TEXT.menu);
+  });
+
+  it("video ostidagi tugma — yangi xabar (videoni matnga aylantirib bo'lmaydi)", async () => {
+    await uploadCatalog();
+    await handleUpdate(
+      callback('vl', { message: { message_id: 51, chat: { id: USER.id, type: 'private' }, video: { file_id: 'F', file_unique_id: 'U' } } }),
+      ctx(),
+    );
+    assert.equal(sent('editMessageText').length, 0);
+    assert.ok(lastText().includes('Video darslar'));
+  });
+
+  it("menyu o'zgarmagan bo'lsa — xato yutiladi, yangi xabar yuborilmaydi", async () => {
+    const base = fakeApi();
+    api = {
+      calls: base.calls,
+      async call<T>(method: string, params: Record<string, unknown> = {}) {
+        base.calls.push({ method, params });
+        if (method === 'editMessageText') {
+          throw new TelegramError(method, 400, 'Bad Request: message is not modified');
+        }
+        return true as T;
+      },
+    };
+    await handleUpdate(callback('m'), ctx());
+    assert.equal(sent('sendMessage').length, 0);
+  });
+
+  it('/aloqa, /ilova va /darslar — hamma uchun', async () => {
+    await store.saveRelease(release());
+    await uploadCatalog();
+    await handleUpdate(message(USER, { text: '/aloqa' }), ctx());
+    assert.equal(lastText(), TEXT.contact);
+    assert.ok(buttons(sent('sendMessage').at(-1)).some((b) => b.url === LINKS.support));
+    await handleUpdate(message(USER, { text: '/ilova' }), ctx());
+    assert.equal(sent('sendDocument')[0]?.params.document, 'FILE_APK');
+    await handleUpdate(message(USER, { text: '/darslar@cscrm_bot' }), ctx());
+    assert.ok(lastText().includes('Video darslar'));
+  });
+
+  it("versiya yo'q — veb-versiya taklif qilinadi", async () => {
+    await handleUpdate(message(USER, { text: '/ilova' }), ctx());
+    assert.equal(lastText(), TEXT.noRelease);
+    assert.equal(buttons(sent('sendMessage').at(-1))[0]?.url, LINKS.webApp);
+  });
+});
+
+describe('video darslar', () => {
+  it("darslar menyusi: bo'limlar (sayt tartibida), barchasini yuborish, orqaga", async () => {
+    await uploadCatalog();
+    await handleUpdate(callback('vl'), ctx());
+    const edit = sent('editMessageText')[0];
+    assert.ok(String(edit?.params.text).includes('5 ta qisqa dars'));
+    assert.deepEqual(
+      buttons(edit).map((b) => [b.text, b.callback_data]),
+      [
+        // Bitta darsli bo'lim — ro'yxatsiz, to'g'ridan-to'g'ri dars.
+        ['Umumiy tanishuv — 1 ta dars', 'v:umumiy'],
+        ['Biznes egasi uchun — 3 ta dars', 'vg:boshqaruvchi'],
+        ['Xodimlar uchun — 1 ta dars', 'v:x-01'],
+        ['📥 Barchasini yuborish (5 ta)', 'va'],
+        ['⬅️ Orqaga', 'm'],
+      ],
+    );
+  });
+
+  it("botga hali yuklanmagan darslar ko'rinmaydi, o'rniga saytga havola", async () => {
+    await uploadCatalog(['b-02', 'x-01']);
+    await handleUpdate(callback('vl'), ctx());
+    const all = buttons(sent('editMessageText')[0]);
+    assert.ok(!all.some((b) => b.callback_data === 'v:x-01'));
+    assert.ok(all.some((b) => b.url === LINKS.lessons));
+  });
+
+  it("botda dars umuman yo'q — saytga yo'naltiriladi", async () => {
+    await handleUpdate(message(USER, { text: '/darslar' }), ctx());
+    assert.equal(lastText(), TEXT.lessonsEmpty);
+    assert.equal(buttons(sent('sendMessage').at(-1))[0]?.url, LINKS.lessons);
+  });
+
+  it("bo'lim: raqamli ro'yxat, davomiylik, har bir dars — tugma", async () => {
+    await uploadCatalog(['b-02']);
+    await handleUpdate(callback('vg:boshqaruvchi'), ctx());
+    const edit = sent('editMessageText')[0];
+    const text = String(edit?.params.text);
+    assert.ok(text.includes('<b>Biznes egasi uchun</b>'));
+    // Raqam saytdagidek: 2-dars yuklanmagan bo'lsa ham, 3-dars — "3.".
+    assert.ok(text.includes('1. Roʻyxatdan oʻtish — 1:29'));
+    assert.ok(text.includes('3. Ishxonam qoidalari — 2:01'));
+    assert.deepEqual(
+      buttons(edit).map((b) => b.callback_data),
+      ['v:b-01', 'v:b-03', 'va:boshqaruvchi', 'vl'],
+    );
+  });
+
+  it("dars: HIMOYALANGAN video, sarlavha, bo'lim, keyingi dars tugmasi", async () => {
+    await uploadCatalog();
+    await handleUpdate(callback('v:b-01'), ctx());
+    const call = sent('sendVideo')[0];
+    assert.equal(call?.params.video, 'F_b-01');
+    assert.equal(call?.params.protect_content, true);
+    assert.equal(call?.params.parse_mode, 'HTML');
+    const caption = String(call?.params.caption);
+    assert.ok(caption.startsWith('<b>Roʻyxatdan oʻtish</b>\nBiznes egasi uchun · 1-dars · 1:29'));
+    assert.ok(caption.includes('Biznesni roʻyxatdan oʻtkazish.'));
+    assert.deepEqual(
+      buttons(call).map((b) => b.callback_data),
+      ['v:b-02', 'vg:boshqaruvchi'],
+    );
+    assert.equal(buttons(call)[0]?.text, '▶️ Keyingi: Xizmatlar va narxlar');
+  });
+
+  it("bo'limning oxirgi darsida «Keyingi» tugmasi yo'q", async () => {
+    await uploadCatalog();
+    await handleUpdate(callback('v:b-03'), ctx());
+    assert.deepEqual(buttons(sent('sendVideo')[0]).map((b) => b.callback_data), ['vg:boshqaruvchi']);
+  });
+
+  it('saytdagi tugma (/start v_<dars>) — dars ko\'rinishida keladi', async () => {
+    await uploadCatalog();
+    await handleUpdate(message(USER, { text: '/start v_x-01' }), ctx());
+    const call = sent('sendVideo')[0];
+    assert.equal(call?.params.video, 'F_x-01');
+    assert.ok(String(call?.params.caption).includes('Xodimlar uchun · 1-dars'));
+  });
+
+  it("saytdagi dars botga hali yuklanmagan — saytdagi sahifasiga havola", async () => {
+    await handleUpdate(message(USER, { text: '/start v_b-02' }), ctx());
+    assert.equal(lastText(), TEXT.lessonOnSite);
+    assert.equal(buttons(sent('sendMessage').at(-1))[0]?.url, 'https://cscrm.uz/video-darslar/b-02');
+  });
+
+  it('/start darslar — darslar menyusi', async () => {
+    await uploadCatalog();
+    await handleUpdate(message(USER, { text: '/start darslar' }), ctx());
+    assert.ok(lastText().includes('Video darslar'));
+  });
+
+  it("video yuborilmasa — tushuntirish", async () => {
+    await uploadCatalog();
+    const base = fakeApi();
+    api = {
+      calls: base.calls,
+      async call<T>(method: string, params: Record<string, unknown> = {}) {
+        base.calls.push({ method, params });
+        if (method === 'sendVideo') throw new TelegramError(method, 400, 'Bad Request: wrong file');
+        return true as T;
+      },
+    };
+    await handleUpdate(callback('v:umumiy'), ctx());
+    assert.equal(lastText(), TEXT.sendFailed);
+  });
+});
+
+describe('barchasini yuborish', () => {
+  it('hammasi — katalog tartibida, bittadan, himoyalangan; boshida va oxirida xabar', async () => {
+    await uploadCatalog();
+    await handleUpdate(callback('va'), ctx());
+    // Javob darhol: tugmadagi soat to'xtaydi, yuborish fonda davom etadi.
+    assert.equal(sent('answerCallbackQuery')[0]?.params.text, 'Darslar yuborilmoqda');
+    await settle();
+
+    const videos = sent('sendVideo');
+    assert.deepEqual(
+      videos.map((c) => c.params.video),
+      ['F_umumiy', 'F_b-01', 'F_b-02', 'F_b-03', 'F_x-01'],
+    );
+    assert.ok(videos.every((c) => c.params.protect_content === true));
+    // Ommaviy yuborishda dars ostida tugma yo'q — chat toza qoladi.
+    assert.ok(videos.every((c) => c.params.reply_markup === undefined));
+    assert.deepEqual(pauses, Array(4).fill(BULK_PAUSE_MS));
+
+    const texts = sent('sendMessage').map((c) => String(c.params.text));
+    assert.ok(texts[0]!.includes('5 ta dars ketma-ket keladi'));
+    assert.equal(texts.at(-1), '✅ 5 ta dars yuborildi.');
+    assert.equal(bulkChats.size, 0);
+  });
+
+  it("bo'lim bo'yicha — faqat shu bo'lim darslari", async () => {
+    await uploadCatalog();
+    await handleUpdate(callback('va:boshqaruvchi'), ctx());
+    await settle();
+    assert.deepEqual(sent('sendVideo').map((c) => c.params.video), ['F_b-01', 'F_b-02', 'F_b-03']);
+  });
+
+  it('yuborish davomida qayta bosilsa — ikkinchi marta boshlanmaydi', async () => {
+    await uploadCatalog();
+    await handleUpdate(callback('va'), ctx());
+    await handleUpdate(callback('va'), ctx());
+    await settle();
+    assert.equal(sent('sendVideo').length, 5);
+    assert.equal(sent('answerCallbackQuery')[1]?.params.text, TEXT.bulkBusy);
+  });
+
+  it("bir vaqtda ko'p chat bo'lsa — navbat band", async () => {
+    await uploadCatalog();
+    for (let i = 0; i < MAX_BULK_CHATS; i += 1) bulkChats.add(1000 + i);
+    await handleUpdate(callback('va'), ctx());
+    assert.equal(sent('answerCallbackQuery')[0]?.params.text, TEXT.bulkFull);
+    assert.equal(sent('answerCallbackQuery')[0]?.params.show_alert, true);
+    assert.equal(jobs.length, 0);
+  });
+
+  it("Telegram 'sekinroq' desa (429) — kutib, qayta yuboradi", async () => {
+    await uploadCatalog(['b-01', 'b-02', 'b-03', 'x-01']);
+    await store.saveVideo(video({ id: 'x', key: 'x-01', fileId: 'F_x-01', fileUniqueId: 'U_x', createdAt: NOW }));
+    const base = fakeApi();
+    let limited = false;
+    api = {
+      calls: base.calls,
+      async call<T>(method: string, params: Record<string, unknown> = {}) {
+        base.calls.push({ method, params });
+        if (method === 'sendVideo' && params.video === 'F_x-01' && !limited) {
+          limited = true;
+          throw new TelegramError(method, 429, 'Too Many Requests: retry after 4', 4);
+        }
+        return true as T;
+      },
+    };
+    await handleUpdate(callback('va'), ctx());
+    await settle();
+    assert.deepEqual(
+      sent('sendVideo').map((c) => c.params.video),
+      ['F_umumiy', 'F_x-01', 'F_x-01'],
+    );
+    assert.ok(pauses.includes(4000));
+    assert.equal(lastText(), '✅ 2 ta dars yuborildi.');
+  });
+
+  it("biror dars yuborilmasa — qolganlari davom etadi, oxirida aytiladi", async () => {
+    await uploadCatalog();
+    const base = fakeApi();
+    api = {
+      calls: base.calls,
+      async call<T>(method: string, params: Record<string, unknown> = {}) {
+        base.calls.push({ method, params });
+        if (method === 'sendVideo' && params.video === 'F_b-02') {
+          throw new TelegramError(method, 400, 'Bad Request: wrong file');
+        }
+        return true as T;
+      },
+    };
+    await handleUpdate(callback('va'), ctx());
+    await settle();
+    assert.equal(sent('sendVideo').length, 5);
+    assert.ok(lastText().startsWith('✅ 4 ta dars yuborildi. 1 ta darsni yuborib boʻlmadi'));
+    assert.equal(bulkChats.size, 0);
+  });
+});
+
+describe('boshqaruvchi — darslar holati', () => {
+  beforeEach(async () => {
+    await store.addAdmin({ id: ADMIN.id, name: 'Afzal', username: 'afzal', linkedAt: 1, linkedBy: 'u' });
+  });
+
+  it("/videolar — qaysi darslar yuklanmagani (kaliti bilan) va boshqa videolar", async () => {
+    await uploadCatalog(['b-02', 'x-01']);
+    await store.saveVideo(video({ id: 'q1', title: 'Kassa <yangi>', key: null }));
+    await handleUpdate(message(ADMIN, { text: '/videolar' }), ctx());
+    const text = lastText();
+    assert.ok(text.includes('3/5 tasi botga yuklangan'));
+    assert.ok(text.includes('• #b-02 — Xizmatlar va narxlar'));
+    assert.ok(text.includes('• #x-01 — Ilovaga kirish'));
+    assert.ok(text.includes('Kassa &lt;yangi&gt;'));
+    assert.ok(text.includes(deepLink('cscrm_bot', 'v_q1')));
+  });
+
+  it("kalitli video saqlanganda — qaysi darsga tegishliligi aytiladi", async () => {
+    await handleUpdate(
+      message(ADMIN, { video: { file_id: 'F9', file_unique_id: 'U9' }, caption: "Ro'yxatdan o'tish #b-01" }),
+      ctx(),
+    );
+    assert.ok(lastText().includes('Dars: «Roʻyxatdan oʻtish»'));
+    await handleUpdate(
+      message(ADMIN, { video: { file_id: 'F8', file_unique_id: 'U8' }, caption: 'Eski dars #b-99' }),
+      ctx(),
+    );
+    assert.ok(lastText().includes('#b-99 kaliti saytdagi darslar roʻyxatida yoʻq'));
+  });
+
+  it('boshqaruvchi ham bosh menyudan foydalanadi', async () => {
+    await handleUpdate(message(ADMIN, { text: '/start' }), ctx());
+    assert.equal(lastText(), TEXT.welcome);
+  });
+});
+
+describe("barchasini yuborish — foydalanuvchi botni to'xtatgan", () => {
+  it('403 kelsa — qolgan videolar yuborilmaydi, navbat bo\'shaydi', async () => {
+    await uploadCatalog();
+    const base = fakeApi();
+    api = {
+      calls: base.calls,
+      async call<T>(method: string, params: Record<string, unknown> = {}) {
+        base.calls.push({ method, params });
+        if (method === 'sendVideo' && params.video === 'F_b-01') {
+          throw new TelegramError(method, 403, 'Forbidden: bot was blocked by the user');
+        }
+        return true as T;
+      },
+    };
+    await handleUpdate(callback('va'), ctx());
+    await settle();
+    assert.deepEqual(sent('sendVideo').map((c) => c.params.video), ['F_umumiy', 'F_b-01']);
+    assert.ok(!lastText().includes('yuborildi'));
+    assert.equal(bulkChats.size, 0);
   });
 });

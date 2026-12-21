@@ -1,4 +1,5 @@
 src/data/plans.json
+src/data/lessons.json
 dist/
 node_modules/
 .env

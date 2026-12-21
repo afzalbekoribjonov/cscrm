@@ -1,4 +1,5 @@
 import { db } from '../lib/firebase.js';
+import { memoAsync } from '../lib/memo.js';
 import { ApiError } from '../middleware/error.js';
 import type { Plan } from '../types/license.js';
 import { PLANS } from './license.js';
@@ -83,6 +84,19 @@ export function mergePrices(
 }
 
 /**
+ * Bazadagi narx o'zgartirishlari — 1 daqiqa xotirada.
+ *
+ * Narxlar saytning har bir sahifasida va ilovaning to'lov ekranida
+ * so'raladi, o'zgarishi esa kamdan-kam. Panel narxni yozganda kesh
+ * DARHOL tozalanadi (`invalidate`) — yangi narx keyingi so'rovdayoq
+ * ko'rinadi.
+ */
+const overrides = memoAsync(60_000, async () => {
+  const snap = await db().ref(OVERRIDES_PATH).get();
+  return snap.exists() ? (snap.val() as Record<string, PlanOverride | undefined>) : null;
+});
+
+/**
  * Joriy narxlar bilan rejalar ro'yxati.
  *
  * Baza o'qilmasa fayl qiymatlari bilan davom etadi — narx ro'yxati
@@ -90,12 +104,8 @@ export function mergePrices(
  */
 export async function plansWithPrices(): Promise<Plan[]> {
   try {
-    const snap = await db().ref(OVERRIDES_PATH).get();
-    if (!snap.exists()) return PLANS;
-    return mergePrices(
-      PLANS,
-      snap.val() as Record<string, PlanOverride | undefined>,
-    );
+    const raw = await overrides.get();
+    return raw ? mergePrices(PLANS, raw) : PLANS;
   } catch {
     return PLANS;
   }
@@ -141,6 +151,7 @@ export async function setPlanPrice(params: {
   };
 
   await db().ref(`${OVERRIDES_PATH}/${params.planId}`).set(override);
+  overrides.invalidate();
 
   return mergePrices([plan], { [plan.id]: override })[0]!;
 }
@@ -169,6 +180,7 @@ export async function setTrialDays(params: {
     updatedBy: params.byUid,
   };
   await db().ref(`${OVERRIDES_PATH}/${plan.id}`).set(override);
+  overrides.invalidate();
 
   return mergePrices([plan], { [plan.id]: override })[0]!;
 }
@@ -176,4 +188,5 @@ export async function setTrialDays(params: {
 /** Narxni (sinov rejasida — muddatni) fayl qiymatiga qaytaradi. */
 export async function resetPlanPrice(planId: string): Promise<void> {
   await db().ref(`${OVERRIDES_PATH}/${planId}`).remove();
+  overrides.invalidate();
 }

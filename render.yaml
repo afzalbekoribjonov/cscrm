@@ -21,9 +21,19 @@ services:
     # Baza `asia-southeast1` (Singapur) da. API har bir so'rovda bazaga
     # bir necha marta boradi, shuning uchun u BAZA BILAN BIR JOYDA
     # turishi kerak.
+    #
+    # DIQQAT (2026-12-21): jonli `cscrm` servisi Oregon'da (AQSh) yaratilgan —
+    # Blueprint ishlatilmagan, mintaqani keyin o'zgartirib bo'lmaydi. Ko'chirish
+    # = Singapurda yangi servis. Uning oldidan ilova (`app/env/prod.json`) va
+    # veb-versiya (`API_BASE_URL`) `cscrm.onrender.com` o'rniga `cscrm.uz` ga
+    # o'tishi shart: o'rnatilgan APK'lar aynan shu manzilga murojaat qiladi.
     region: singapore
 
     # Ildizdagi `package.json` ikkalasini ham yig'adi va ishga tushiradi.
+    # `npm run start` = `node backend/dist/index.js` (ichma-ich npm yo'q —
+    # bepul tarifdagi 0,1 CPU da uyg'onish bir necha soniya tezroq).
+    # Yig'ish oxirida `tools/slim-deploy.mjs` ishlashda kerak bo'lmagan
+    # paketlarni o'chiradi (joylash hajmi ~2 baravar kichik).
     buildCommand: npm run build
     startCommand: npm run start
 
@@ -33,6 +43,15 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
+
+      # Bepul tarifda servis uxlamasligi uchun ZAXIRA ping (Toshkent vaqti).
+      # Asosiysi — UptimeRobot (har 10 daqiqada `/api/v1/ping`, kecha-kunduz).
+      # Server ish vaqtida o'zi ham har 5 daqiqada ping yuboradi: UptimeRobot
+      # bitta tekshiruvni o'tkazib yuborsa ham uxlab qolmaydi. Qiymatlar:
+      # `6-24`, `always`, `off` (pullik tarifda kerak emas).
+      # Batafsil: backend/src/lib/keep-awake.ts.
+      - key: KEEP_AWAKE
+        value: 6-24
 
       # Sayt va API bir xil origin'da. Servis o'z origin'iga va mobil
       # ilovaga (Origin sarlavhasi yo'q) baribir ruxsat beradi. Tashqi

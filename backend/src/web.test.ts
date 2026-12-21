@@ -9,7 +9,7 @@ import { after, before, describe, it } from 'node:test';
 
 import express from 'express';
 
-import { isSpaRoute, loadPrerendered, mountWeb, resolvePage } from './web.js';
+import { isSpaRoute, loadPrerendered, mountWeb, resolvePage, resolveWebDir } from './web.js';
 
 describe('isSpaRoute — qaysi yo\'lga index.html beriladi', () => {
   it('sahifa yo\'llari SPA\'ga ketadi', () => {
@@ -142,5 +142,19 @@ describe('mountWeb — haqiqiy so\'rovlar bilan', () => {
     assert.equal(res.status, 200);
     assert.match(res.headers.get('cache-control') ?? '', /immutable/);
     await res.text();
+  });
+});
+
+describe('resolveWebDir — sayt papkasi', () => {
+  it("WEB_DIR: to'liq yo'l — o'sha papka; index.html yo'q papka — null", () => {
+    const dir = mkdtempSync(join(tmpdir(), 'cscrm-webdir-'));
+    try {
+      assert.equal(resolveWebDir(dir), null);
+      writeFileSync(join(dir, 'index.html'), '<!doctype html>');
+      assert.equal(resolveWebDir(dir), dir);
+      assert.equal(resolveWebDir(join(dir, 'yoq')), null);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

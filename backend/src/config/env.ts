@@ -2,6 +2,8 @@ import 'dotenv/config';
 import { createPrivateKey } from 'node:crypto';
 import { z } from 'zod';
 
+import { DEFAULT_KEEP_AWAKE, parseAwakeWindow } from '../lib/keep-awake.js';
+
 /**
  * Server sozlamalari. Ishga tushishda BIR MARTA tekshiriladi - noto'g'ri
  * sozlama bilan server umuman ko'tarilmaydi (kech qolib, ish vaqtida
@@ -71,6 +73,19 @@ const schema = z.object({
    */
   TELEGRAM_WEBHOOK_BASE: z.string().url().optional(),
   RENDER_EXTERNAL_URL: z.string().url().optional(),
+
+  /**
+   * Bepul tarifda servisni uyg'oq tutish soatlari (Toshkent vaqti):
+   * `6-24` (sukut), `always` yoki `off`. Batafsil: `lib/keep-awake.ts`.
+   * Faqat Render'da ishlaydi (`RENDER_EXTERNAL_URL` bo'lsa).
+   */
+  KEEP_AWAKE: z
+    .string()
+    .default(DEFAULT_KEEP_AWAKE)
+    .transform((v) => v.trim() || DEFAULT_KEEP_AWAKE)
+    .refine((v) => parseAwakeWindow(v) !== 'invalid', {
+      message: "noto'g'ri qiymat: masalan 6-24, always yoki off",
+    }),
 
   /** To'lov qanday tasdiqlanishi haqida qisqa izoh. */
   PAYMENT_NOTE: z

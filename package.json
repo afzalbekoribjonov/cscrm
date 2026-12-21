@@ -7,7 +7,7 @@
     "node": ">=20.0.0"
   },
   "scripts": {
-    "build": "npm --prefix admin ci --include=dev && npm --prefix admin run build && node tools/fetch-videos.mjs && npm --prefix backend ci --include=dev && npm --prefix backend run build",
-    "start": "npm --prefix backend run start"
+    "build": "npm --prefix admin ci --include=dev && npm --prefix admin run build && node tools/fetch-videos.mjs && npm --prefix backend ci --include=dev && npm --prefix backend run build && node tools/slim-deploy.mjs",
+    "start": "node backend/dist/index.js"
   }
 }
