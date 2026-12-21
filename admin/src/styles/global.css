@@ -656,7 +656,11 @@ ul { margin: 0; padding: 0; list-style: none; }
   padding: clamp(32px, 5vw, 56px);
   text-align: center;
   color: #fff;
-  background: linear-gradient(135deg, var(--brand-dark), var(--brand) 55%, var(--brand-light));
+  /* Och-moviy (`--brand-light`) faqat burchakdagi nur: 55% da u telefonda
+     ikkinchi tugma matnining ostiga tushib, oq matn kontrasti 3,5:1 ga
+     tushardi (WCAG AA — 4,5:1). 85% da 320 px ekranda ham matn to'q
+     fonda qoladi. */
+  background: linear-gradient(135deg, var(--brand-dark), var(--brand) 85%, var(--brand-light));
   box-shadow: var(--shadow-lg);
 }
 .cta h2 { color: #fff; }

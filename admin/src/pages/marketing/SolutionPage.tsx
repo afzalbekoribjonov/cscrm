@@ -2,7 +2,8 @@ import { Link } from 'react-router-dom';
 
 import { Icon, type IconName } from '@/components/Icon';
 import { OrderFlow } from '@/components/OrderFlow';
-import { Reveal } from '@/components/Reveal';
+import { PhoneFrame } from '@/components/product/frames';
+import { OrderScreen, type OrderVariant } from '@/components/product/screens';
 import { branding } from '@/lib/branding';
 import { useTrialDays } from '@/lib/use-plans';
 import { useSeo } from '@/lib/seo';
@@ -14,10 +15,12 @@ import { useSeo } from '@/lib/seo';
  * deb qidiradi, kir yuvuvchi esa "kg bo'yicha". Bitta umumiy sahifa
  * ikkovining ham tilida gapira olmaydi — u "xizmat biznesi" degan
  * mavhum iborada qolib ketadi. Har biriga o'z sahifasi berilganda esa
- * odam o'zining kundalik muammosini o'qiydi.
+ * odam o'zining kundalik muammosini o'qiydi — va telefondagi ekranda
+ * o'z xizmatlarini (m², dona yoki kg) ko'radi.
  *
  * Mazmun O'YLAB TOPILGAN imkoniyat emas: har bir gap ilovada
- * haqiqatan bor narsaga tayanadi.
+ * haqiqatan bor narsaga tayanadi (yordam markazidagi maqolalar bilan
+ * solishtirilgan).
  */
 
 export interface SolutionContent {
@@ -26,6 +29,10 @@ export interface SolutionContent {
   seoTitle: string;
   seoDescription: string;
   lead: string;
+  /** Telefondagi buyurtma ekrani qaysi soha xizmatlari bilan chiziladi. */
+  variant: OrderVariant;
+  /** Ekran o'quvchi dasturlar uchun telefondagi ekran tavsifi. */
+  screenLabel: string;
   /** Shu sohaning kundalik og'riqlari va tizim ularni qanday yopishi. */
   pains: { icon: IconName; problem: string; answer: string }[];
   /** Aynan shu soha uchun muhim bo'lgan imkoniyatlar. */
@@ -38,40 +45,43 @@ export const SOLUTIONS: SolutionContent[] = [
     title: 'Gilam yuvish bizneslari uchun',
     seoTitle: 'Gilam yuvish uchun CRM',
     seoDescription:
-      'Gilam yuvish sexi uchun boshqaruv tizimi: m² bo\'yicha o\'lchash, olib kelish-eltib berish, qarzdorlar va kunlik hisobot.',
+      'Gilam yuvish sexi uchun boshqaruv tizimi: m² bo\'yicha o\'lchash, olib kelish va yetkazish, qarzdorlar va kunlik hisobot.',
     lead: 'O\'lchash, yuvish, qadoqlash va yetgazish — har bir gilam qayerdaligi doim ko\'rinib turadi.',
+    variant: 'gilam',
+    screenLabel:
+      "Ilova ekrani: buyurtmadagi gilamlar — biri 12 m² o'lchanib yuvilmoqda, ikkinchisi o'lchash navbatida",
     pains: [
       {
         icon: 'orders',
         problem: 'Gilam kimniki ekani chalkashadi',
         answer:
-          'Har bir gilam buyurtma raqamiga bog\'lanadi. Sexdagi xodim telefonida kimning gilami, necha m² va qaysi bosqichda ekanini ko\'radi.',
+          'Har bir gilam buyurtma raqamiga bog\'lanadi: №62/1, №62/2. Sexdagi xodim telefonida kimning gilami, necha m² va qaysi bosqichda ekanini ko\'radi.',
       },
       {
-        icon: 'money',
+        icon: 'ruler',
         problem: 'O\'lcham qo\'lda hisoblanadi va xato ketadi',
         answer:
-          'Uzunlik va enini kiritasiz — m² va summa o\'zi hisoblanadi. Kim o\'lchaganini tizim eslab qoladi.',
+          'Eni va bo\'yini kiritasiz — m² va summa o\'zi hisoblanadi. Kim o\'lchagani buyurtma tarixida qoladi.',
       },
       {
         icon: 'truck',
         problem: 'Olib kelish va eltib berish yozilmay qoladi',
         answer:
-          'Dastavchik o\'z ro\'yxatini ko\'radi: manzil, telefon, olinadigan summa. Topshirgach belgilaydi — siz darhol bilasiz.',
+          'Dastavchik o\'z ro\'yxatini ko\'radi: manzil va olinadigan summa. Topshirgach belgilaydi — siz darhol bilasiz.',
       },
       {
         icon: 'clock',
         problem: 'Qarz unutiladi',
         answer:
-          'Qisman to\'langan buyurtma avtomatik qarzdorlar ro\'yxatiga tushadi va yopilmaguncha u yerdan chiqmaydi.',
+          'To\'lanmagan qism «Qarzga» yozilsa, buyurtma qarzdorlar ro\'yxatiga tushadi va qarz yopilmaguncha o\'sha yerda turadi.',
       },
     ],
     highlights: [
       'm² bo\'yicha o\'lchash va narxlash',
       'Yuvish → qadoqlash → tayyor bosqichlari',
       'Qayta yuvishga qaytarish',
-      'Kunlik yuvilgan hajm (m²) hisoboti',
-      'Olib kelish va eltib berish marshruti',
+      'Yuvilgan hajm (m²) hisoboti — kun, oy yoki oraliq bo\'yicha',
+      'Olib kelish va yetkazish ro\'yxati dastavchikda',
     ],
   },
   {
@@ -81,6 +91,9 @@ export const SOLUTIONS: SolutionContent[] = [
     seoDescription:
       'Kimyoviy tozalash uchun boshqaruv tizimi: buyurtmalar, shoshilinch ishlar, xodim vakolatlari va moliya hisoboti.',
     lead: 'Har bir buyum alohida hisobda: qabuldan topshirishgacha yo\'qolmaydi va chalkashmaydi.',
+    variant: 'kimyoviy',
+    screenLabel:
+      "Ilova ekrani: buyurtmadagi buyumlar dona bo'yicha — kostyum tozalanmoqda, palto navbatda",
     pains: [
       {
         icon: 'orders',
@@ -92,7 +105,7 @@ export const SOLUTIONS: SolutionContent[] = [
         icon: 'clock',
         problem: 'Shoshilinch buyurtma unutiladi',
         answer:
-          'Buyurtma qachon qabul qilingani va qaysi bosqichda ekani doim ko\'rinib turadi — eng eskisi ro\'yxatning tepasida.',
+          'Sexdagi ro\'yxat topshirish kuni bo\'yicha saralanadi: muddati yaqinlari tepada, qayta yuvishga qaytganlari esa doim birinchi.',
       },
       {
         icon: 'people',
@@ -104,7 +117,7 @@ export const SOLUTIONS: SolutionContent[] = [
         icon: 'money',
         problem: 'Kun oxirida kassa to\'g\'ri kelmaydi',
         answer:
-          'Naqd va karta alohida hisoblanadi. Chiqim ham yoziladi — kunlik natija o\'zi chiqadi.',
+          'Naqd va karta alohida hisoblanadi. Xodim olgan pul kassaga qabul qilinmaguncha uning qo\'lida ko\'rinib turadi.',
       },
     ],
     highlights: [
@@ -112,7 +125,7 @@ export const SOLUTIONS: SolutionContent[] = [
       'Bo\'limlar bo\'yicha xodim vakolatlari',
       'Buyurtma tarixi — kim, qachon, nima',
       'Naqd va karta bo\'yicha kunlik hisobot',
-      'Chiqimlarni yuritish',
+      'Chiqimlarni turkumlar bo\'yicha yuritish',
     ],
   },
   {
@@ -120,26 +133,29 @@ export const SOLUTIONS: SolutionContent[] = [
     title: 'Kir yuvish xizmatlari uchun',
     seoTitle: 'Kir yuvish uchun CRM',
     seoDescription:
-      'Kir yuvish xizmati uchun boshqaruv tizimi: doimiy mijozlar, hajm bo\'yicha hisob, yetgazish va qarzdorlar.',
+      'Kir yuvish xizmati uchun boshqaruv tizimi: doimiy mijozlar, kg bo\'yicha hisob, yetkazish va qarzdorlar.',
     lead: 'Doimiy mijozlar, takrorlanadigan buyurtmalar va kunlik hajm — hammasi bir joyda.',
+    variant: 'kir',
+    screenLabel:
+      "Ilova ekrani: buyurtmadagi kir kg bo'yicha — 6 kg kiyim yuvilmoqda, choyshab o'lchash navbatida",
     pains: [
       {
         icon: 'people',
         problem: 'Doimiy mijoz har safar qaytadan yoziladi',
         answer:
-          'Mijoz bir marta kiritiladi. Keyingi safar ismini yozsangiz — telefoni va manzili o\'zi tortib olinadi.',
+          'Telefon raqamini yozsangiz, mijozning ismi va manzili oxirgi buyurtmasidan o\'zi to\'ldiriladi.',
       },
       {
         icon: 'chart',
         problem: 'Kuniga qancha ish bajarilgani noma\'lum',
         answer:
-          'Kunlik hajm ko\'rsatkichi: nechta buyurtma qabul qilindi, nechtasi yuvildi, nechtasi topshirildi.',
+          'Bosh ekranda bugun nechta buyurtma olingani va xizmatlar bo\'yicha hajm turadi; hisobotda — yuvilgan va qadoqlangan kg.',
       },
       {
         icon: 'truck',
         problem: 'Yetgazish tartibsiz',
         answer:
-          'Tayyor buyurtmalar yetgazish ro\'yxatiga o\'zi tushadi. Dastavchik manzil va olinadigan summani ko\'radi.',
+          'Tayyor buyurtmalar «Yetgazma» bo\'limidagi «Tayyor» ro\'yxatiga o\'zi tushadi. Dastavchik manzil va olinadigan summani ko\'radi.',
       },
       {
         icon: 'offline',
@@ -149,9 +165,9 @@ export const SOLUTIONS: SolutionContent[] = [
       },
     ],
     highlights: [
-      'Mijozlar bazasi va takroriy buyurtma',
-      'Hajm va og\'irlik bo\'yicha narxlash',
-      'Yetgazish ro\'yxati va to\'lov',
+      'Mijozlar bazasi: buyurtmalar soni, summasi va qarzi',
+      'Kg, dona yoki metr bo\'yicha narxlash',
+      'Yetkazish ro\'yxati va to\'lov',
       'Qarzdorlar nazorati',
       'Internetsiz ishlash',
     ],
@@ -162,92 +178,88 @@ export function SolutionPage({ content }: { content: SolutionContent }) {
   // Sinov muddati panelda o'zgartiriladi — joriy qiymat serverdan.
   const trialDays = useTrialDays();
   useSeo(content.seoTitle, content.seoDescription);
+  const others = SOLUTIONS.filter((s) => s.slug !== content.slug);
 
   return (
     <>
-      <section className="section--tight">
-        <div className="container" style={{ maxWidth: 880 }}>
-          <div className="section-head">
-            <span className="eyebrow">Yechim</span>
+      <section className="split-hero">
+        <div className="container split-hero__inner">
+          <div>
             <h1>{content.title}</h1>
-            <p>{content.lead}</p>
+            <p className="split-hero__lead">{content.lead}</p>
+            <div className="split-hero__actions">
+              <Link className="btn btn--primary btn--lg" to="/yuklab-olish">
+                <Icon name="download" size={19} />
+                Ilovani yuklab olish
+              </Link>
+              <Link className="btn btn--ghost btn--lg" to="/narxlar">
+                Narxlar
+              </Link>
+            </div>
+            <p className="split-hero__note">{trialDays} kun bepul, karta kerak emas</p>
           </div>
 
-          <div
-            style={{
-              display: 'flex',
-              gap: 12,
-              justifyContent: 'center',
-              flexWrap: 'wrap',
-            }}
-          >
-            <Link className="btn btn--primary btn--lg" to="/yuklab-olish">
-              <Icon name="download" size={19} />
-              Ilovani yuklab olish
-            </Link>
-            <Link className="btn btn--ghost btn--lg" to="/narxlar">
-              Narxlar
-            </Link>
+          <div className="split-hero__visual">
+            <PhoneFrame label={content.screenLabel}>
+              <OrderScreen variant={content.variant} />
+            </PhoneFrame>
           </div>
-          <p
-            className="muted center"
-            style={{ marginTop: 14, fontSize: '0.9rem' }}
-          >
-            {trialDays} kun bepul · Karta kerak emas
-          </p>
         </div>
       </section>
 
       <section className="section band">
-        <div className="container" style={{ maxWidth: 900 }}>
-          <div className="section-head">
-            <span className="eyebrow">Kundalik muammolar</span>
-            <h2>Tanish holatlar</h2>
+        <div className="container">
+          <h2 className="sec-title">Tanish holatlar</h2>
+          <div className="pains__head" aria-hidden="true">
+            <span>Odatda</span>
+            <span>CSCRM bilan</span>
           </div>
-
-          <div className="grid grid--2">
-            {content.pains.map((p, i) => (
-              <Reveal key={p.problem} delay={i * 60}>
-                <article className="card" style={{ height: '100%' }}>
-                  <span className="icon-box">
-                    <Icon name={p.icon} />
-                  </span>
-                  <h3>{p.problem}</h3>
-                  <p
-                    className="muted"
-                    style={{ margin: 0, fontSize: '0.95rem' }}
-                  >
-                    {p.answer}
-                  </p>
-                </article>
-              </Reveal>
+          <ul className="pains">
+            {content.pains.map((p) => (
+              <li key={p.problem} className="pain">
+                <h3>
+                  <Icon name={p.icon} size={20} />
+                  {p.problem}
+                </h3>
+                <p>{p.answer}</p>
+              </li>
             ))}
-          </div>
+          </ul>
         </div>
       </section>
 
       <section className="section">
         <div className="container">
-          <div className="section-head">
-            <span className="eyebrow">Qanday ishlaydi</span>
-            <h2>Buyurtmaning yo&apos;li</h2>
-          </div>
-          <Reveal>
-            <OrderFlow />
-          </Reveal>
+          <h2 className="sec-title">Buyurtmaning yo&apos;li</h2>
+          <OrderFlow />
         </div>
       </section>
 
       <section className="section--tight">
-        <div className="container" style={{ maxWidth: 720 }}>
-          <article className="card">
-            <h3>Shu soha uchun muhimi</h3>
-            <ul className="check-list" style={{ marginTop: 12 }}>
+        <div className="container sol-more">
+          <div>
+            <h2>Shu soha uchun muhimi</h2>
+            <ul className="check-list">
               {content.highlights.map((h) => (
                 <li key={h}>{h}</li>
               ))}
             </ul>
-          </article>
+            <Link className="guide-link" to="/imkoniyatlar">
+              <Icon name="layout" size={18} />
+              Barcha imkoniyatlar — ilova ekranlari bilan
+            </Link>
+          </div>
+          <nav aria-labelledby="boshqa-sohalar">
+            <h2 id="boshqa-sohalar">Boshqa sohalar</h2>
+            <ul className="sol-others">
+              {others.map((o) => (
+                <li key={o.slug}>
+                  <Link to={`/${o.slug}`}>{o.title}</Link>
+                  <p>{o.lead}</p>
+                </li>
+              ))}
+            </ul>
+          </nav>
         </div>
       </section>
 
@@ -256,18 +268,9 @@ export function SolutionPage({ content }: { content: SolutionContent }) {
           <div className="cta">
             <h2>Sinab ko&apos;ring</h2>
             <p>
-              {trialDays} kun bepul. Savolingiz bo&apos;lsa — yozing, birga
-              sozlab beramiz.
+              {trialDays} kun bepul. Savolingiz bo&apos;lsa — yozing, birga sozlab beramiz.
             </p>
-            <div
-              style={{
-                display: 'flex',
-                gap: 12,
-                justifyContent: 'center',
-                flexWrap: 'wrap',
-                marginTop: 22,
-              }}
-            >
+            <div className="cta__actions">
               <Link className="btn btn--on-brand btn--lg" to="/yuklab-olish">
                 Ilovani yuklab olish
               </Link>

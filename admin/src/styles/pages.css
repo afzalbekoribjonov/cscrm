@@ -1,0 +1,434 @@
+/* =====================================================================
+   Ichki sahifalar: Imkoniyatlar, Yuklab olish, Aloqa.
+
+   Bu fayl shu sahifalarning bo'lagi bilan birga yuklanadi (bosh sahifa
+   uni yuklamaydi). Bir nechta sahifada ishlatiladigan bo'laklar —
+   split hero, faktlar ro'yxati, qo'llanma havolasi — `marketing.css` da.
+
+   Ichki sahifalar hujjat kabi o'qiladi, shuning uchun matn chapdan
+   tekislanadi. Markazlashtirilgan sarlavha va har bo'lim tepasidagi
+   kichik bosh harfli yorliq faqat bosh sahifada.
+   ===================================================================== */
+
+/* Ko'rinmaydi, lekin ekran o'quvchi o'qiydi (masalan, yorliq panelining
+   sarlavhasi — ekranda bu vazifani yorliqning o'zi bajaradi). */
+.page-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Sahifa sarlavhasi (rasmsiz sahifalar uchun). */
+.page-head {
+  padding-block: clamp(40px, 6vw, 76px) clamp(28px, 4vw, 44px);
+}
+.page-head h1 {
+  max-width: 17ch;
+  margin-bottom: 16px;
+  font-size: clamp(2rem, 1.25rem + 3.2vw, 3.4rem);
+}
+.page-head__lead {
+  max-width: 60ch;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: clamp(1.02rem, 0.96rem + 0.3vw, 1.18rem);
+}
+
+/* ---------------------------------------------------------------- */
+/* Imkoniyatlar                                                      */
+/* ---------------------------------------------------------------- */
+
+.feat {
+  display: grid;
+  /* `minmax(0, 1fr)`: telefonda mundarija qatori (bir qatorli, suriladi)
+     ustunni o'z kengligiga cho'zib, sahifani yonga surib yubormasin. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px clamp(32px, 4vw, 64px);
+  padding-bottom: clamp(24px, 4vw, 48px);
+}
+
+/* Mundarija: telefonda — suriladigan qator, kompyuterda — chap
+   tomonda qotib turadigan ro'yxat. */
+.feat-index ul {
+  display: flex;
+  gap: 8px;
+  margin: 0 -20px;
+  padding: 2px 20px 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.feat-index ul::-webkit-scrollbar { display: none; }
+.feat-index a {
+  display: inline-flex;
+  /* 9 px — chip balandligi 44 px: barmoq bilan bosishga yetarli. */
+  padding: 9px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.92rem;
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.feat-index a:hover { background: var(--surface-muted); }
+.feat-index a:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+
+@media (min-width: 1024px) {
+  .feat { grid-template-columns: 196px minmax(0, 1fr); align-items: start; }
+  .feat-index {
+    position: sticky;
+    top: 100px;
+  }
+  .feat-index ul {
+    flex-direction: column;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    border-inline-start: 1px solid var(--border);
+  }
+  .feat-index a {
+    display: block;
+    margin-inline-start: -1px;
+    padding: 8px 0 8px 16px;
+    border: 0;
+    border-inline-start: 2px solid transparent;
+    border-radius: 0;
+    background: none;
+    color: var(--text-muted);
+    font-weight: 600;
+    white-space: normal;
+  }
+  .feat-index a:hover { background: none; color: var(--text); }
+  .feat-index a[aria-current='true'] {
+    border-inline-start-color: var(--brand);
+    color: var(--brand-ink);
+  }
+}
+
+/* Bo'lim: matn va ilova ekrani yonma-yon. */
+.feat-ch {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 32px 56px;
+  align-items: center;
+  padding-block: clamp(48px, 7vw, 96px);
+  border-top: 1px solid var(--border);
+  /* Mundarijadan o'tilganda sarlavha qotib turgan menyu ostida qolmasin. */
+  scroll-margin-top: 68px;
+}
+.feat-ch:first-child { padding-top: clamp(16px, 3vw, 32px); border-top: 0; }
+@media (min-width: 1024px) {
+  .feat-ch:first-child { padding-top: 0; }
+}
+@media (min-width: 760px) {
+  .feat-ch { grid-template-columns: minmax(0, 1fr) clamp(230px, 25vw, 290px); }
+  .feat-ch--wide { grid-template-columns: minmax(0, 1fr); align-items: start; }
+}
+
+.feat-ch h2 {
+  margin-bottom: 12px;
+  font-size: clamp(1.5rem, 1.15rem + 1.3vw, 2.15rem);
+}
+.feat-ch__lead {
+  max-width: 58ch;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 1.04rem;
+}
+
+/* Keng bo'lim (kabinet): kompyuterda sarlavha va faktlar ikki ustun. */
+@media (min-width: 900px) {
+  .feat-ch--wide .feat-ch__text {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0 48px;
+    align-items: start;
+  }
+  .feat-ch--wide .facts { margin-top: 0; }
+}
+
+.feat-ch__visual { display: flex; justify-content: center; }
+.feat-ch__visual .pf { width: min(100%, 280px); }
+.feat-ch--wide .feat-ch__visual { display: block; }
+
+/* Ilova haqida: rasmsiz faktlar to'ri. */
+.feat-specs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0 48px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+@media (min-width: 640px) {
+  .feat-specs { grid-template-columns: 1fr 1fr; }
+}
+.feat-spec {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 18px 0;
+  border-top: 1px solid var(--border);
+}
+.feat-spec > svg { flex: 0 0 auto; margin-top: 2px; color: var(--brand-ink); }
+.feat-spec h3 { margin: 0 0 4px; font-size: 1.02rem; letter-spacing: -0.01em; }
+.feat-spec p { margin: 0; color: var(--text-muted); font-size: 0.95rem; }
+
+/* ---------------------------------------------------------------- */
+/* Yuklab olish                                                      */
+/* ---------------------------------------------------------------- */
+
+/* Qurilma tanlash — uchta tab. */
+.platforms {
+  display: inline-flex;
+  gap: 4px;
+  max-width: 100%;
+  margin-bottom: 20px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-muted);
+}
+.platforms button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--control-h);
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.platforms button:hover { color: var(--text); }
+.platforms button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.platforms button[aria-selected='true'] {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-sm);
+}
+@media (max-width: 420px) {
+  .platforms { display: flex; }
+  .platforms button { flex: 1 1 0; justify-content: center; padding: 0 8px; }
+  .platforms button svg { display: none; }
+}
+
+.dl-panel:focus-visible { outline: 2px solid var(--brand); outline-offset: 6px; border-radius: 4px; }
+.dl-panel .btn--lg { max-width: 100%; white-space: normal; text-align: center; }
+.dl-meta {
+  margin: 12px 0 0;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+/* O'rnatish qadamlari — haqiqiy ketma-ketlik, shuning uchun raqamli. */
+.dl-steps {
+  display: grid;
+  gap: 0;
+  margin: 26px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: dl-step;
+}
+.dl-steps li {
+  position: relative;
+  padding: 0 0 18px 46px;
+  counter-increment: dl-step;
+}
+.dl-steps li::before {
+  content: counter(dl-step);
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--brand-soft);
+  color: var(--brand-ink);
+  font-size: 0.9rem;
+  font-weight: 800;
+}
+/* Qadamlarni bog'lovchi chiziq. */
+.dl-steps li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 34px;
+  bottom: 4px;
+  left: 14.5px;
+  width: 1px;
+  background: var(--border-strong);
+}
+.dl-steps h3 { margin: 3px 0 2px; font-size: 1.02rem; letter-spacing: -0.01em; }
+.dl-steps p { margin: 0; color: var(--text-muted); font-size: 0.95rem; }
+
+.dl-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  margin-top: 4px;
+  font-size: 0.94rem;
+}
+.dl-foot a { font-weight: 600; }
+/* Oddiy havolaning bosish maydoni 44 px, joylashuvi esa o'zgarmaydi. */
+.dl-foot a:not(.btn) {
+  display: inline-block;
+  padding-block: 10px;
+  margin-block: -10px;
+}
+
+.dl-caption {
+  max-width: 300px;
+  margin: 18px auto 0;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+  text-align: center;
+}
+
+/* Pastdagi ikki ustun: talablar va yordam. */
+.dl-extra {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px 56px;
+}
+@media (min-width: 760px) {
+  .dl-extra { grid-template-columns: 1fr 1fr; }
+}
+.dl-extra h2 { font-size: clamp(1.25rem, 1.1rem + 0.6vw, 1.55rem); margin-bottom: 12px; }
+.dl-extra p { color: var(--text-muted); }
+
+/* ---------------------------------------------------------------- */
+/* Aloqa                                                             */
+/* ---------------------------------------------------------------- */
+
+.contact {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(32px, 5vw, 64px);
+  align-items: start;
+  padding-block: clamp(40px, 6vw, 76px) clamp(48px, 7vw, 96px);
+}
+@media (min-width: 900px) {
+  .contact { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+.contact h1 { margin-bottom: 16px; font-size: clamp(2rem, 1.25rem + 3.2vw, 3.4rem); }
+.contact__lead { max-width: 46ch; color: var(--text-muted); font-size: clamp(1.02rem, 0.96rem + 0.3vw, 1.18rem); }
+.contact__h { margin: 32px 0 6px; font-size: 1.1rem; letter-spacing: -0.01em; }
+.contact__list { margin: 0; padding: 0; list-style: none; }
+.contact__list li {
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 0.97rem;
+}
+.contact__list li:last-child { border-bottom: 1px solid var(--border); }
+.contact__list b { color: var(--text); }
+
+/* Aloqa yo'llari: Telegram ajralib turadi, qolgan ikkitasi — oddiy qator. */
+.channels {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.channel {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 20px 22px;
+  color: inherit;
+  text-decoration: none;
+}
+.channel + .channel { border-top: 1px solid var(--border); }
+.channel:hover { background: var(--surface-muted); text-decoration: none; }
+.channel:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+.channel__icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-sm);
+  background: var(--brand-soft);
+  color: var(--brand-ink);
+}
+.channel__text { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
+.channel__label { color: var(--text-muted); font-size: 0.88rem; font-weight: 600; }
+.channel__value { font-size: 1.08rem; font-weight: 800; overflow-wrap: anywhere; }
+.channel__hint { color: var(--text-muted); font-size: 0.88rem; }
+.channel__go { flex: 0 0 auto; color: var(--text-muted); }
+
+.channel--main { padding-block: 24px; background: var(--brand-soft); }
+.channel--main:hover { background: color-mix(in srgb, var(--brand-soft) 70%, var(--surface)); }
+.channel--main .channel__icon { background: var(--brand); color: #fff; }
+.channel--main .channel__value { font-size: 1.25rem; }
+.channel--main .channel__go { color: var(--brand-ink); }
+
+/* Yordam markazidagi ko'p o'qiladigan maqolalar. */
+.reads {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0 48px;
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+@media (min-width: 760px) {
+  .reads { grid-template-columns: 1fr 1fr; }
+}
+.reads li { border-top: 1px solid var(--border); }
+.reads a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 0;
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+}
+.reads a:hover { color: var(--brand-ink); }
+.reads a > svg { flex: 0 0 auto; color: var(--text-muted); }
+.reads a span { flex: 1 1 auto; }
+
+/* Bot faylni bera olmasa — boshqa yo'llar (Yuklab olish). */
+.download-alert {
+  margin-top: 20px;
+  padding: 16px 18px;
+  border-radius: var(--radius);
+  background: var(--warning-soft);
+  color: var(--warning-ink);
+}
+.download-alert p {
+  margin: 6px 0 14px;
+  color: var(--text);
+  font-size: 0.94rem;
+}
+.download-alert__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.reads__lead { max-width: 60ch; margin: 0; color: var(--text-muted); }
+.reads__more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 24px;
+}

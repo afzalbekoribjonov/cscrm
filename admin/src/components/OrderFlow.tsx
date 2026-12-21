@@ -28,7 +28,7 @@ const NODES: { icon: IconName; title: string; text: string }[] = [
   {
     icon: 'truck',
     title: 'Yetgazish',
-    text: 'Dastavchik marshrutini ko\'radi, mijozga topshiradi.',
+    text: 'Dastavchik tayyor buyurtmalar ro\'yxatini ko\'radi, mijozga topshiradi.',
   },
   {
     icon: 'money',

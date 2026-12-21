@@ -49,14 +49,17 @@ export function PhoneFrame({
 export function BrowserFrame({
   url,
   label,
+  className,
   children,
 }: {
   url: string;
   label: string;
+  /** Qo'shimcha klass, masalan `bf--doc` — telefonda balandroq ramka. */
+  className?: string;
   children: ReactNode;
 }) {
   return (
-    <div className="bf" role="img" aria-label={label}>
+    <div className={className ? `bf ${className}` : 'bf'} role="img" aria-label={label}>
       <div className="bf__bar" aria-hidden="true">
         <span className="bf__dots">
           <i />

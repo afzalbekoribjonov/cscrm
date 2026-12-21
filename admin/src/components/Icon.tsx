@@ -88,6 +88,12 @@ export type IconName =
   | 'arrow-left'
   | 'store'
   | 'user-off'
+  // --- Imkoniyatlar sahifasidagi ilova ekranlari ---
+  | 'badge'
+  | 'mail'
+  | 'sliders'
+  | 'user'
+  | 'minus-circle'
   // --- Yordam markazi ---
   | 'chat'
   | 'thumb-up'
@@ -474,6 +480,41 @@ const PATHS: Record<IconName, React.ReactNode> = {
     <>
       <circle cx="10" cy="8" r="3" />
       <path d="M4 20a6 6 0 0 1 9.5-4.9M3.5 3.5l17 17" />
+    </>
+  ),
+  /* Xodim guvohnomasi — ilovada «Faoliyatim» va «Xodim» belgisi. */
+  badge: (
+    <>
+      <rect x="3" y="5.5" width="18" height="14" rx="2.5" />
+      <path d="M10 3.5h4v3.5h-4z" />
+      <circle cx="9" cy="12" r="2" />
+      <path d="M5.8 16.8a3.3 3.3 0 0 1 6.4 0M14.5 11h3.5M14.5 14.5h3.5" />
+    </>
+  ),
+  mail: (
+    <>
+      <rect x="3" y="5.5" width="18" height="13" rx="2.5" />
+      <path d="m4 7.5 8 6 8-6" />
+    </>
+  ),
+  /* Sozlash dastagi — ilovadagi «Maosh» sahifasi tepasida. */
+  sliders: (
+    <>
+      <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
+      <circle cx="15" cy="7" r="2" />
+      <circle cx="9" cy="17" r="2" />
+    </>
+  ),
+  user: (
+    <>
+      <circle cx="12" cy="8" r="3.5" />
+      <path d="M5 20a7 7 0 0 1 14 0" />
+    </>
+  ),
+  'minus-circle': (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M8 12h8" />
     </>
   ),
 };

@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react';
-
 import { Icon, type IconName } from '@/components/Icon';
-import { formatDay } from '@/lib/dates';
+
+import { todayLabel, useNow } from './clock';
 
 /**
  * Ilova ekranlarining HTML nusxalari.
@@ -153,7 +152,103 @@ export function NewOrdersScreen() {
 /* Buyurtma: xizmatlar o'lchanadi va yuviladi                         */
 /* ------------------------------------------------------------------ */
 
-export function OrderScreen() {
+/** Buyurtma ekrani qaysi soha xizmatlari bilan chiziladi. */
+export type OrderVariant = 'gilam' | 'kimyoviy' | 'kir';
+
+type Service = {
+  name: string;
+  /** Hozir yuvilmoqda (aks holda — navbatda). */
+  washing: boolean;
+  /** O'lchangan bo'lsa: "12 m² · 144 000 so‘m"; aks holda — o'lchanmagan. */
+  measure: string | null;
+};
+
+/*
+ * Narxlar ekranlar bo'ylab bir xil: gilam 12 000 so‘m/m², kiyim
+ * 25 000 so‘m/kg, parda 15 000 so‘m/m (bosh ekrandagi "Olib kelingan
+ * xizmatlar" bilan mos). Gilam varianti — bosh sahifadagi sayohatda:
+ * 144 000 + 13,5 m² dagi 162 000 + 50 000 = 356 000 — Yetgazmadagi
+ * "Buyurtma narxi".
+ */
+const SERVICES: Record<OrderVariant, Service[]> = {
+  gilam: [
+    { name: 'Gilam yuvish', washing: true, measure: '12 m² · 144 000 so‘m' },
+    { name: 'Gilam yuvish', washing: false, measure: null },
+    { name: 'Kiyim yuvish', washing: false, measure: '2 kg · 50 000 so‘m' },
+  ],
+  kimyoviy: [
+    { name: 'Kostyum tozalash', washing: true, measure: '1 dona · 90 000 so‘m' },
+    { name: 'Palto tozalash', washing: false, measure: null },
+    { name: 'Ko‘ylak tozalash', washing: false, measure: '3 dona · 60 000 so‘m' },
+  ],
+  kir: [
+    { name: 'Kiyim yuvish', washing: true, measure: '6 kg · 150 000 so‘m' },
+    { name: 'Choyshab yuvish', washing: false, measure: null },
+    { name: 'Parda yuvish', washing: false, measure: '5,5 m · 82 500 so‘m' },
+  ],
+};
+
+function ServiceCard({ service, index }: { service: Service; index: number }) {
+  const { name, washing, measure } = service;
+  return (
+    <div className="ax-card ax-service">
+      <div className="ax-row">
+        <span className={`ax-tile ${washing ? 'ax-tile--sky' : 'ax-tile--violet'}`}>
+          <Icon name={washing ? 'washer' : 'hourglass'} />
+        </span>
+        <div className="ax-grow">
+          <div className="ax-service__name">{name}</div>
+          <div className="ax-service__meta">
+            №{ORDER.num}/{index + 1}
+            <span className={`ax-chip ax-chip--sm ${washing ? 'ax-chip--sky' : 'ax-chip--violet'}`}>
+              <span className="ax-dot" />
+              {washing ? 'Yuvilmoqda' : 'Navbatda'}
+            </span>
+          </div>
+        </div>
+        <Icon name="more" />
+      </div>
+      {measure ? (
+        <div className="ax-service__info ax-service__info--ok">
+          <Icon name="ruler" />
+          {measure}
+        </div>
+      ) : (
+        <div className="ax-service__info ax-service__info--bad">
+          <Icon name="alert" />
+          O‘lchanmagan
+        </div>
+      )}
+      <div className="ax-actions">
+        {washing ? (
+          <span className="ax-btn ax-btn--brand ax-btn--wide">
+            <Icon name="archive" />
+            Qadoqlashga
+          </span>
+        ) : measure ? (
+          <span className="ax-btn ax-btn--sky ax-btn--wide">
+            <Icon name="washer" />
+            Yuvish
+          </span>
+        ) : (
+          <>
+            <span className="ax-btn ax-btn--outline">
+              <Icon name="ruler" />
+              O‘lchash
+            </span>
+            <span className="ax-btn ax-btn--sky">
+              <Icon name="washer" />
+              Yuvish
+            </span>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function OrderScreen({ variant = 'gilam' }: { variant?: OrderVariant }) {
+  const services = SERVICES[variant];
   return (
     <div className="ax">
       <div className="ax-bar">
@@ -191,101 +286,12 @@ export function OrderScreen() {
 
         <div className="ax-section">
           <div className="ax-title">Xizmatlar</div>
-          <div className="ax-muted ax-small">3 ta xizmat</div>
+          <div className="ax-muted ax-small">{services.length} ta xizmat</div>
         </div>
 
-        <div className="ax-card ax-service">
-          <div className="ax-row">
-            <span className="ax-tile ax-tile--sky">
-              <Icon name="washer" />
-            </span>
-            <div className="ax-grow">
-              <div className="ax-service__name">Gilam yuvish</div>
-              <div className="ax-service__meta">
-                №62/1
-                <span className="ax-chip ax-chip--sky ax-chip--sm">
-                  <span className="ax-dot" />
-                  Yuvilmoqda
-                </span>
-              </div>
-            </div>
-            <Icon name="more" />
-          </div>
-          <div className="ax-service__info ax-service__info--ok">
-            <Icon name="ruler" />
-            12 m² · 144 000 so‘m
-          </div>
-          <div className="ax-actions">
-            <span className="ax-btn ax-btn--brand ax-btn--wide">
-              <Icon name="archive" />
-              Qadoqlashga
-            </span>
-          </div>
-        </div>
-
-        <div className="ax-card ax-service">
-          <div className="ax-row">
-            <span className="ax-tile ax-tile--violet">
-              <Icon name="hourglass" />
-            </span>
-            <div className="ax-grow">
-              <div className="ax-service__name">Gilam yuvish</div>
-              <div className="ax-service__meta">
-                №62/2
-                <span className="ax-chip ax-chip--violet ax-chip--sm">
-                  <span className="ax-dot" />
-                  Navbatda
-                </span>
-              </div>
-            </div>
-            <Icon name="more" />
-          </div>
-          <div className="ax-service__info ax-service__info--bad">
-            <Icon name="alert" />
-            O‘lchanmagan
-          </div>
-          <div className="ax-actions">
-            <span className="ax-btn ax-btn--outline">
-              <Icon name="ruler" />
-              O‘lchash
-            </span>
-            <span className="ax-btn ax-btn--sky">
-              <Icon name="washer" />
-              Yuvish
-            </span>
-          </div>
-        </div>
-
-        {/* Summalar boshqa ekranlar bilan bir xil: 144 000 + 13,5 m² dagi
-            162 000 + 50 000 = 356 000 — Yetgazmadagi "Buyurtma narxi". */}
-        <div className="ax-card ax-service">
-          <div className="ax-row">
-            <span className="ax-tile ax-tile--violet">
-              <Icon name="hourglass" />
-            </span>
-            <div className="ax-grow">
-              <div className="ax-service__name">Kiyim yuvish</div>
-              <div className="ax-service__meta">
-                №62/3
-                <span className="ax-chip ax-chip--violet ax-chip--sm">
-                  <span className="ax-dot" />
-                  Navbatda
-                </span>
-              </div>
-            </div>
-            <Icon name="more" />
-          </div>
-          <div className="ax-service__info ax-service__info--ok">
-            <Icon name="ruler" />
-            2 kg · 50 000 so‘m
-          </div>
-          <div className="ax-actions">
-            <span className="ax-btn ax-btn--sky ax-btn--wide">
-              <Icon name="washer" />
-              Yuvish
-            </span>
-          </div>
-        </div>
+        {services.map((s, i) => (
+          <ServiceCard key={i} service={s} index={i} />
+        ))}
       </div>
     </div>
   );
@@ -397,25 +403,9 @@ export function DeliveryScreen() {
 /* Asosiy: boshqaruvchining bosh ekrani                               */
 /* ------------------------------------------------------------------ */
 
-const WEEKDAYS = ['Yakshanba', 'Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba'];
-
-/**
- * Bugungi sana — faqat brauzerda. Tayyor HTML (prerender) yig'ilgan kuni
- * qotib qolmasligi uchun serverda umumiy "Bugun" yoziladi, sana esa
- * sahifa ochilgach qo'yiladi.
- */
-function useToday(): { title: string; sub: string } {
-  const [now, setNow] = useState<number | null>(null);
-  useEffect(() => {
-    setNow(Date.now());
-  }, []);
-  if (now === null) return { title: 'Bugun', sub: 'Kunlik ko‘rinish' };
-  const weekday = new Date(now + 5 * 3_600_000).getUTCDay();
-  return { title: `Bugun · ${formatDay(now)}`, sub: WEEKDAYS[weekday] ?? '' };
-}
-
 export function HomeScreen() {
-  const today = useToday();
+  // Sana faqat brauzerda qo'yiladi (`clock.ts` dagi izohga qarang).
+  const today = todayLabel(useNow());
   return (
     <div className="ax">
       <Head title="Asosiy" sub="Namuna Gilam" />

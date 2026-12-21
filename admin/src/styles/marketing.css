@@ -1039,83 +1039,147 @@
 }
 
 /* ---------------------------------------------------------------- */
-/* Yuklab olish                                                      */
+/* Ichki sahifalarning umumiy bo'laklari                             */
 /* ---------------------------------------------------------------- */
 
-/* Asosiy yo'l — Android (bot orqali) — ajralib turadi; iPhone va
-   kompyuter ostida, kichikroq kartalarda. */
-.download-main {
-  border: 2px solid var(--brand);
-  text-align: center;
-}
-.download-main__head {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  margin-bottom: 20px;
-  text-align: start;
-}
-.download-main__head .icon-box { margin-bottom: 0; flex-shrink: 0; }
-.download-main__head h2 { margin: 0; font-size: 1.4rem; }
-.download-main__head p { margin: 2px 0 0; font-size: 0.95rem; }
-/* Tor telefonda uzun yozuv tugmadan chiqib ketmasin. */
-.download-main__btn { max-width: 100%; white-space: normal; }
-.download-meta {
-  margin: 12px 0 0;
-  font-size: 0.9rem;
-  color: var(--text-muted);
-}
-.download-note {
-  margin: 14px auto 0;
-  max-width: 560px;
-  font-size: 0.92rem;
-  color: var(--text-muted);
-}
-
-.download-alert {
-  margin-top: 20px;
-  padding: 16px 18px;
-  border-radius: var(--radius);
-  background: var(--warning-soft);
-  color: var(--warning-ink);
-  text-align: start;
-}
-.download-alert p {
-  margin: 6px 0 14px;
-  color: var(--text);
-  font-size: 0.94rem;
-}
-
-.download-actions {
+/* Rangli chaqiruv blokidagi tugmalar qatori. */
+.cta__actions {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 18px;
-  margin-top: 16px;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 22px;
 }
-.download-alert .download-actions { margin-top: 0; gap: 10px; }
-.download-actions > a:not(.btn) { font-weight: 600; font-size: 0.94rem; }
 
-.download-others { margin-top: clamp(14px, 2vw, 20px); }
-.download-others h3 { margin-bottom: 6px; }
-.download-others p { font-size: 0.96rem; }
-
-.download-steps {
+/* Matn chapda, ilova ekrani o'ngda (soha sahifalari, Yuklab olish). */
+.split-hero {
+  padding-block: clamp(36px, 6vw, 72px) clamp(44px, 6vw, 80px);
+  /* Telefon orqasidagi nur ekran chetidan chiqsa, sahifa yonga
+     surilmasin (`clip` — pastga tushadigan soya kesilmaydi). */
+  overflow-x: clip;
+}
+.split-hero__inner {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(36px, 5vw, 72px);
+  align-items: center;
+}
+@media (min-width: 900px) {
+  .split-hero__inner { grid-template-columns: minmax(0, 1fr) minmax(260px, 330px); }
+}
+.split-hero h1 {
+  max-width: 15ch;
+  margin-bottom: 18px;
+  font-size: clamp(2.05rem, 1.3rem + 3.2vw, 3.5rem);
+}
+.split-hero__lead {
+  max-width: 36em;
+  margin-bottom: 28px;
+  color: var(--text-muted);
+  font-size: clamp(1.05rem, 1rem + 0.4vw, 1.22rem);
+}
+.split-hero__actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.split-hero__note { margin: 14px 0 0; color: var(--text-muted); font-size: 0.9rem; }
+.split-hero__visual {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+/* Telefon orqasidagi yumshoq nur — bosh sahifadagi sayohatdagidek. */
+.split-hero__visual::before {
+  content: '';
+  position: absolute;
+  top: 46%;
+  left: 50%;
+  width: 120%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--brand) 15%, transparent), transparent);
+  pointer-events: none;
+}
+.split-hero__visual .pf { position: relative; width: min(100%, 300px); }
+@media (max-width: 899px) {
+  .split-hero__visual .pf { width: min(100%, 270px); }
+  /* Tor ekranda nur ustundan chiqmasin — sahifa yonga surilib qolardi. */
+  .split-hero__visual::before { width: 100%; }
+}
+
+/* Faktlar ro'yxati: atama va bir jumlali izoh, ingichka chiziq bilan. */
+.facts { display: grid; margin: 24px 0 0; }
+.facts > div { padding: 13px 0; border-top: 1px solid var(--border); }
+.facts > div:last-child { border-bottom: 1px solid var(--border); }
+.facts dt { color: var(--text); font-weight: 700; }
+.facts dd { margin: 2px 0 0; color: var(--text-muted); font-size: 0.96rem; }
+
+/* Yordam markazidagi maqolaga havola. */
+.guide-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  /* Bosish maydoni 44 px; ko'rinishda havola avvalgi joyida
+     (20 px yuqorida, pastda qo'shimcha joy yo'q). */
+  padding-block: 9px;
+  margin-block: 11px -9px;
+  font-weight: 600;
+}
+.guide-link svg { flex: 0 0 auto; }
+
+/* Soha sahifasi: odatdagi holat va CSCRM bilan — ikki ustunli ro'yxat. */
+.pains { margin: 0; padding: 0; list-style: none; }
+.pains__head { display: none; }
+.pain {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px 48px;
+  padding: 22px 0;
+  border-top: 1px solid var(--border);
+}
+.pain:last-child { border-bottom: 1px solid var(--border); }
+@media (min-width: 760px) {
+  .pains__head,
+  .pain { grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); }
+  .pains__head {
+    display: grid;
+    gap: 0 48px;
+    padding-bottom: 10px;
+    color: var(--text-muted);
+    font-size: 0.88rem;
+    font-weight: 700;
+  }
+}
+.pain h3 {
+  display: flex;
+  align-items: flex-start;
   gap: 12px;
   margin: 0;
-  padding: 0;
-  list-style: none;
+  font-size: 1.08rem;
+  letter-spacing: -0.01em;
+  line-height: 1.35;
 }
-.download-step {
-  display: flex;
-  gap: 16px;
-  align-items: flex-start;
+.pain h3 svg { flex: 0 0 auto; margin-top: 1px; color: var(--text-muted); }
+.pain p { margin: 0; font-size: 0.99rem; }
+
+.sec-title { margin-bottom: clamp(20px, 3vw, 32px); font-size: clamp(1.5rem, 1.15rem + 1.3vw, 2.15rem); }
+
+/* Soha sahifasining oxiri: shu soha uchun muhimi va boshqa sohalar. */
+.sol-more {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 40px 64px;
 }
-.download-step .step__num { margin-bottom: 0; flex-shrink: 0; }
-.download-step h3 { margin-bottom: 4px; }
-.download-step p { margin: 0; font-size: 0.96rem; }
+@media (min-width: 860px) {
+  .sol-more { grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr); }
+}
+.sol-more h2 { font-size: clamp(1.35rem, 1.1rem + 1vw, 1.8rem); margin-bottom: 18px; }
+.sol-others { margin: 0; padding: 0; list-style: none; }
+.sol-others li { position: relative; padding: 14px 0; border-top: 1px solid var(--border); }
+.sol-others li:last-child { border-bottom: 1px solid var(--border); }
+.sol-others a { font-weight: 700; }
+/* Butun qator bosiladi: havola matni 21 px — barmoq uchun kichik. */
+.sol-others a::after { content: ''; position: absolute; inset: 0; }
+.sol-others p { margin: 2px 0 0; color: var(--text-muted); font-size: 0.93rem; }
 
 /* ---------------------------------------------------------------- */
 /* Uzun matnli sahifalar (huquqiy hujjatlar)                         */
